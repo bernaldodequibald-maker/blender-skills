@@ -14,17 +14,23 @@ local LINEAR = Enum.EasingStyle.Linear
 
 -- Poses completas: todo canal queda definido, así un keyframe nunca hereda basura.
 local function pose(t: { [string]: Vector3 }): { [string]: Vector3 }
-	for _, channel in { "RA", "LA", "RL", "LL", "HD", "RT", "PS", "RE", "LE", "RK", "LK", "YW" } do
+	for _, channel in { "RA", "LA", "RL", "LL", "HD", "RT", "PS", "RE", "LE", "RK", "LK", "WS", "RW", "LW", "RF", "LF", "YW" } do
 		t[channel] = t[channel] or Vector3.zero
 	end
 	return t
 end
 
-Kit.IDLE = pose({ RA = V(12, 0, 6), LA = V(-6, 0, -8), RL = V(8, 0, 5), LL = V(-8, 0, -5) })
-Kit.HURT = pose({ RA = V(40, 0, 45), LA = V(40, 0, -45), RL = V(14, 0, 10), LL = V(-6, 0, -10), HD = V(20, 0, 0), RT = V(14, 0, 0) })
-Kit.FLOAT = pose({ RA = V(-30, 0, 70), LA = V(-30, 0, -70), RL = V(-18, 0, 14), LL = V(-34, 0, -14), HD = V(35, 0, 0), RT = V(30, 0, 0), RK = V(-30, 0, 0), LK = V(-50, 0, 0) })
-Kit.FLAT = pose({ RA = V(10, 0, 80), LA = V(10, 0, -80), RL = V(0, 0, 14), LL = V(0, 0, -14), RT = V(88, 0, 0), PS = V(0, -2.4, 1) })
-Kit.CROUCH = pose({ RA = V(-35, 0, 25), LA = V(35, 0, -15), RL = V(75, 0, 8), LL = V(-10, 0, -8), HD = V(15, 0, 0), RT = V(-28, 0, 0), PS = V(0, -0.9, 0), RK = V(-90, 0, 0), LK = V(-55, 0, 0) })
+-- RA/LA hombro (x+ delante, z abre), RE/LE codo (x+ dobla), RW/LW muñeca, WS cintura,
+-- RL/LL cadera, RK/LK rodilla (x- dobla), RF/LF tobillo, HD cuello, RT cuerpo entero.
+Kit.IDLE = pose({ RA = V(8, 0, 9), RE = V(26, 0, 0), LA = V(-4, 0, -10), LE = V(30, 0, 0), RL = V(9, 0, 6), RK = V(-14, 0, 0), RF = V(5, 0, 0), LL = V(-8, 0, -6), LK = V(-12, 0, 0), LF = V(20, 0, 0), WS = V(-5, 0, 0), HD = V(5, 0, 0) })
+-- Golpe recibido: el cuerpo se arquea y los miembros llegan tarde.
+Kit.HURT = pose({ RA = V(64, 0, 38), RE = V(34, 0, 0), RW = V(30, 0, 0), LA = V(52, 0, -44), LE = V(48, 0, 0), LW = V(30, 0, 0), RL = V(38, 0, 10), RK = V(-42, 0, 0), RF = V(-25, 0, 0), LL = V(12, 0, -10), LK = V(-58, 0, 0), LF = V(-25, 0, 0), HD = V(26, 0, 0), WS = V(16, 0, 0), RT = V(12, 0, 0) })
+-- Doblado sobre el puño.
+Kit.GUT = pose({ RA = V(60, 0, 6), RE = V(38, 0, 0), RW = V(-30, 0, 0), LA = V(52, 0, -10), LE = V(50, 0, 0), LW = V(-30, 0, 0), RL = V(36, 0, 6), RK = V(-34, 0, 0), LL = V(30, 0, -8), LK = V(-46, 0, 0), HD = V(-24, 0, 0), WS = V(-42, 0, 0), RT = V(-14, 0, 0), PS = V(0, 0.2, 0.5) })
+Kit.FLOAT = pose({ RA = V(-22, 0, 62), RE = V(36, 0, 0), RW = V(20, 0, 0), LA = V(28, 0, -70), LE = V(52, 0, 0), LW = V(20, 0, 0), RL = V(30, 0, 12), RK = V(-62, 0, 0), RF = V(-30, 0, 0), LL = V(-22, 0, -12), LK = V(-36, 0, 0), LF = V(-30, 0, 0), HD = V(30, 0, 0), WS = V(14, 0, 0), RT = V(24, 0, 0) })
+Kit.FLAT = pose({ RA = V(6, 0, 72), RE = V(24, 0, 0), LA = V(16, 0, -96), LE = V(40, 0, 0), RL = V(4, 0, 14), RK = V(-8, 0, 0), LL = V(26, 0, -14), LK = V(-52, 0, 0), HD = V(6, 14, 0), RT = V(88, 0, 0), PS = V(0, -2.45, 1) })
+-- Una rodilla al suelo.
+Kit.CROUCH = pose({ RA = V(24, 0, 16), RE = V(52, 0, 0), LA = V(-30, 0, -22), LE = V(26, 0, 0), RL = V(84, 0, 9), RK = V(-88, 0, 0), RF = V(6, 0, 0), LL = V(-6, 0, -9), LK = V(-84, 0, 0), LF = V(-20, 0, 0), HD = V(18, 0, 0), WS = V(-16, 0, 0), RT = V(-10, 0, 0), PS = V(0, -1.05, 0) })
 
 -- Copia una pose cambiando solo algunos canales.
 function Kit.with(base: { [string]: Vector3 }, changes: { [string]: Vector3 }): { [string]: Vector3 }
@@ -77,11 +83,26 @@ end
 -- MOVIMIENTO -----------------------------------------------------------------------------
 -- Todo se escribe en el espacio de la escena (atacante en 0,0,0; víctima en 0,0,-6).
 
-Kit.PUNCH = pose({ RA = V(92, 0, -8), LA = V(-45, 0, -25), RL = V(35, 0, 6), LL = V(-40, 0, -6), RT = V(-12, 25, 0), LK = V(-35, 0, 0) })
-Kit.HOOK = pose({ RA = V(-45, 0, 25), LA = V(95, 0, 10), RL = V(-40, 0, 6), LL = V(35, 0, -6), RT = V(-12, -30, 0), RK = V(-35, 0, 0) })
-Kit.UPPER = pose({ RA = V(172, 0, 5), LA = V(-40, 0, -30), RL = V(25, 0, 8), LL = V(-35, 0, -8), RT = V(14, 15, 0), HD = V(25, 0, 0) })
-Kit.KICK = pose({ RA = V(-40, 0, 45), LA = V(-30, 0, -55), RL = V(95, 0, 4), LL = V(55, 0, -6), RT = V(35, 0, 0), LK = V(-95, 0, 0) })
-Kit.READY = pose({ RA = V(-60, 0, 25), LA = V(-50, 0, -25), RL = V(70, 0, 8), LL = V(-25, 0, -8), RT = V(-48, 0, 0), HD = V(35, 0, 0), RK = V(-80, 0, 0), LK = V(-40, 0, 0) })
+-- Directo: la fuerza sale del pie de atrás, gira la cintura y el otro puño se recoge.
+Kit.PUNCH = pose({ RA = V(110, 0, 34), RE = V(4, 0, 0), LA = V(-8, 0, -14), LE = V(112, 0, 0), LL = V(56, 0, -8), LK = V(-66, 0, 0), LF = V(10, 0, 0), RL = V(-36, 0, 10), RK = V(-16, 0, 0), RF = V(-28, 0, 0), WS = V(-10, 40, 0), RT = V(-12, 6, 0), HD = V(18, -36, 0), PS = V(0, -0.6, 0) })
+Kit.HOOK = pose({ LA = V(110, 0, -34), LE = V(4, 0, 0), RA = V(-8, 0, 14), RE = V(112, 0, 0), RL = V(56, 0, 8), RK = V(-66, 0, 0), RF = V(10, 0, 0), LL = V(-36, 0, -10), LK = V(-16, 0, 0), LF = V(-28, 0, 0), WS = V(-10, -40, 0), RT = V(-12, -6, 0), HD = V(18, 36, 0), PS = V(0, -0.6, 0) })
+-- Puño atrás, a punto de salir.
+Kit.COCK = pose({ RA = V(-42, 0, 34), RE = V(104, 0, 0), RW = V(-10, 0, 0), LA = V(70, 0, -4), LE = V(42, 0, 0), LL = V(44, 0, -8), LK = V(-60, 0, 0), RL = V(-26, 0, 12), RK = V(-40, 0, 0), RF = V(10, 0, 0), WS = V(-8, -46, 0), RT = V(-8, -14, 0), HD = V(10, 50, 0), PS = V(0, -0.55, 0) })
+Kit.UPPER = pose({ RA = V(158, 0, 14), RE = V(26, 0, 0), RW = V(-12, 0, 0), LA = V(-26, 0, -22), LE = V(84, 0, 0), RL = V(-12, 0, 6), RK = V(-6, 0, 0), RF = V(-34, 0, 0), LL = V(34, 0, -8), LK = V(-74, 0, 0), LF = V(-20, 0, 0), WS = V(20, 34, 0), RT = V(8, 10, 0), HD = V(24, -24, 0) })
+-- Talón por delante, la otra pierna recogida.
+Kit.KICK = pose({ RL = V(76, 0, 2), RK = V(0, 0, 0), RF = V(24, 0, 0), LL = V(44, 0, -12), LK = V(-118, 0, 0), RA = V(-34, 0, 54), RE = V(38, 0, 0), LA = V(24, 0, -62), LE = V(66, 0, 0), WS = V(-20, 14, 0), RT = V(30, 0, 0), HD = V(-10, -10, 0) })
+-- Agachado para salir disparado.
+Kit.READY = pose({ RA = V(-58, 0, 20), RE = V(44, 0, 0), LA = V(44, 0, -8), LE = V(82, 0, 0), RL = V(96, 0, 8), RK = V(-112, 0, 0), RF = V(16, 0, 0), LL = V(4, 0, -8), LK = V(-66, 0, 0), LF = V(-24, 0, 0), WS = V(-20, 10, 0), RT = V(-30, 0, 0), HD = V(44, 0, 0), PS = V(0, -1.1, 0) })
+-- De pie, brazos separados: "ya has perdido".
+Kit.STAND = pose({ RA = V(-6, 0, 26), RE = V(20, 0, 0), LA = V(-6, 0, -26), LE = V(20, 0, 0), RL = V(2, 0, 9), RK = V(-4, 0, 0), LL = V(-4, 0, -9), LK = V(-4, 0, 0), WS = V(4, 0, 0), HD = V(-6, 0, 0) })
+-- Mano en la empuñadura, cadera baja, el cuerpo cerrado sobre el arma.
+Kit.IAIDO = pose({ RA = V(34, 0, -40), RE = V(74, 0, 0), RW = V(-20, 0, 0), LA = V(-12, 0, -14), LE = V(64, 0, 0), RL = V(74, 0, 10), RK = V(-78, 0, 0), RF = V(6, 0, 0), LL = V(-34, 0, -12), LK = V(-34, 0, 0), LF = V(6, 0, 0), WS = V(-24, 34, 0), RT = V(-14, 0, 0), HD = V(30, -30, 0), PS = V(0, -1, 0) })
+-- Tajo horizontal terminado: brazo abierto, muñeca vencida.
+Kit.CUT = pose({ RA = V(70, 0, 88), RE = V(12, 0, 0), RW = V(-62, 0, 0), LA = V(-30, 0, -34), LE = V(40, 0, 0), RL = V(-38, 0, 12), RK = V(-14, 0, 0), RF = V(-20, 0, 0), LL = V(66, 0, -10), LK = V(-74, 0, 0), LF = V(8, 0, 0), WS = V(-16, -38, 0), RT = V(-12, -10, 0), HD = V(18, 34, 0), PS = V(0, -0.8, 0) })
+-- Brazos en cruz, flotando.
+Kit.SPREAD = pose({ RA = V(6, 0, 86), RE = V(14, 0, 0), RW = V(10, 0, 0), LA = V(6, 0, -86), LE = V(14, 0, 0), RL = V(4, 0, 6), RK = V(-14, 0, 0), RF = V(-34, 0, 0), LL = V(26, 0, -6), LK = V(-58, 0, 0), LF = V(-34, 0, 0), WS = V(8, 0, 0), HD = V(-14, 0, 0) })
+-- Encogido contra una pared o una roca, listo para saltar.
+Kit.CLING = pose({ RA = V(40, 0, 40), RE = V(30, 0, 0), LA = V(-30, 0, -46), LE = V(50, 0, 0), RL = V(112, 0, 16), RK = V(-128, 0, 0), RF = V(18, 0, 0), LL = V(84, 0, -18), LK = V(-124, 0, 0), LF = V(18, 0, 0), WS = V(-26, 0, 0), HD = V(38, 0, 0), RT = V(-24, 0, 0) })
 
 export type Move = { keys: { any }, spot: Vector3, yaw: number, victim: boolean }
 
@@ -117,23 +138,78 @@ end
 function Kit.fly(from: Vector3, to: Vector3): { [string]: Vector3 }
 	local d = to - from
 	local up = if d.Magnitude < 0.01 then 0 else math.deg(math.asin(d.Unit.Y))
-	return pose({ RA = V(-25, 0, 35), LA = V(-25, 0, -35), RL = V(-8, 0, 4), LL = V(12, 0, -4), HD = V(math.clamp(45 - up / 2, 0, 45), 0, 0), RT = V(up - 78, 0, 0), LK = V(-45, 0, 0) })
+	return pose({ RA = V(-38, 0, 22), RE = V(22, 0, 0), LA = V(-22, 0, -30), LE = V(46, 0, 0), RL = V(-6, 0, 4), RK = V(-22, 0, 0), RF = V(-40, 0, 0), LL = V(34, 0, -4), LK = V(-88, 0, 0), LF = V(-30, 0, 0), WS = V(-8, 0, 0), HD = V(math.clamp(48 - up / 2, 0, 48), 0, 0), RT = V(up - 72, 0, 0) })
 end
 
 -- Zancada: `step` alterna la pierna.
 function Kit.run(step: number): { [string]: Vector3 }
 	local s = if step % 2 == 0 then 1 else -1
-	return pose({ RA = V(-55 * s, 0, 14), LA = V(55 * s, 0, -14), RL = V(62 * s, 0, 0), LL = V(-62 * s, 0, 0), RT = V(-28, 8 * s, 0), HD = V(18, 0, 0), RK = V(if s > 0 then -30 else -80, 0, 0), LK = V(if s > 0 then -80 else -30, 0, 0) })
+	local function pick(front: Vector3, back: Vector3, right: boolean): Vector3
+		return if (s > 0) == right then front else back
+	end
+	local thigh, shin, foot = V(74, 0, 0), V(-82, 0, 0), V(12, 0, 0)
+	local thighBack, shinBack, footBack = V(-38, 0, 0), V(-34, 0, 0), V(-38, 0, 0)
+	return pose({
+		RL = pick(thigh, thighBack, true), RK = pick(shin, shinBack, true), RF = pick(foot, footBack, true),
+		LL = pick(thigh, thighBack, false), LK = pick(shin, shinBack, false), LF = pick(foot, footBack, false),
+		RA = pick(V(-58, 0, 10), V(46, 0, 4), true), RE = V(88, 0, 0),
+		LA = pick(V(-58, 0, -10), V(46, 0, -4), false), LE = V(88, 0, 0),
+		WS = V(-10, 16 * s, 0), RT = V(-20, 0, 0), HD = V(20, -12 * s, 0),
+	})
 end
 
--- Recta de luz de un punto a otro; `dark` le pone un filo negro dentro.
-function Kit.line(from: Vector3, to: Vector3, color: any, width: number, dur: number, dark: Color3?): { any }
-	local function one(tone: any, w: number, front: number?): any
-		return { kind = "Bolt", frame = "stage", offset = from, to = to - from, count = 1, nodes = 1, jag = 0, every = 0, front = front, width = w, dur = dur, color = tone, trans = { 0, 0, 0.3, 1 } }
+-- Carrera agachada: cuerpo casi horizontal, el arma arrastrada detrás.
+function Kit.low(step: number): { [string]: Vector3 }
+	local p = table.clone(Kit.run(step))
+	p.RA, p.RE, p.RW = V(-64, 0, 26), V(10, 0, 0), V(60, 0, 0)
+	p.LA, p.LE = V(38, 0, -20), V(64, 0, 0)
+	p.RT, p.HD, p.PS = V(-46, 0, 0), V(44, 0, 0), V(0, -0.75, 0)
+	return p
+end
+
+-- Tajo dibujado de un punto a otro: afilado en las puntas, con hebras de pincel.
+-- extra: arc, lean, hairs, sweep, stay, at, tail, ink...
+function Kit.slash(from: Vector3, to: Vector3, color: any, tail: any, width: number, dur: number, extra: { [string]: any }?): any
+	local layer: any = { kind = "Slash", frame = "stage", offset = from, to = to - from, width = width, dur = dur, color = color, tail = tail }
+	for key, value in extra or {} do
+		layer[key] = value
 	end
-	local layers = { one(color, width) }
-	if dark then
-		table.insert(layers, one(dark, width * 0.45, width))
+	return layer
+end
+
+-- Estela de una carga; `dark` = núcleo de tinta con el halo de color.
+function Kit.line(from: Vector3, to: Vector3, color: any, width: number, dur: number, dark: Color3?): { any }
+	local list = if type(color) == "table" then color :: any else { color }
+	return { Kit.slash(from, to, dark or list[1], list[2] or list[1], width, dur, { ink = dark ~= nil, arc = (to - from).Magnitude * 0.03 }) }
+end
+
+-- Enjambre de tajos curvos alrededor de un punto, cada uno en un plano distinto.
+function Kit.swarm(center: Vector3, count: number, radius: number, over: number, color: any, tail: any, width: number, seed: number?): { any }
+	local rng = Random.new(seed or 3)
+	local layers = {}
+	for i = 1, count do
+		local out = rng:NextUnitVector()
+		out = V(out.X, out.Y * 0.8, out.Z).Unit
+		local shift = rng:NextUnitVector() * radius * 0.25
+		local r = radius * rng:NextNumber(0.75, 1.15)
+		table.insert(layers, Kit.slash(center + shift - out * r, center + shift + out * r, color, tail, width * rng:NextNumber(0.6, 1.2), 0.34, {
+			at = over * (i - 1) / count, arc = r * rng:NextNumber(0.35, 0.95), lean = rng:NextNumber(0, 6.28), hairs = 2,
+		}))
+	end
+	return layers
+end
+
+-- Rayos de velocidad que pasan junto a un recorrido: `radius` a su alrededor.
+function Kit.rays(from: Vector3, to: Vector3, count: number, radius: number, colors: { Color3 }, width: number, over: number, seed: number?): { any }
+	local rng = Random.new(seed or 5)
+	local along = (to - from).Unit
+	local side = along:Cross(if math.abs(along.Y) > 0.9 then Vector3.xAxis else Vector3.yAxis).Unit
+	local up = side:Cross(along)
+	local layers = {}
+	for i = 1, count do
+		local a, r = i * 2.4, radius * rng:NextNumber(0.7, 1.7)
+		local shift = side * math.cos(a) * r + up * math.sin(a) * r
+		table.insert(layers, Kit.slash(from + shift, to + shift, colors[i % #colors + 1], colors[(i + 1) % #colors + 1], width * rng:NextNumber(0.4, 1.2), 0.5, { at = over * (i - 1) / count, hairs = 1, sweep = 0.45, stay = 0 }))
 	end
 	return layers
 end
@@ -152,7 +228,7 @@ function Kit.wake(frame: string, texture: string, colors: { Color3 }, count: num
 	return { kind = "Emit", frame = frame, follow = true, over = over, texture = texture, count = count, props = { Lifetime = range(0.3, 0.6), Speed = range(1, 5), SpreadAngle = Vector2.new(180, 180), Rotation = range(-180, 180), Size = num(size, size * 1.3, size * 0.4), Transparency = num(0.05, 0.25, 1), Color = col(table.unpack(colors)), LightEmission = 0.6, Brightness = 3 } }
 end
 
--- Carga por una lista de puntos. hops = { { t, Vector3 } }; cada tramo deja recta y silueta.
+-- Carga por una lista de puntos. hops = { { t, Vector3, pose de llegada? } }; cada tramo deja recta y silueta.
 -- Devuelve los beats para sumarlos a los de la ulti.
 function Kit.rush(m: Move, hops: { any }, each: (from: Vector3, to: Vector3, i: number) -> any): { any }
 	local beats = {}
@@ -160,7 +236,13 @@ function Kit.rush(m: Move, hops: { any }, each: (from: Vector3, to: Vector3, i: 
 	for i, hop in hops do
 		local from, to = m.spot, hop[2]
 		local start = before
-		Kit.go(m, hop[1], to, Kit.fly(from, to), "InOut", to + (to - from))
+		local face = to + (to - from)
+		if hop[3] then -- vuela estirado y llega con su propia pose
+			Kit.go(m, start + (hop[1] - start) * 0.55, from:Lerp(to, 0.6), Kit.fly(from, to), "InOut", face)
+			Kit.go(m, hop[1], to, hop[3], "Out", face)
+		else
+			Kit.go(m, hop[1], to, Kit.fly(from, to), "InOut", face)
+		end
 		local beat = each(from, to, i)
 		beat.at = beat.at or (start + hop[1]) / 2
 		table.insert(beats, beat)

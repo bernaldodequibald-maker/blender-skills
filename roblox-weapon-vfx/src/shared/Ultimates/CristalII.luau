@@ -17,7 +17,7 @@ local UP, RUN, HOP, HIT, WEB, SHOT, OUT = 0.75, 1.1, 2.5, 3.05, 4.75, 5.35, 6.5
 local me, foe = Kit.actor(), Kit.actor(true)
 local beats = {}
 Kit.go(me, 0, V(0, 0, 0), Kit.IDLE)
-Kit.go(me, 0.4, V(0, 0, 0), Kit.with(Kit.IDLE, { RA = V(140, 0, 30), LA = V(140, 0, -30), HD = V(-10, 0, 0) }), "Out")
+Kit.go(me, 0.4, V(0, 0, 0), Kit.with(Kit.STAND, { RA = V(96, 0, -24), RE = V(112, 0, 0), LA = V(88, 0, 24), LE = V(118, 0, 0), HD = V(-14, 0, 0), WS = V(-8, 0, 0) }), "Out")
 Kit.go(me, UP, V(0, 0, 0), Kit.with(Kit.READY, {}), "In")
 Kit.go(me, RUN, V(0, LIFT, 30), Kit.run(0), "In")
 Kit.go(foe, 0, V(0, 0, -6), Kit.IDLE)
@@ -29,7 +29,7 @@ for i = 1, 11 do
 	Kit.go(me, RUN + 0.115 * i, V(0, LIFT + 0.35 * (i % 2), 30 - 3.9 * i), Kit.run(i), "Linear")
 end
 Kit.go(me, HOP, V(0, LIFT - 0.4, -14.5), Kit.with(Kit.READY, {}), "Out")
-Kit.go(me, HOP + 0.32, V(0, LIFT + 9, -25), Kit.with(Kit.HOOK, { RT = V(-10, 360, 0), RA = V(170, 0, 30) }), "Out")
+Kit.go(me, HOP + 0.32, V(0, LIFT + 9, -25), Kit.with(Kit.fly(V(0, 0, 0), V(0, 0.6, -1)), { RA = V(168, 0, -14), RE = V(34, 0, 0), LA = V(-40, 0, -34), RT = V(-46, 360, 0) }), "Out")
 Kit.go(me, HIT, V(0, LIFT + 2, -31.4), Kit.with(Kit.PUNCH, { RT = V(-20, 385, 0) }), "In")
 
 local hits = { { at = HIT, damage = 4 } }
@@ -53,17 +53,17 @@ for i = 1, 14 do
 	}) })
 end
 local Z = -36.3
-Kit.go(me, WEB, V(0, LIFT + 1, Z + 3), Kit.with(Kit.READY, { RT = V(-30, 410, 0), RA = V(-75, 0, 45) }), "Out")
-Kit.go(me, SHOT - 0.08, V(0, LIFT + 1, Z + 3.6), Kit.with(Kit.READY, { RT = V(-34, 420, 0), RA = V(-85, 0, 50) }), "Linear")
+Kit.go(me, WEB, V(0, LIFT + 1, Z + 3), Kit.with(Kit.COCK, { RT = V(-14, 380, 0) }), "Out")
+Kit.go(me, SHOT - 0.08, V(0, LIFT + 1, Z + 3.6), Kit.with(Kit.COCK, { RT = V(-20, 372, 0), RA = V(-60, 0, 40), WS = V(-20, -58, 0), PS = V(0, -1, 0) }), "Linear")
 Kit.go(me, SHOT, V(0, LIFT + 2, Z - 0.2), Kit.with(Kit.PUNCH, { RT = V(-22, 395, 0) }), "In")
-Kit.go(me, OUT, V(0, LIFT + 2, Z - 0.8), Kit.with(Kit.PUNCH, { RT = V(-18, 400, 0) }), "Out")
+Kit.go(me, OUT, V(0, LIFT + 2, Z - 0.8), Kit.with(Kit.PUNCH, { RT = V(-18, 370, 0), WS = V(-14, 52, 0) }), "Out")
 Kit.go(foe, WEB, V(0, LIFT + 2.4, Z - 3), Kit.with(Kit.FLOAT, { RT = V(20, 0, 0) }), "Out")
 Kit.go(foe, SHOT, V(0, LIFT + 2.4, Z - 3), Kit.with(Kit.HURT, { RT = V(20, 0, 0) }), "Linear")
 Kit.go(foe, OUT, V(0, LIFT + 4, Z - 85), Kit.with(Kit.FLOAT, { RT = V(900, 200, 0) }), "Linear")
 table.insert(hits, { at = SHOT + 0.02, damage = 10 })
 -- Corte: la víctima cae como un cometa donde empezó todo.
-Kit.go(me, OUT + 0.02, V(0, 0, 0), Kit.with(Kit.IDLE, { RA = V(95, 0, 20), RT = V(0, 380, 0) }), "Linear")
-Kit.go(me, 7.4, V(0, 0, 0), Kit.with(Kit.IDLE, { RA = V(60, 0, 30), RT = V(0, 370, 0) }))
+Kit.go(me, OUT + 0.02, V(0, 0, 0), Kit.with(Kit.PUNCH, { RT = V(-6, 370, 0) }), "Linear")
+Kit.go(me, 7.4, V(0, 0, 0), Kit.with(Kit.STAND, { RT = V(0, 362, 0), RA = V(-10, 0, 40), LA = V(-10, 0, -40), HD = V(10, 0, 0) }))
 Kit.home(me, 8.3, Kit.with(Kit.IDLE, { RT = V(0, 360, 0) }))
 Kit.go(foe, OUT + 0.02, V(8, 40, -26), Kit.with(Kit.FLOAT, { RT = V(950, 200, 0) }), "Linear")
 Kit.go(foe, OUT + 0.3, V(0, 0, -9), Kit.with(Kit.FLAT, { RT = V(1168, 360, 0) }), "In")
@@ -71,15 +71,10 @@ Kit.go(foe, 7.8, V(0, 0, -8), Kit.with(Kit.FLAT, { RT = V(1168, 360, 0) }), "Lin
 Kit.home(foe, 8.4, Kit.with(Kit.IDLE, { RT = V(1080, 360, 0) }))
 table.insert(hits, { at = OUT + 0.33, damage = 26 })
 
--- Rayas horizontales que pasan de largo durante la carrera.
-local lanes = {}
-for i = 1, 26 do
-	local side = if i % 2 == 0 then 1 else -1
-	local x, y = side * (5 + (i * 7) % 16), LIFT - 7 + (i * 5) % 19
-	for _, layer in Kit.line(V(x, y, -70), V(x, y, 50), if i % 3 == 0 then MAGENTA elseif i % 3 == 1 then WHITE else ICE, 0.3 + (i % 4) * 0.22, 0.5) do
-		layer.at = 0.06 * i
-		table.insert(lanes, layer)
-	end
+-- Rayas curvas que pasan de largo durante la carrera.
+local lanes = Kit.rays(V(0, LIFT + 1, -75), V(0, LIFT + 1, 45), 24, 11, { WHITE, MAGENTA, ICE, WHITE }, 0.7, 1.3)
+for i, layer in lanes do
+	layer.arc = if i % 2 == 0 then 6 else -6
 end
 -- Anillos del túnel, uno detrás de otro.
 local tunnel = {}
@@ -87,7 +82,7 @@ for i = 0, 13 do
 	table.insert(tunnel, { kind = "Mesh", at = 0.055 * i, shape = ({ "Polygon6", "TornRing", "Polygon5" })[i % 3 + 1], frame = "stage", offset = V(0, LIFT + 2, Z - 6 - 6.5 * i), rot = V(90, 20 * i, 0), dur = 0.75, spin = if i % 2 == 0 then 120 else -120, scale = { 2, 11, 14 }, color = ({ BLUE, MAGENTA, VIOLET })[i % 3 + 1], trans = { 0, 0.15, 1 } })
 end
 local function stars(count: number, over: number): any
-	return { kind = "Emit", over = over, texture = "TX_Flare4", count = count, props = { Lifetime = range(0.5, 1.2), Speed = range(-6, 6), Shape = Enum.ParticleEmitterShape.Sphere, SpreadAngle = Vector2.new(180, 180), Drag = -1.5, Rotation = range(0), Size = num(0, 2.4, 0), Color = col(WHITE, ICE, MAGENTA), Brightness = 6, LightEmission = 1 } }
+	return { kind = "Emit", over = over, texture = "TX_Flare4", count = count, props = { Lifetime = range(0.5, 1.2), Speed = range(10, 34), Shape = Enum.ParticleEmitterShape.Sphere, SpreadAngle = Vector2.new(180, 180), Drag = 1, Rotation = range(0), Size = num(0, 1.8, 0), Color = col(WHITE, ICE, MAGENTA), Brightness = 6, LightEmission = 1 } }
 end
 
 for _, beat in {
@@ -110,7 +105,7 @@ for _, beat in {
 		{ kind = "Emit", frame = "impact", offset = V(0, 0, -20), over = 2.2, texture = "TX_Flare4", count = 1, props = { Lifetime = range(0.1), Speed = range(0), Size = num(0, 0) } },
 	}) },
 	{ at = HIT, pos = V(0, LIFT + 2, -33), camera = { shake = 0.9, roughness = 13, hitstop = 0.08, fov = 10 }, layers = Beats.join(Beats.burst(WHITE, MAGENTA, 12), {
-		stars(90, 1.6),
+		stars(46, 1.6),
 		{ kind = "Orbit", frame = "impact", shape = "Spike", count = 24, size = 4.5, radius = { 16, 13, 13 }, rise = { -6, -6, -5 }, spread = 12, turns = 0.8, color = { ICE, BLUE, MAGENTA }, material = GLASS, trans = 0.1, dur = WEB - HIT, fling = 60 },
 		{ kind = "Light", offset = V(6, 5, 12), color = WHITE, brightness = { 6, 6 }, range = { 40, 40 }, dur = SHOT - HIT },
 		{ kind = "Sound", sound = "SFX_Hit_Heavy", volume = 1 },

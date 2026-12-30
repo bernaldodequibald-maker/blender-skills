@@ -235,9 +235,31 @@ local JOINTS = {
 	{ "Left Hip", "Torso", "Left Leg", at(-1, -1, 0) * LEFT, at(-0.5, 1, 0) * LEFT },
 }
 
+-- R15 de bloques, con las medidas del rig de Roblox. { articulación, padre, pieza, C0, C1, tamaño }
+local V = Vector3.new
+local R15 = {
+	{ "Root", "HumanoidRootPart", "LowerTorso", at(0, -1, 0), at(0, -0.2, 0), V(2, 0.4, 1) },
+	{ "Waist", "LowerTorso", "UpperTorso", at(0, 0.2, 0), at(0, -0.8, 0), V(2, 1.6, 1) },
+	{ "Neck", "UpperTorso", "Head", at(0, 0.8, 0), at(0, -0.5, 0), V(1.2, 1.2, 1.2) },
+}
+for _, side in { "Right", "Left" } do
+	local x = if side == "Right" then 1 else -1
+	for _, j in {
+		{ side .. "Shoulder", "UpperTorso", side .. "UpperArm", at(x, 0.563, 0), at(-0.5 * x, 0.394, 0), V(1, 1.169, 1) },
+		{ side .. "Elbow", side .. "UpperArm", side .. "LowerArm", at(0, -0.334, 0), at(0, 0.259, 0), V(1, 1.052, 1) },
+		{ side .. "Wrist", side .. "LowerArm", side .. "Hand", at(0, -0.501, 0), at(0, 0.125, 0), V(1, 0.3, 1) },
+		{ side .. "Hip", "LowerTorso", side .. "UpperLeg", at(0.5 * x, -0.2, 0), at(0, 0.421, 0), V(1, 1.217, 1) },
+		{ side .. "Knee", side .. "UpperLeg", side .. "LowerLeg", at(0, -0.401, 0), at(0, 0.379, 0), V(1, 1.193, 1) },
+		{ side .. "Ankle", side .. "LowerLeg", side .. "Foot", at(0, -0.547, 0), at(0, 0.101, 0), V(1, 0.3, 1) },
+	} do table.insert(R15, j) end
+end
+Env.rig = "R6" -- rig de los personajes que se creen a partir de aquí
+Env.limbs = {}
+for _, j in R15 do table.insert(Env.limbs, j[3]) end
+
 -- Coloca las piezas según sus Motor6D, como hace el motor en cada paso.
 function Env.solve(model)
-	for _, j in JOINTS do
+	for _, j in if model:FindFirstChild("UpperTorso") then R15 else JOINTS do
 		local from = model:FindFirstChild(j[2])
 		local m = from:FindFirstChild(j[1])
 		local part = model:FindFirstChild(j[3])
@@ -256,11 +278,14 @@ function Env.character(name, position)
 		p.Parent = model
 	end
 	limb("HumanoidRootPart", Vector3.new(2, 2, 1), Vector3.zero)
+	local joints = if Env.rig == "R15" then R15 else JOINTS
+	if Env.rig == "R15" then for _, j in R15 do limb(j[3], j[6], Vector3.zero) end else
 	limb("Torso", Vector3.new(2, 2, 1), Vector3.zero)
 	limb("Head", Vector3.new(2, 1, 1), Vector3.new(0, 1.5, 0))
 	for i, n in { "Left Arm", "Right Arm" } do limb(n, Vector3.new(1, 2, 1), Vector3.new(i * 3 - 4.5, 0, 0)) end
 	for i, n in { "Left Leg", "Right Leg" } do limb(n, Vector3.new(1, 2, 1), Vector3.new(i - 1.5, -2, 0)) end
-	for _, j in JOINTS do
+	end
+	for _, j in joints do
 		local m = Instance.new("Motor6D")
 		m.Name, m.C0, m.C1, m.Transform = j[1], j[4], j[5], CFrame.new()
 		m.Part0, m.Part1 = model:FindFirstChild(j[2]), model:FindFirstChild(j[3])
@@ -268,10 +293,13 @@ function Env.character(name, position)
 	end
 	local humanoid = Instance.new("Humanoid")
 	humanoid.Health = 100
+	humanoid.RigType = Enum.HumanoidRigType[Env.rig]
+	humanoid.HipHeight = if Env.rig == "R15" then 2 else 0
 	humanoid.Parent = model
 	model.Parent = workspace
 	data(model).canon = model
 	table.insert(Env.models, model)
+	if Env.rig == "R15" then Env.solve(model) end
 	return model
 end
 

@@ -32,13 +32,14 @@ let sd=5;const rr=()=>{sd=sd*48271%2147483647;return sd/2147483647};
 for(let i=0;i<34;i++){const x=-75+150*rr(),z=-48-50*rr(),h=9+8*rr(),t=new T.Mesh(box,new T.MeshLambertMaterial({color:0x33302f}));t.scale.set(1.4,h,1.4);t.position.set(x,h/2,z);sc.add(t);
  for(let j=0;j<3;j++){const l=new T.Mesh(box,new T.MeshLambertMaterial({color:[0x1e4a31,0x245a39,0x193f2c][j]}));l.scale.set(6+4*rr(),4+3*rr(),6+4*rr());l.position.set(x+3*rr()-1.5,h+2*rr(),z+3*rr()-1.5);l.rotation.y=rr()*3;sc.add(l)}}
 const cam=new T.PerspectiveCamera(70,W/H,.5,400);
-function rig(cols){const g=new T.Group();for(const [w,h,d,x,y,c] of [[2,2,1,0,3,0],[1.2,1.2,1.2,0,4.6,1],[1,2,1,-1.5,3,1],[1,2,1,1.5,3,1],[1,2,1,-.5,1,2],[1,2,1,.5,1,2]]){const m=new T.Mesh(box,new T.MeshLambertMaterial({color:cols[c]}));m.userData.c=cols[c];m.scale.set(w*.98,h*.98,d*.98);m.position.set(x,y,0);m.castShadow=true;g.add(m)}sc.add(g);return g}
-const me=rig([0x23283a,0xc9a184,0x171a24]),foe=rig([0x7a2b2b,0xc9a184,0x3a1c1c]);foe.position.z=-5;foe.rotation.y=Math.PI;
+const LIMB=[[2,.4,1,0],[2,1.6,1,0],[1.2,1.2,1.2,1],...[0,1].flatMap(()=>[[1,1.169,1,0],[1,1.052,1,0],[1,.3,1,1],[1,1.217,1,2],[1,1.193,1,2],[1,.3,1,3]])];
+function rig(cols){const g=new T.Group();LIMB.forEach(([w,h,d,c],k)=>{const j=.985-.012*(k%3),m=new T.Mesh(box,new T.MeshLambertMaterial({color:cols[c]}));m.userData.c=cols[c];m.scale.set(w*j,h*(k>2?1.0:.99),d*j);m.castShadow=true;g.add(m)});sc.add(g);return g}
+const me=rig([0x2c3350,0xc9a184,0x171a24,0xb9bcc6]),foe=rig([0x8a2f2f,0xc9a184,0x3a1c1c,0x241414]);
 // Cara: sin ella no se sabe hacia dónde mira en los primeros planos.
 const fc=Object.assign(document.createElement('canvas'),{width:128,height:128}),fg=fc.getContext('2d');fg.fillStyle='#17110f';
 for(const x of [40,88]){fg.beginPath();fg.ellipse(x,56,6,13,0,0,7);fg.fill();fg.save();fg.translate(x,34);fg.rotate(x<64?.22:-.22);fg.fillRect(-14,-3,28,6);fg.restore()}fg.fillRect(48,94,32,5);
-const ft=new T.CanvasTexture(fc);for(const g of [me,foe]){const f=new T.Mesh(new T.PlaneGeometry(1,1).rotateY(Math.PI),new T.MeshLambertMaterial({map:ft,transparent:true}));f.position.z=-.505;g.children[1].add(f)}
-const sword=new T.Mesh(box,new T.MeshLambertMaterial({color:0xdfe6ee}));sc.add(sword);const arm=me.children[3];
+const ft=new T.CanvasTexture(fc);for(const g of [me,foe]){const f=new T.Mesh(new T.PlaneGeometry(1,1).rotateY(Math.PI),new T.MeshLambertMaterial({map:ft,transparent:true}));f.position.z=-.505;g.children[2].add(f)}
+const sword=new T.Mesh(box,new T.MeshLambertMaterial({color:0xdfe6ee}));sc.add(sword);const arm=me.children[5];
 
 const lit=new Set(['Concrete','Basalt','Slate','Plastic','Glass','SmoothPlastic']);
 const pVert=`attribute vec4 dummy;varying vec2 vU;varying float vY;uniform vec4 cell;void main(){vU=uv*cell.zw+cell.xy;vec4 w=modelMatrix*vec4(position,1.);vY=w.y;gl_Position=projectionMatrix*viewMatrix*w;}`;
@@ -56,16 +57,13 @@ window.shot=i=>{
  const s=data.frames[i]; for(const o of live){sc.remove(o);if(o.userData.own)o.geometry.dispose();if(!o.userData.q)o.material.dispose()} live.length=0;
  cam.matrixAutoUpdate=false;cam.matrix.copy(cf(s.cam));cam.matrixWorldNeedsUpdate=true;cam.fov=s.fov;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);
  const camP=new T.Vector3().setFromMatrixPosition(cam.matrix),camQ=new T.Quaternion().setFromRotationMatrix(cam.matrix);
- for(const [who,g] of [[0,me],[1,foe]]){const f=(s.fills||[]).find?.(f=>f.who===who);g.children[1].children[0].visible=!f;for(const m of g.children){m.material.color.set(m.userData.c);m.material.emissive.setRGB(0,0,0);if(f){m.material.color.setRGB(0,0,0);m.material.emissive.setRGB(...f.fill)}m.material.depthTest=!f;m.material.transparent=!!f;m.renderOrder=f?999:0}}
+ for(const [who,g] of [[0,me],[1,foe]]){const f=(s.fills||[]).find?.(f=>f.who===who);g.children[2].children[0].visible=!f;for(const m of g.children){m.material.color.set(m.userData.c);m.material.emissive.setRGB(0,0,0);if(f){m.material.color.setRGB(0,0,0);m.material.emissive.setRGB(...f.fill)}m.material.depthTest=!f;m.material.transparent=!!f;m.renderOrder=f?999:0}}
  // AlwaysOnTop del Highlight; luces y penumbra del mapa.
  hemi.intensity=1.7*s.sun;sun.intensity=1.9*s.sun;sc.background.setHex(0x1b1e2a);
  lamps.forEach((l,k)=>{const q=(s.lights||[])[k];l.intensity=q?q[2]*7:0;if(q){l.position.set(...q[0]);l.color.setRGB(...q[1]);l.distance=q[3]*1.6}});
  // Brazo y hoja apuntan a donde está el filo.
- if(s.rigs){[me,foe].forEach((g,w)=>{g.position.set(0,0,0);g.rotation.y=0;[0,1,2,3,4,5].forEach(k=>{const m=g.children[k],e=cf(s.rigs[w][k]);m.quaternion.setFromRotationMatrix(e);m.position.setFromMatrixPosition(e)})});
-  sword.scale.set(.18,.5,4.4);sword.quaternion.copy(arm.quaternion);sword.position.copy(arm.position).add(new T.Vector3(0,-1,-2.2).applyQuaternion(arm.quaternion));sword.visible=true}
- else{const sh=new T.Vector3(1.4,3.7,0),tip=s.blade?new T.Vector3(...s.blade):new T.Vector3(2.4,1,-2),d=tip.clone().sub(sh).normalize();
- arm.position.copy(sh).addScaledVector(d,1);arm.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d);
- sword.scale.set(.18,4.4,.5);sword.position.copy(sh).addScaledVector(d,4);sword.quaternion.copy(arm.quaternion);}
+ [me,foe].forEach((g,w)=>s.rigs[w].forEach((c,k)=>{const m=g.children[k],e=cf(c);m.quaternion.setFromRotationMatrix(e);m.position.setFromMatrixPosition(e)}));
+ sword.scale.set(.18,.5,4.4);sword.quaternion.copy(arm.quaternion);sword.position.copy(arm.position).add(new T.Vector3(0,-.1,-2.2).applyQuaternion(arm.quaternion));
  const add=(g,m,o)=>{const x=new T.Mesh(g,m);x.matrixAutoUpdate=false;x.matrix.copy(o);sc.add(x);live.push(x);return x};
  for(const p of s.parts){const L=lit.has(p.mat),neon=p.mat==='Neon',k=neon?1.12:1;
   const m=new (L?T.MeshLambertMaterial:T.MeshBasicMaterial)({color:new T.Color(p.color[0]*k,p.color[1]*k,p.color[2]*k),transparent:p.t>0,opacity:1-p.t,depthWrite:p.t<.02,side:T.DoubleSide,fog:!neon});
@@ -76,7 +74,7 @@ window.shot=i=>{
    for(const [e,a] of [[1,0],[.45,1],[-.45,1],[-1,0]]){v.push(...p.clone().addScaledVector(side,e*w).toArray());col.push(...b.color.map((c,h)=>(c+(b.color1[h]-c)*u)*k*al*a),al*a*(1-b.le))}}
   const g=new T.BufferGeometry(),ix=[];for(let j=0;j<n;j++)for(let e=0;e<3;e++){const a=j*4+e;ix.push(a,a+1,a+4,a+1,a+5,a+4)}
   g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('col',new T.Float32BufferAttribute(col,4));g.setIndex(ix);
-  add(g,new T.ShaderMaterial({vertexShader:'attribute vec4 col;varying vec4 c;void main(){c=col;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}',fragmentShader:'varying vec4 c;void main(){gl_FragColor=c;}',transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor}),new T.Matrix4()).userData.own=true}
+  const o=add(g,new T.ShaderMaterial({vertexShader:'attribute vec4 col;varying vec4 c;void main(){c=col;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}',fragmentShader:'varying vec4 c;void main(){gl_FragColor=c;}',transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor}),new T.Matrix4());o.userData.own=true;o.renderOrder=1+b.z}
  let used=0;
  for(const [id,age] of s.emits){const e=data.emitters[id-1];let seed=id*7919+13;const rnd=()=>{seed=seed*48271%2147483647;return seed/2147483647};rnd();
   const M=cf(e.cf),R=new T.Matrix4().extractRotation(M),d0=new T.Vector3(...dirs[e.dir]),ax=Math.abs(d0.y)>.5?new T.Vector3(1,0,0):new T.Vector3(0,1,0),ax2=d0.clone().cross(ax);

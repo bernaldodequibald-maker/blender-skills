@@ -15,18 +15,27 @@ local UP, JUMP, START, LAST, LAND = 0.55, 1.75, 2.55, 5.35, 5.75
 local me, foe = Kit.actor(), Kit.actor(true)
 local beats: { any } = {}
 
+-- Se mete debajo, la agarra y la lanza con todo el cuerpo.
+local GRAB = Kit.with(Kit.CROUCH, { RA = V(78, 0, -6), RE = V(34, 0, 0), RW = V(30, 0, 0), LA = V(70, 0, 8), LE = V(48, 0, 0), RL = V(98, 0, 14), RK = V(-104, 0, 0), WS = V(-34, 0, 0), RT = V(-22, 0, 0), HD = V(40, 0, 0), PS = V(0, -1.2, 0) })
+local THROW = Kit.with(Kit.UPPER, { RA = V(196, 0, 10), RE = V(6, 0, 0), LA = V(-54, 0, -34), LE = V(20, 0, 0), RL = V(66, 0, 6), RK = V(-56, 0, 0), LL = V(-58, 0, -8), LK = V(-8, 0, 0), LF = V(-30, 0, 0), WS = V(-8, 26, 0), RT = V(-26, 0, 0), HD = V(66, 0, 0), PS = V(0, -0.7, 0) })
 Kit.go(me, 0, V(0, 0, 0), Kit.IDLE)
-Kit.go(me, 0.38, V(0, 0, -1.5), Kit.with(Kit.READY, { RT = V(-40, 40, 0) }), "Out")
-Kit.go(me, UP, V(0, 0.6, -3.6), Kit.UPPER, "In")
-Kit.go(me, 1, V(0, 0, -3.6), Kit.with(Kit.UPPER, { HD = V(45, 0, 0) }), "Out")
-Kit.go(me, 1.5, V(0, 0, -3.6), Kit.with(Kit.READY, { HD = V(60, 0, 0) }))
-Kit.go(me, JUMP, V(0, 0, -3.6), Kit.with(Kit.READY, { HD = V(60, 0, 0), PS = V(0, -1.4, 0) }), "Linear")
+Kit.go(me, 0.12, V(0, 0, -1.2), Kit.run(0), "Linear")
+Kit.go(me, 0.3, V(0, 0, -3.6), GRAB, "Out")
+Kit.go(me, UP - 0.08, V(0, 0, -3.8), Kit.with(GRAB, { PS = V(0, -1.5, 0), WS = V(-44, 0, 0) }), "Linear")
+Kit.go(me, UP + 0.05, V(0, 0, -4), THROW, "In")
+Kit.go(me, 0.95, V(0, 0, -4), Kit.with(THROW, { RA = V(212, 0, 14), WS = V(4, 34, 0) }), "Out")
+-- Calma: de pie, brazos separados, mirándola volar.
+Kit.go(me, 1.2, V(0, 0, -3.8), Kit.with(Kit.STAND, { HD = V(46, 0, 0), WS = V(12, 0, 0) }))
+Kit.go(me, 1.42, V(0, 0, -3.8), Kit.with(Kit.STAND, { HD = V(48, 0, 0), WS = V(12, 0, 0), RA = V(-6, 0, 34), LA = V(-6, 0, -34) }), "Linear")
+-- Se retuerce, brazo atrás, y sale.
+Kit.go(me, JUMP - 0.05, V(0, 0, -3.8), Kit.with(Kit.COCK, { RL = V(80, 0, 12), RK = V(-108, 0, 0), LL = V(62, 0, -12), LK = V(-104, 0, 0), WS = V(-26, -48, 0), RT = V(-24, -20, 0), HD = V(70, 40, 0), PS = V(0, -1.5, 0) }), "InOut")
 Kit.go(me, 2.2, V(0, 70, 14), Kit.fly(V(0, 0, 0), V(0, 1, 0)), "Out")
-Kit.go(me, START, V(24, 72, 10), Kit.with(Kit.READY, {}), "InOut", SKY)
+Kit.go(me, START, V(24, 72, 10), Kit.with(Kit.CLING, { RA = V(-50, 0, 60) }), "InOut", SKY)
 
 Kit.go(foe, 0, V(0, 0, -6), Kit.IDLE)
-Kit.go(foe, UP, V(0, 0, -6), Kit.with(Kit.IDLE, { RA = V(50, 0, 10), LA = V(50, 0, -10) }))
-Kit.go(foe, UP + 0.1, V(0, 3, -6), Kit.HURT, "Linear")
+Kit.go(foe, 0.28, V(0, 0, -6), Kit.with(Kit.IDLE, { RA = V(40, 0, 14), RE = V(80, 0, 0), LA = V(44, 0, -14), LE = V(84, 0, 0) }))
+Kit.go(foe, UP - 0.05, V(0, 0.7, -5.8), Kit.with(Kit.GUT, { RT = V(-40, 0, 0) }), "Out")
+Kit.go(foe, UP + 0.1, V(0, 4, -6), Kit.HURT, "Linear")
 Kit.go(foe, 1.5, V(0, 52, -8), Kit.with(Kit.FLOAT, { RT = V(400, 0, 40) }), "Out")
 Kit.go(foe, START, SKY, Kit.with(Kit.FLOAT, { RT = V(480, 60, 60) }))
 
@@ -40,7 +49,7 @@ for i = 1, 22 do
 	if out:Dot(me.spot - SKY) > 0 and i == 1 then
 		out = -out
 	end
-	table.insert(hops, { t, SKY + out })
+	table.insert(hops, { t, SKY + out, if i % 3 == 0 then Kit.CUT elseif i % 3 == 1 then Kit.with(Kit.CLING, { RA = V(-50, 0, 70) }) else nil })
 end
 for i = 2, #hops do
 	local last, this = hops[i - 1][2] - SKY, hops[i][2] - SKY
@@ -50,14 +59,15 @@ for i = 2, #hops do
 end
 local hits: { any } = { { at = UP, damage = 6 } }
 for i, hop in hops do
-	Kit.go(foe, hop[1], SKY + V(rng:NextNumber(-2, 2), rng:NextNumber(-1.5, 1.5), rng:NextNumber(-2, 2)), Kit.with(Kit.FLOAT, { RT = V(480 + 70 * i, 60 + 110 * i, 60) }), "Linear")
+	Kit.go(foe, hop[1], SKY + V(rng:NextNumber(-2, 2), rng:NextNumber(-1.5, 1.5), rng:NextNumber(-2, 2)), Kit.with(if i % 2 == 0 then Kit.HURT else Kit.GUT, { RT = V(480 + 70 * i, 60 + 110 * i, 60) }), "Linear")
 	if i % 2 == 0 then
 		table.insert(hits, { at = hop[1], damage = 1 })
 	end
 end
 for _, beat in Kit.rush(me, hops, function(from, to, i)
 	return { pos = SKY, camera = { shake = 0.25 + i * 0.015, roughness = 16 }, layers = Beats.join(
-		Kit.line(from + (from - to) * 0.5, to + (to - from) * 0.5, { WHITE, AIR }, 1.1 + i * 0.03, 1.1),
+		-- Trazos larguísimos y finos: las puntas se pierden fuera del mapa.
+		{ Kit.slash(from + (from - to) * 0.6, to + (to - from) * 0.6, WHITE, AIR, 1.3 + i * 0.04, 1.2, { arc = (from - to).Magnitude * (if i % 2 == 0 then 0.1 else -0.1), hairs = 2, stay = 0.6, sweep = 0.12 }) },
 		{ Kit.ghost(WHITE, 0.25), { kind = "Sound", sound = if i % 3 == 0 then "SFX_Hit" else "SFX_Swing", pitch = 0.9 + i * 0.03, volume = 0.8 } },
 		if i % 2 == 0 then Beats.burst(WHITE, AIR, 12) else {}
 	) }
@@ -67,10 +77,11 @@ end
 table.insert(hits, { at = LAND + 0.03, damage = 31 })
 
 -- Remate vertical: los dos caen como una columna.
-Kit.go(me, LAST + 0.15, SKY + V(0, 14, 0), Kit.with(Kit.UPPER, { RT = V(-20, 0, 0) }), "Out", SKY + V(0, 0, -9))
+Kit.go(me, LAST + 0.15, SKY + V(0, 14, 0), Kit.with(Kit.CLING, { RA = V(176, 0, 16), RE = V(70, 0, 0), LA = V(60, 0, -30), RT = V(-14, 0, 0) }), "Out", SKY + V(0, 0, -9))
 Kit.go(me, LAND, V(0, 0.4, -4), Kit.with(Kit.PUNCH, { RT = V(-60, 0, 0) }), "In")
 Kit.go(me, LAND + 0.15, V(0, 0, -3), Kit.CROUCH, "Out")
-Kit.go(me, 7, V(0, 0, -3), Kit.CROUCH, "Linear")
+Kit.go(me, 6.4, V(0, 0, -3), Kit.with(Kit.CROUCH, { HD = V(0, 0, 0), WS = V(-24, 0, 0) }), "Linear")
+Kit.go(me, 7.1, V(0, 0, -3), Kit.with(Kit.STAND, { HD = V(-14, 0, 0) }))
 Kit.home(me, 7.7)
 Kit.go(foe, LAST + 0.3, SKY + V(0, 2, 0), Kit.with(Kit.FLOAT, { RT = V(2160, 2520, 0) }), "Out")
 Kit.go(foe, LAND + 0.02, V(0, 0, -7), Kit.with(Kit.FLAT, { RT = V(2248, 2520, 0) }), "In")
@@ -88,7 +99,7 @@ for _, beat in {
 		Kit.gather("attacker", WHITE, AIR, 34, 0.6), Kit.gust("attacker", AIR, 22, 0.6),
 		{ kind = "Orbit", count = 14, floor = true, size = 0.7, radius = { 5, 4 }, rise = { -0.4, 4 }, spread = 3, turns = 0.2, dur = 0.65, fling = 40 },
 	} },
-	{ at = JUMP, pos = "attacker", camera = { shake = 1, roughness = 11, fov = 14 }, layers = Beats.join(Beats.shock(WHITE, STONE), Beats.smoke(hex("#d8d5da"), STONE), Kit.line(V(0, -3, -3.6), V(0, 100, 8), { WHITE, AIR }, 4, 0.7), {
+	{ at = JUMP, pos = "attacker", camera = { shake = 1, roughness = 11, fov = 14 }, layers = Beats.join(Beats.shock(WHITE, STONE), Beats.smoke(hex("#d8d5da"), STONE), Kit.line(V(0, -3, -3.6), V(0, 100, 8), { WHITE, AIR }, 2.6, 0.7), {
 		Kit.ring(WHITE, 60, 0.7), { kind = "Crater", count = 14, radius = 6, size = 2.4, hold = 2 },
 		{ kind = "Sound", sound = "SFX_Hit_Heavy", pitch = 0.6, volume = 1 },
 	}) },
@@ -111,7 +122,8 @@ return {
 	attacker = me.keys,
 	victim = foe.keys,
 	shots = {
-		{ at = 0, from = V(9, 1, 3), to = V(8, -1.6, 0.5), look = V(0, 0.5, -4), lookTo = V(0, 5, -6), fov = 62, fovTo = 70 },
+		{ at = 0, from = V(8, 0.6, 1), to = V(7, -1.2, -1), look = V(0, 0, -4.6), lookTo = V(0, -0.4, -4.8), fov = 60, fovTo = 54 },
+		{ at = UP - 0.04, from = V(8, -1.8, -1), to = V(9.5, -2.2, 0), look = V(0, 1, -5), lookTo = V(0, 5.5, -6), fov = 66, fovTo = 72 },
 		{ at = 1, from = V(2.6, -1.2, 3.4), to = V(1.8, -1.9, 2.2), look = V(0, 1.5, -6), lookTo = V(0, 3.4, -7), fov = 70, fovTo = 60, roll = 4 },
 		{ at = JUMP - 0.05, from = V(6, 0, 22), to = V(8, 40, 34), look = "attacker", fov = 74, fovTo = 78 },
 		-- Cenital: gira mientras baja.

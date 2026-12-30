@@ -39,7 +39,7 @@ return {
 		{ t = 0, pose = Kit.IDLE },
 		-- Alza el arma; el fuego sube por ella.
 		{ t = 0.35, pose = Kit.with(Kit.IDLE, { RA = V(-30, 0, 20), HD = V(-10, 0, 0) }) },
-		{ t = 0.7, pose = Kit.with(Kit.IDLE, { RA = V(100, 0, 0), LA = V(-20, 0, -25), HD = V(18, 0, 0), RT = V(6, 0, 0), RL = V(14, 0, 12), LL = V(-14, 0, -12) }), ease = "Out" },
+		{ t = 0.7, pose = Kit.with(Kit.IDLE, { RA = V(100, 0, 0), LA = V(-20, 0, -25), RE = V(10, 0, 0), LE = V(62, 0, 0), RK = V(-26, 0, 0), HD = V(18, 0, 0), RT = V(6, 0, 0), RL = V(14, 0, 12), LL = V(-14, 0, -12) }), ease = "Out" },
 		{ t = 1.4, pose = Kit.with(Kit.IDLE, { RA = V(106, 0, 4), LA = V(-24, 0, -30), HD = V(20, 0, 0), RT = V(8, 0, 0), RL = V(16, 0, 14), LL = V(-16, 0, -14) }), ease = "Linear" },
 		{ t = 1.62, pose = Kit.with(Kit.CROUCH, { RA = V(80, 0, 80), LA = V(60, 0, -60), RT = V(-10, -50, 0) }) },
 		{ t = 2.05, pose = Kit.with(Kit.CROUCH, { RA = V(88, 0, 80), LA = V(20, 0, -80), RT = V(-10, 340, 0), PS = V(0, -0.5, -1) }), ease = "InOut" },
@@ -48,8 +48,8 @@ return {
 		{ t = 2.75, pose = Kit.with(Kit.FLOAT, { RA = V(70, 0, 85), LA = V(20, 0, -80), RT = V(-8, 735, 0), HD = V(0, 0, 0), PS = V(0, 1.6, -1.5) }), ease = "Linear" },
 		{ t = 3.2, pose = Kit.with(Kit.IDLE, { RA = V(150, 0, 20), LA = V(20, 0, -70), RT = V(6, 1080, 0), PS = V(0, 0, -1.5) }), ease = "InOut" },
 		-- Se recoge con el arma al cinto.
-		{ t = 3.55, pose = Kit.with(Kit.CROUCH, { RA = V(35, 0, -40), LA = V(50, 0, 30), RT = V(-34, 1045, 0), HD = V(-10, 20, 0), PS = V(0, -1.2, -1.5) }), ease = "Out" },
-		{ t = SUN - 0.06, pose = Kit.with(Kit.CROUCH, { RA = V(28, 0, -48), LA = V(46, 0, 34), RT = V(-40, 1035, 0), HD = V(-10, 25, 0), PS = V(0, -1.35, -1.5) }), ease = "Linear" },
+		{ t = 3.55, pose = Kit.with(Kit.CROUCH, { RA = V(35, 0, -40), LA = V(50, 0, 30), RE = V(72, 0, 0), LE = V(84, 0, 0), WS = V(-20, 20, 0), RT = V(-34, 1045, 0), HD = V(-10, 20, 0), PS = V(0, -1.2, -1.5) }), ease = "Out" },
+		{ t = SUN - 0.06, pose = Kit.with(Kit.CROUCH, { RA = V(28, 0, -48), LA = V(46, 0, 34), RE = V(84, 0, 0), LE = V(92, 0, 0), WS = V(-26, 26, 0), RT = V(-40, 1035, 0), HD = V(-10, 25, 0), PS = V(0, -1.35, -1.5) }), ease = "Linear" },
 		{ t = SUN + 0.08, pose = Kit.with(Kit.IDLE, { RA = V(120, 0, 60), LA = V(-30, 0, -70), RT = V(4, 1150, 0), RL = V(26, 0, 16), LL = V(-26, 0, -16), PS = V(0, -0.4, -1.5) }), ease = "Out" },
 		{ t = 7, pose = Kit.with(Kit.IDLE, { RA = V(110, 0, 66), LA = V(-34, 0, -60), RT = V(2, 1156, 0), RL = V(28, 0, 16), LL = V(-28, 0, -16), PS = V(0, -0.4, -1.5) }), ease = "Linear" },
 		{ t = 7.8, pose = Kit.with(Kit.IDLE, { RT = V(0, 1080, 0) }) },

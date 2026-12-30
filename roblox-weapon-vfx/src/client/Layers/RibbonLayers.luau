@@ -154,6 +154,118 @@ function RibbonLayers.Beam(ctx: Context.Context, layer: Types.Layer)
 	end
 end
 
+-- Tajo dibujado: un trazo que nace en `offset`, llega a `to` en un parpadeo, se afila en
+-- las dos puntas y se consume desde la cola. Halo + núcleo + hebras sueltas de pincel.
+-- to (en el marco), width (grueso máximo), arc (panza en studs), color (núcleo), tail
+-- (halo), hairs (hebras), dur, sweep (parte de la vida que tarda en cruzar), stay (0-1:
+-- cuánto de la cola aguanta), follow
+-- Perfil del trazo: { posición, grueso }. La cabeza pesa más que la cola.
+local BODY = { { 0, 0 }, { 0.3, 0.72 }, { 0.68, 1 }, { 1, 0 } }
+local HAIR = { { 0, 0 }, { 0.6, 1 }, { 1, 0 } }
+type Stroke = { rigs: { BeamRig }, form: { { number } }, width: number, side: number, from: number, to: number }
+
+local function takeStroke(core: boolean): BeamRig?
+	return Pool.take(if core then "Slash:core" else "Slash:halo", 150, function()
+		local a0, a1, beam = newAttachment(), newAttachment(), Instance.new("Beam")
+		beam.Enabled = false
+		beam.Attachment0, beam.Attachment1 = a0, a1
+		beam.Texture = Assets.texture("TX_Streak") or ""
+		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.TextureSpeed = 0
+		beam.LightInfluence = 0
+		beam.FaceCamera = true
+		beam.Segments = 10
+		beam.ZOffset = if core then 0.4 else 0
+		beam.Parent = World.Folder
+		return { a0 = a0, a1 = a1, beam = beam }
+	end)
+end
+
+function RibbonLayers.Slash(ctx: Context.Context, layer: Types.Layer)
+	local base = Context.frame(ctx, layer, "stage")
+	if not base then
+		return
+	end
+	local rng = Random.new()
+	local reach: Vector3 = layer.to or Vector3.new(0, 0, -10)
+	local width: number = layer.width or 1
+	local arc: number = layer.arc or 0
+	local hairs = if ctx.tier == 1 then 0 else math.ceil((layer.hairs or 3) * (if ctx.tier == 2 then 0.6 else 1))
+	local strokes: { Stroke } = {}
+	local function add(form: { { number } }, core: boolean, w: number, side: number, from: number, to: number)
+		local pair = {}
+		for _ = 2, #form do
+			local rig = takeStroke(core)
+			if rig then
+				table.insert(pair, rig)
+			end
+		end
+		table.insert(strokes, { rigs = pair, form = form, width = w, side = side, from = from, to = to })
+	end
+	add(BODY, false, width * 2.2, 0, 0, 1)
+	add(BODY, true, width * 0.7, 0, 0.02, 0.98)
+	for _ = 1, hairs do
+		local from = rng:NextNumber(0, 0.4)
+		add(HAIR, rng:NextNumber() < 0.5, width * rng:NextNumber(0.12, 0.34), width * rng:NextNumber(-1.7, 1.7), from, from + rng:NextNumber(0.35, 0.6))
+	end
+	-- Hacia dónde se comba: perpendicular al trazo, girado con `lean` (radianes).
+	local along = reach.Unit
+	local up = if math.abs(along.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis
+	local across = along:Cross(up).Unit
+	local lean: number = layer.lean or 0
+	local belly = across * math.cos(lean) + across:Cross(along) * math.sin(lean)
+	local sweep: number, stay: number = layer.sweep or 0.22, layer.stay or 0.35
+	ctx.tl:clip(layer.dur or 0.4, function(alpha)
+		local frame: CFrame = if layer.follow then Context.frame(ctx, layer, "stage") or base else base
+		local head = 1 - (1 - math.clamp(alpha / sweep, 0, 1)) ^ 3
+		local rest = math.clamp((alpha - sweep) / (1 - sweep), 0, 1)
+		local tail = rest * rest * (1 - stay)
+		local thin = (1 - rest) ^ 1.4
+		local core, halo = Context.color(layer.color, alpha), Context.color(layer.tail or layer.color, alpha)
+		for _, stroke in strokes do
+			local u0, u1 = math.max(stroke.from, tail), math.min(stroke.to, head)
+			local shown = u1 - u0 > 0.01
+			local function point(u: number): Vector3
+				return reach * u + belly * (4 * u * (1 - u) * arc + stroke.side)
+			end
+			local function heading(u: number): Vector3
+				return (reach + belly * (4 * (1 - 2 * u) * arc)).Unit
+			end
+			for i, rig in stroke.rigs do
+				local k0, k1 = stroke.form[i], stroke.form[i + 1]
+				local a, b = u0 + (u1 - u0) * k0[1], u0 + (u1 - u0) * k1[1]
+				local beam = rig.beam
+				beam.Enabled = shown
+				if shown then
+					local p, q = frame * point(a), frame * point(b)
+					local d0, d1 = frame:VectorToWorldSpace(heading(a)), frame:VectorToWorldSpace(heading(b))
+					local side = frame:VectorToWorldSpace(across)
+					local n0, n1 = d0:Cross(side), d1:Cross(side)
+					rig.a0.WorldCFrame = CFrame.fromMatrix(p, d0, if n0.Magnitude > 0.05 then n0.Unit else d0:Cross(Vector3.yAxis).Unit)
+					rig.a1.WorldCFrame = CFrame.fromMatrix(q, d1, if n1.Magnitude > 0.05 then n1.Unit else d1:Cross(Vector3.yAxis).Unit)
+					local handle = (q - p).Magnitude / 3
+					beam.CurveSize0, beam.CurveSize1 = handle, handle
+					local w = stroke.width * thin
+					beam.Width0, beam.Width1 = w * k0[2], w * k1[2]
+					local isCore = beam.ZOffset > 0
+					beam.Color = ColorSequence.new(if isCore then core else halo)
+					beam.LightEmission = if isCore and layer.ink then 0 else 1
+					beam.Brightness = if isCore then 2.2 else 1.8
+					beam.Transparency = NumberSequence.new(if isCore then 0 else 0.35 + 0.45 * rest)
+				end
+			end
+		end
+		return nil
+	end, function()
+		for _, stroke in strokes do
+			for _, rig in stroke.rigs do
+				rig.beam.Enabled = false
+				Pool.give(if rig.beam.ZOffset > 0 then "Slash:core" else "Slash:halo", rig)
+			end
+		end
+	end)
+end
+
 local blades: { [Model]: { base: Attachment, tip: Attachment } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function findBlade(character: Model): (Attachment?, Attachment?)

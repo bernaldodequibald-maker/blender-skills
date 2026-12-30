@@ -48,7 +48,9 @@ Para tu juego, inserta los cuatro `.rbxm` de `dist/` donde indica su nombre
 en táctil) con la carga llena; comparten carga. El panel de Studio tiene un botón para cada una que
 la llena y la lanza. Pegar y recibir golpes sube el atributo `UltCharge`
 (0-100) del Player: úsalo para tu barra. No hace falta ninguna animación subida: las poses
-son código y sirven para R6 y R15.
+son código y sirven para R6 y R15. En R15 se mueven 15 articulaciones (cintura, codos, muñecas,
+rodillas y tobillos incluidos); en R6 no existen codo ni rodilla y el miembro entero gira en su
+lugar. Para verlas como están pensadas pon tu juego en R15 (Game Settings > Avatar).
 
 - El cliente solo pide la ulti. El servidor comprueba carga, suelo, alcance y línea de
   visión, sujeta a los dos y aplica el daño a su hora. Al aire no gasta carga.
@@ -64,7 +66,7 @@ Cada ulti es un ModuleScript de datos en `CombatVFX/Ultimates` (`Magma` es la pr
 | `attacker`, `victim` | poses `{ t, pose, ease }`. Grados por articulación (`RA` 90 = brazo al frente, 180 = arriba), `RT` giro del cuerpo, `YW` hacia dónde mira, `PS` desplazamiento en studs |
 | `shots` | planos de cámara: `at`, `from`/`to`, `look`/`lookTo`, `fov`, `roll` |
 | `screen` | `Void` (telón y siluetas), `Lines`, `Fill`, `Dim`, `Grade`, `Card` |
-| `beats` | capas de VFX, las mismas de las skins, más `Orbit`, `Ridge` y `Bolt` |
+| `beats` | capas de VFX, las mismas de las skins, más `Orbit`, `Ridge`, `Bolt` y `Slash` (tajo curvo afilado; ver `Kit.slash`) |
 | `hits` | daño y momento. Solo el último puede matar |
 
 `UltKit` trae poses base y efectos comunes. Para moverse: `Kit.go` lleva a un actor a un punto,
@@ -252,5 +254,5 @@ Falta verlo **en Studio**, donde hay que ajustar a ojo:
 - brillo según el Bloom de tu mapa (el place de prueba trae uno: copia sus valores);
 - el negativo de Sombra (`contrast = -2`);
 - la refracción del vidrio (depende de la calidad gráfica);
-- las poses de las ultis sobre R15 y con tu arma en la mano (aquí se vieron en R6);
+- las poses de las ultis con tu avatar y tu arma en la mano (aquí se vieron en un R15 de bloques);
 - FPS reales en móvil y sensación del hitstop con tus animaciones.

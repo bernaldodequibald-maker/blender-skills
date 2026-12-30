@@ -1,5 +1,5 @@
 --!strict
--- SOLO STUDIO: tres muñecos R6 y cambio rápido de arma/skin (panel en pantalla).
+-- SOLO STUDIO: tres muñecos R15 y cambio rápido de arma/skin (panel en pantalla).
 -- Bórralo junto con shared/DevPanel cuando ya no lo necesites.
 
 local Players = game:GetService("Players")
@@ -33,7 +33,7 @@ fillUlt.OnServerEvent:Connect(function(player: Player, slot: any)
 end)
 
 local function spawnDummy(position: Vector3)
-	local model = Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+	local model = Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
 	model.Name = "Dummy"
 	model:PivotTo(CFrame.new(position))
 	model.Parent = workspace

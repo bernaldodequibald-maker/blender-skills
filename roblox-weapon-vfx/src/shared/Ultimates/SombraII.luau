@@ -28,11 +28,11 @@ local me, foe = Kit.actor(), Kit.actor(true)
 local beats = {}
 Kit.go(me, 0, V(0, 0, 0), Kit.IDLE)
 -- Se escurre a un lado y aparece detrás.
-Kit.go(me, 0.25, V(0, 0, 0), Kit.with(Kit.READY, { HD = V(20, 0, 25) }), "Out")
-Kit.go(me, 0.4, V(9, 0, -6), Kit.fly(V(0, 0, 0), V(1, 0, 0)), "In", V(20, 0, -7))
-Kit.go(me, 0.55, V(1, 0, -13), Kit.READY, "InOut", V(0, 0, -6))
+Kit.go(me, 0.25, V(0, 0, 0), Kit.with(Kit.READY, { HD = V(30, 0, 25) }), "Out")
+Kit.go(me, 0.4, V(9, 0, -6), Kit.low(1), "In", V(20, 0, -7))
+Kit.go(me, 0.55, V(1, 0, -13), Kit.with(Kit.READY, { LL = V(40, 0, -8), RL = V(30, 0, 8), RK = V(-110, 0, 0) }), "InOut", V(0, 0, -6))
 Kit.go(me, RIP, V(0, 0.4, -8.4), Kit.KICK, "In", V(0, 0, -6))
-Kit.go(me, 1.05, V(0, 0, -8.6), Kit.with(Kit.KICK, { RL = V(120, 0, 4) }), "Out")
+Kit.go(me, 1.05, V(0, 0, -8.6), Kit.with(Kit.KICK, { RL = V(118, 0, 4), LL = V(-20, 0, -6), LK = V(-6, 0, 0), RT = V(22, 0, 0) }), "Out")
 Kit.go(me, LEAP, V(0, 0, -9), Kit.with(Kit.READY, { HD = V(60, 0, 0) }))
 Kit.go(foe, 0, V(0, 0, -6), Kit.IDLE)
 Kit.go(foe, 0.5, V(0, 0, -6), Kit.with(Kit.IDLE, { HD = V(0, 60, 0), RT = V(0, 20, 0) }))
@@ -45,23 +45,29 @@ local hops, hits = {}, { { at = RIP, damage = 5 } }
 local t = START
 for i, stop in STOPS do
 	t += (STARE - START) / #STOPS * (1.3 - 0.6 * i / #STOPS)
-	table.insert(hops, { t, SKY + stop })
-	Kit.go(foe, t - 0.02, SKY + stop * -0.18, Kit.with(Kit.FLOAT, { RT = V(-420 - 100 * i, 130 * i, 60) }), "Out")
+	table.insert(hops, { t, SKY + stop, Kit.CLING })
+	Kit.go(foe, t - 0.02, SKY + stop * -0.18, Kit.with(if i % 2 == 0 then Kit.HURT else Kit.GUT, { RT = V(-420 - 100 * i, 130 * i, 60) }), "Out")
 	table.insert(hits, { at = t - 0.08, damage = 1 })
 end
 for _, beat in Kit.rush(me, hops, function(from, to, i)
-	return { pos = "victim", camera = { shake = 0.55, roughness = 15, hitstop = 0.025 }, layers = Beats.join(gore(9 + i * 0.5), Kit.line(from, to, { RED, BLOOD }, 1.5, 0.45, BLACK), Kit.line(from + V(0, 1.5, 0), to + V(0, -1.5, 0), RED, 0.5, 0.35), {
+	return { pos = "victim", camera = { shake = 0.55, roughness = 15, hitstop = 0.025 }, layers = Beats.join(gore(9 + i * 0.5), {
+		-- Tajo de tinta con el filo rojo, y el sol de púas donde se impulsó.
+		Kit.slash(from, to, BLACK, RED, 2.6, 0.5, { arc = if i % 2 == 0 then 7 else -7, lean = i, hairs = 6, ink = true }),
+		Kit.slash(from:Lerp(to, 0.2), from:Lerp(to, 0.85) + V(0, 2, 0), WHITE, RED, 0.6, 0.35, { arc = 4, hairs = 2 }),
+		{ kind = "Mesh", shape = "Ball", frame = "stage", offset = from, dur = 0.22, scale = { 2.4, 1.6 }, material = MATTE, color = BLACK, trans = { 0, 0 } },
+		{ kind = "Emit", frame = "stage", offset = from, texture = "TX_Impact_Spiky", count = 2, props = { Lifetime = range(0.16, 0.24), Speed = range(0), Rotation = range(-180, 180), Size = num(9, 14, 10), Transparency = num(0, 0, 1), Color = col(WHITE, RED), Brightness = 4, LightEmission = 1 } },
+
 		Kit.ghost(INK, 0.4),
 		{ kind = "Emit", frame = "attacker", texture = "TX_Dust_4x4", count = 5, props = { Lifetime = range(0.4, 0.7), Speed = range(6, 14), Drag = 3, SpreadAngle = Vector2.new(180, 180), Rotation = range(-180, 180), Size = num(3, 7, 8), Transparency = num(0.2, 0.5, 1), Color = col(hex("#7d747c"), hex("#2b262c")) } },
 	}) }
 end) do
 	table.insert(beats, beat)
 end
-Kit.go(me, STARE + 0.15, SKY + V(0, 13, 5), Kit.with(Kit.FLOAT, { RA = V(-40, 0, 80), LA = V(-40, 0, -80), HD = V(-20, 0, 0), RT = V(0, 0, 0) }), "Out", SKY + V(0, 0, -9))
-Kit.go(me, DIVE, SKY + V(0, 14, 5), Kit.with(Kit.FLOAT, { RA = V(-60, 0, 90), LA = V(-60, 0, -90), HD = V(-25, 0, 0), RT = V(-6, 0, 0) }), "Linear")
+Kit.go(me, STARE + 0.15, SKY + V(0, 13, 5), Kit.with(Kit.SPREAD, { RA = V(176, 0, 10), RE = V(16, 0, 0), RW = V(40, 0, 0), HD = V(-26, 0, 0) }), "Out", SKY + V(0, 0, -9))
+Kit.go(me, DIVE, SKY + V(0, 14, 5), Kit.with(Kit.CLING, { RA = V(184, 0, 14), RE = V(40, 0, 0), HD = V(-20, 0, 0), RT = V(-6, 0, 0) }), "InOut")
 Kit.go(me, FALL, V(0, 0.3, -9), Kit.with(Kit.KICK, { RT = V(20, 0, 0) }), "In")
 Kit.go(me, FALL + 0.2, V(0, 0, -7), Kit.CROUCH, "Out")
-Kit.go(me, 7.3, V(0, 0, -7), Kit.with(Kit.CROUCH, { HD = V(-20, 0, 0) }), "Linear")
+Kit.go(me, 7.3, V(0, 0, -7), Kit.with(Kit.CROUCH, { HD = V(26, 0, 0), WS = V(-4, 0, 0), RA = V(48, 0, 10), RE = V(74, 0, 0), LA = V(40, 0, -16), LE = V(80, 0, 0) }), "Linear")
 Kit.home(me, 8)
 Kit.go(foe, DIVE, SKY, Kit.with(Kit.FLOAT, { RT = V(-1620, 1440, 0) }), "Out")
 Kit.go(foe, FALL, V(0, 0, -11), Kit.with(Kit.FLAT, { RT = V(-1712, 1440, 0) }), "In")

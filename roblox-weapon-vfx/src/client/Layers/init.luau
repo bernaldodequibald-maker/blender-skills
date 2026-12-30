@@ -25,6 +25,7 @@ local Handlers: { [string]: (Context.Context, Types.Layer) -> () } = {
 	Emit = ParticleLayers.Emit,
 	Beam = RibbonLayers.Beam,
 	Trail = RibbonLayers.Trail,
+	Slash = RibbonLayers.Slash,
 	Crater = GroundLayers.Crater,
 	Cracks = GroundLayers.Cracks,
 	Cuts = GroundLayers.Cuts,

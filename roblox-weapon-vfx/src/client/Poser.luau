@@ -22,11 +22,18 @@ local JOINTS: { [string]: { string } } = {
 	LE = { "LeftElbow", "LeftElbow" },
 	RK = { "RightKnee", "RightKnee" },
 	LK = { "LeftKnee", "LeftKnee" },
+	WS = { "Waist", "Waist" },
+	RW = { "RightWrist", "RightWrist" },
+	LW = { "LeftWrist", "LeftWrist" },
+	RF = { "RightAnkle", "RightAnkle" },
+	LF = { "LeftAnkle", "LeftAnkle" },
 }
+-- En R6 no hay codo ni rodilla: el miembro entero gira la mitad y apunta donde iría la mano.
+local BEND: { [string]: string } = { RA = "RE", LA = "LE", RL = "RK", LL = "LK" }
 local DEG = math.pi / 180
 
 export type Pose = { [string]: Vector3 }
-type Joint = { object: any, turn: CFrame }
+type Joint = { object: any, turn: CFrame, pivot: Vector3 }
 export type Rig = { [string]: Joint }
 
 function Poser.rig(model: Model): Rig
@@ -40,7 +47,7 @@ function Poser.rig(model: Model): Rig
 			if item.Name == names[1] or item.Name == names[2] then
 				local object = item :: any
 				local base: CFrame = if isMotor then object.C0 else object.Attachment0.CFrame
-				rig[channel] = { object = object, turn = base - base.Position }
+				rig[channel] = { object = object, turn = base - base.Position, pivot = base.Position }
 			end
 		end
 	end
@@ -67,6 +74,7 @@ local EASE: { [string]: { any } } = {
 	In = { Enum.EasingStyle.Quad, Enum.EasingDirection.In },
 	InOut = { Enum.EasingStyle.Sine, Enum.EasingDirection.InOut },
 	Linear = { Enum.EasingStyle.Linear, Enum.EasingDirection.Out },
+	Back = { Enum.EasingStyle.Back, Enum.EasingDirection.Out }, -- se pasa y vuelve: golpes con peso
 }
 
 function Poser.ease(name: string?, alpha: number): number
@@ -100,9 +108,15 @@ function Poser.apply(rig: Rig, pose: Pose)
 		local r = pose[channel] or Vector3.zero
 		local move = CFrame.Angles(r.X * DEG, r.Y * DEG, r.Z * DEG)
 		local shift = pose.PS :: Vector3?
+		local bend = BEND[channel]
+		if bend and not rig[bend] then
+			move *= CFrame.Angles((pose[bend] or Vector3.zero).X * DEG / 2, 0, 0)
+		end
 		if channel == "RT" and shift then
 			-- YW gira el cuerpo entero antes de inclinarlo: sirve para correr en cualquier dirección.
 			move = CFrame.new(shift) * CFrame.Angles(0, (pose.YW or Vector3.zero).Y * DEG, 0) * move
+			-- El giro es sobre el centro del cuerpo. En R15 la articulación está en la cadera.
+			move = CFrame.new(-joint.pivot) * move * CFrame.new(joint.pivot)
 		end
 		-- El Transform vive en los ejes de C0 (en R6 están girados): se cambia de base.
 		joint.object.Transform = joint.turn:Inverse() * move * joint.turn

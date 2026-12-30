@@ -22,10 +22,10 @@ return {
 		{ t = 0.35, pose = Kit.with(Kit.IDLE, { RA = V(0, 0, 10), HD = V(-14, 0, 0) }) },
 		{ t = 1, pose = Kit.with(Kit.IDLE, { RA = V(-10, 0, 22), HD = V(-10, 0, 0), RL = V(14, 0, 10), LL = V(-14, 0, -10) }) },
 		-- Se enrosca: cadera atrás, arma lejos.
-		{ t = 1.7, pose = Kit.with(Kit.CROUCH, { RA = V(-70, 0, 40), LA = V(75, 0, 10), RT = V(-20, -65, 0), HD = V(0, 55, 0), PS = V(0, -0.7, 0.4) }) },
-		{ t = CUT - 0.1, pose = Kit.with(Kit.CROUCH, { RA = V(-85, 0, 45), LA = V(80, 0, 14), RT = V(-26, -80, 0), HD = V(0, 65, 0), PS = V(0, -0.9, 0.6) }), ease = "Linear" },
-		{ t = CUT + 0.05, pose = Kit.with(Kit.CROUCH, { RA = V(95, 0, -45), LA = V(-50, 0, -40), RT = V(-24, 70, 0), HD = V(0, -50, 0), PS = V(0, -0.8, -1.6) }), ease = "In" },
-		{ t = 5, pose = Kit.with(Kit.CROUCH, { RA = V(80, 0, -52), LA = V(-56, 0, -44), RT = V(-20, 78, 0), HD = V(0, -56, 0), PS = V(0, -0.8, -1.7) }), ease = "Out" },
+		{ t = 1.7, pose = Kit.with(Kit.CROUCH, { RA = V(-70, 0, 40), LA = V(75, 0, 10), RE = V(40, 0, 0), LE = V(74, 0, 0), WS = V(-14, -34, 0), RT = V(-20, -65, 0), HD = V(0, 55, 0), PS = V(0, -0.7, 0.4) }) },
+		{ t = CUT - 0.1, pose = Kit.with(Kit.CROUCH, { RA = V(-85, 0, 45), LA = V(80, 0, 14), RE = V(52, 0, 0), LE = V(88, 0, 0), WS = V(-20, -44, 0), RT = V(-26, -80, 0), HD = V(0, 65, 0), PS = V(0, -0.9, 0.6) }), ease = "Linear" },
+		{ t = CUT + 0.05, pose = Kit.with(Kit.CROUCH, { RA = V(95, 0, -45), LA = V(-50, 0, -40), RE = V(6, 0, 0), RW = V(-40, 0, 0), LE = V(56, 0, 0), WS = V(-14, 34, 0), RT = V(-24, 70, 0), HD = V(0, -50, 0), PS = V(0, -0.8, -1.6) }), ease = "In" },
+		{ t = 5, pose = Kit.with(Kit.CROUCH, { RA = V(80, 0, -52), LA = V(-56, 0, -44), RE = V(16, 0, 0), RW = V(-50, 0, 0), LE = V(64, 0, 0), WS = V(-12, 38, 0), RT = V(-20, 78, 0), HD = V(0, -56, 0), PS = V(0, -0.8, -1.7) }), ease = "Out" },
 		{ t = 6.1, pose = Kit.IDLE },
 	},
 	victim = {

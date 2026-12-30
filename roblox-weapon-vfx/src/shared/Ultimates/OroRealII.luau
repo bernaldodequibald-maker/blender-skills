@@ -23,7 +23,7 @@ local function spark(size: number): { any }
 	})
 end
 local function dash(from: Vector3, to: Vector3, i: number): any
-	return { pos = "victim", camera = { shake = 0.5, roughness = 16, hitstop = 0.025 }, layers = Beats.join(spark(9 + i * 0.7), Kit.line(from, to, { WHITE, GOLD, DEEP }, 1.1, 0.4), {
+	return { pos = "victim", camera = { shake = 0.5, roughness = 16, hitstop = 0.025 }, layers = Beats.join(spark(6 + i * 0.4), { Kit.slash(from, to, WHITE, DEEP, 1.25, 0.45, { arc = if i % 2 == 0 then 4 else -4, hairs = 5 }) }, {
 		Kit.ghost(GOLD, 0.35),
 		{ kind = "Emit", frame = "attacker", offset = V(0, -2.4, 0), texture = "TX_Fire_4x4", count = 7, props = { Lifetime = range(0.3, 0.6), Speed = range(4, 14), EmissionDirection = TOP, SpreadAngle = Vector2.new(60, 60), Rotation = range(-20, 20), Size = num(2, 4, 2), Transparency = num(0, 0.1, 1), Color = col(WHITE, GOLD, DEEP), Brightness = 3, LightEmission = 0.6 } },
 		{ kind = "Sound", sound = "SFX_Swing", pitch = 1.2 + 0.05 * i, volume = 0.8 },
@@ -43,15 +43,15 @@ local hits = {}
 local hops = {}
 for i, stop in { V(10, 0, -14), V(-13, 0, -8), V(9, 0, 2), V(-7, 0, -17), V(13, 0, -7), V(-3, 0, -1) } do
 	local at = GO + 0.19 * i
-	table.insert(hops, { at, stop })
+	table.insert(hops, { at, stop, if i % 2 == 0 then Kit.KICK else Kit.low(i) })
 	local s = if i % 2 == 0 then 1 else -1
-	Kit.go(foe, at - 0.03, FOE + V(1.1 * s, 0.3, 0), Kit.with(Kit.HURT, { RT = V(10, 40 * s, 14 * s) }), "Out")
+	Kit.go(foe, at - 0.03, FOE + V(1.1 * s, 0.3, 0), Kit.with(if s > 0 then Kit.HURT else Kit.GUT, { RT = V(6 * s, 40 * s, 14 * s) }), "Out")
 	table.insert(hits, { at = at - 0.06, damage = 1 })
 end
 for _, beat in Kit.rush(me, hops, dash) do
 	table.insert(beats, beat)
 end
-Kit.go(me, KICK, V(0, 0.2, -4), Kit.with(Kit.KICK, { RL = V(140, 0, 4), RT = V(45, 0, 0) }), "In", FOE)
+Kit.go(me, KICK, V(0, 0.2, -4), Kit.with(Kit.KICK, { RL = V(116, 0, 4), LL = V(-16, 0, -8), LK = V(-8, 0, 0), RT = V(34, 0, 0) }), "In", FOE)
 Kit.go(foe, KICK, FOE, Kit.HURT, "Linear")
 Kit.go(foe, HUSH, V(0, 24, -8), Kit.with(Kit.FLOAT, { RT = V(300, 0, 0) }), "Out")
 Kit.go(foe, DROP + 0.12, V(0, 25, -8), Kit.with(Kit.FLOAT, { RT = V(390, 0, 0) }), "Linear")
@@ -59,7 +59,7 @@ Kit.go(foe, CRASH, V(0, 0, -12), Kit.with(Kit.FLAT, { RT = V(448, 0, 0) }), "In"
 table.insert(hits, { at = KICK, damage = 5 })
 
 -- Silencio: suspendido en el cielo, luego cae en diagonal con el talón por delante.
-Kit.go(me, HUSH, HIGH, Kit.with(Kit.FLOAT, { RT = V(-360, 0, 0), RA = V(-20, 0, 40), LA = V(-20, 0, -40) }), "Out", V(0, 20, -8))
+Kit.go(me, HUSH, HIGH, Kit.with(Kit.CLING, { RT = V(-372, 0, 0), HD = V(20, 0, 0) }), "Out", V(0, 20, -8))
 Kit.go(me, DROP, HIGH + V(-1, 1.5, 1), Kit.with(Kit.KICK, { RT = V(-350, 0, 0) }), "Linear")
 Kit.go(me, CRASH, V(0, 1.5, -10), Kit.with(Kit.KICK, { RT = V(-320, 0, 0) }), "In")
 Kit.go(me, CRASH + 0.35, V(3, 0, -2), Kit.with(Kit.CROUCH, { RT = V(-388, 0, 0) }), "Out")
@@ -71,7 +71,7 @@ Kit.go(foe, AGAIN, V(0, 9, -16), Kit.with(Kit.FLOAT, { RT = V(700, 0, 0) }), "Ou
 local air = {}
 for i, stop in { V(12, 10, -22), V(-12, 14, -14), V(8, 7, -10), V(-9, 11, -26), V(0, 9, -8) } do
 	local at = AGAIN + 0.17 * i
-	table.insert(air, { at, stop })
+	table.insert(air, { at, stop, if i % 2 == 0 then Kit.KICK else Kit.CLING })
 	Kit.go(foe, at - 0.03, V(0, 10 + 0.3 * i, -17), Kit.with(Kit.HURT, { RT = V(700 + 70 * i, 90 * i, 0) }), "Out")
 	table.insert(hits, { at = at - 0.06, damage = 1 })
 end
@@ -81,7 +81,7 @@ end
 Kit.go(me, LAST, V(0, 10.5, -14.6), Kit.with(Kit.KICK, { RT = V(20, 0, 0) }), "In", V(0, 10, -30))
 Kit.go(me, 5.7, V(0, 9, -13), Kit.with(Kit.FLOAT, { RT = V(-10, 0, 0) }), "Out")
 Kit.go(me, 6, V(0, 0, -10), Kit.CROUCH, "In")
-Kit.go(me, 6.7, V(0, 0, -10), Kit.with(Kit.CROUCH, { HD = V(20, 0, 0) }))
+Kit.go(me, 6.7, V(0, 0, -10), Kit.with(Kit.STAND, { HD = V(4, 0, 0) }))
 Kit.home(me, 7.3)
 Kit.go(foe, LAST, V(0, 11, -17), Kit.with(Kit.HURT, { RT = V(1080, 360, 0) }), "Linear")
 Kit.go(foe, LAST + 0.5, V(0, 6, -75), Kit.with(Kit.FLOAT, { RT = V(1500, 360, 0) }), "Linear")

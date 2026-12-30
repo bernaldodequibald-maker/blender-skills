@@ -11,7 +11,7 @@ Skins.Default = "Acero"
 Skins.List = {} :: { [string]: Types.Skin }
 
 local KINDS = {
-	Mesh = true, Flurry = true, Cuts = true, Shards = true, Detonate = true, Emit = true, Beam = true, Trail = true, Ghost = true,
+	Mesh = true, Flurry = true, Cuts = true, Shards = true, Detonate = true, Emit = true, Beam = true, Trail = true, Slash = true, Ghost = true,
 	Crater = true, Cracks = true, Spikes = true, Debris = true, Decal = true, Light = true, Sound = true,
 }
 local PHASES = { "anticipation", "slash", "impact", "ground", "linger", "climax" }

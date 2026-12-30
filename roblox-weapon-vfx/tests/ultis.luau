@@ -1,4 +1,4 @@
--- Ultis: reglas del servidor y limpieza del cliente. Uso: lune run tests/ultis
+-- Ultis: reglas del servidor y limpieza del cliente. Uso: lune run tests/ultis [R15]
 local process = require("@lune/process")
 local Env = require("./env")
 local Vector3, CFrame, Enum = Env.roblox.Vector3, Env.roblox.CFrame, Env.roblox.Enum
@@ -10,6 +10,7 @@ local function check(name, ok, detail)
 	if not ok then failed += 1 end
 end
 
+Env.rig = process.args[1] or "R6"
 local me = Env.newPlayer("Yo", Vector3.new(0, 3, 0))
 local foe = Env.newPlayer("Rival", Vector3.new(0, 3, -6))
 Env.setLocal(me)
@@ -130,6 +131,25 @@ end
 Lighting.Brightness = 3
 local hero, rival = me.Character, foe.Character -- Lune da una referencia nueva en cada lectura
 local function play(id) Ultimate.play({ attacker = hero, victim = rival, skinId = id, stage = stage }) end
+
+if Env.rig == "R15" then -- codos y rodillas tienen que doblar de verdad en todas las ultis
+	for _, id in ids do
+		local bend = {}
+		play(id)
+		Env.run(Ultimates.length(Ultimates.List[id]), nil, function()
+			for _, joint in { "RightElbow", "LeftElbow", "RightKnee", "LeftKnee" } do
+				local m = hero:FindFirstChild(joint, true)
+				local _, _, _, _, _, _, _, up, _, _, front = m.Transform:GetComponents()
+				bend[joint] = math.max(bend[joint] or 0, math.deg(math.abs(math.atan2(front, up))))
+			end
+		end)
+		Env.run(3)
+		local least = math.huge
+		for _, angle in bend do least = math.min(least, angle) end
+		check(`{id}: codos y rodillas doblan al menos {math.round(least)}°`, least > 40)
+	end
+	Env.rays = 0
+end
 
 local limits = { { 130, 70 }, { 230, 90 }, { 320, 110 } }
 for tier, limit in limits do

@@ -8,6 +8,7 @@ local V3, CF = Env.roblox.Vector3, Env.roblox.CFrame
 
 local out, skinId, weaponId = process.args[1], process.args[2], process.args[3] or "Espada"
 local isUlt = weaponId == "ULTI"
+Env.rig = "R15"
 local me = Env.newPlayer("Yo", V3.new(0, 3, 0))
 local foe = Env.newPlayer("Rival", V3.new(0, 3, if isUlt then -6 else -5))
 Env.setLocal(me)
@@ -60,7 +61,7 @@ local function advance(dt)
 	end
 end
 
-local LIMBS = { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+local LIMBS = Env.limbs
 local function gui()
 	local screen = me.PlayerGui:FindFirstChild("CombatVFX_Screen")
 	if not screen or not screen.Enabled then return nil end
@@ -76,8 +77,9 @@ end
 local frames = {}
 local blade
 local function snap()
+	local ribbons = {}
 	local shot = { parts = {}, beams = {}, emits = {}, blade = blade and vec(blade), cam = comps(Env.camera.CFrame), fov = Env.camera.FieldOfView, fills = {}, lights = {} }
-	if isUlt then
+	do
 		shot.rigs = {}
 		for i, player in { me, foe } do
 			shot.rigs[i] = {}
@@ -99,12 +101,14 @@ local function snap()
 		elseif p:IsA("Beam") and p.Enabled then
 			local a, b = p.Attachment0.WorldCFrame, p.Attachment1.WorldCFrame
 			local kp = p.Color.Keypoints
-			table.insert(shot.beams, { p0 = vec(a.Position), p1 = vec(b.Position), c0 = vec(a.Position + a.RightVector * p.CurveSize0), c1 = vec(b.Position - b.RightVector * p.CurveSize1),
+			table.insert(ribbons, { z = p.ZOffset, p0 = vec(a.Position), p1 = vec(b.Position), c0 = vec(a.Position + a.RightVector * p.CurveSize0), c1 = vec(b.Position - b.RightVector * p.CurveSize1),
 				w0 = r(p.Width0), w1 = r(p.Width1), t = numbers(p.Transparency), color = rgb(kp[1].Value), color1 = rgb(kp[#kp].Value), bright = p.Brightness, le = p.LightEmission })
 		elseif p:IsA("Highlight") and p.Enabled then
 			table.insert(shot.fills, { who = if p.Adornee == me.Character then 0 else 1, fill = rgb(p.FillColor), outline = rgb(p.OutlineColor) })
 		end
 	end
+	table.sort(ribbons, function(a, b) return a.z < b.z end)
+	shot.beams = ribbons
 	for i, it in index do
 		if it.age >= 0 and it.age < emitters[i].life[2] then
 			table.insert(shot.emits, { i, r(it.age) })

@@ -20,7 +20,7 @@
       "CombatVFX": { "$path": "../src/shared" },
       "CombatVFXAssets": { "$className": "Folder", "Meshes": { "$className": "Folder" } }
     },
-    "StarterPlayer": { "StarterPlayerScripts": { "CombatVFXClient": { "$path": "../src/client" } } },
+    "StarterPlayer": { "$properties": { "GameSettingsAvatar": "R15" }, "StarterPlayerScripts": { "CombatVFXClient": { "$path": "../src/client" } } },
     "ServerScriptService": { "CombatVFXServer": { "$path": "../src/server" } }
   }
 }
