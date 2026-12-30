@@ -1,0 +1,153 @@
+local process = require("@lune/process")
+local Env = require("./env")
+local Vector3 = Env.roblox.Vector3
+local log = Env.log
+
+local failed = 0
+local function check(name, ok, detail)
+	print((if ok then "  ok    " else "  FALLA ") .. name .. (if ok or not detail then "" else "  -> " .. tostring(detail)))
+	if not ok then failed += 1 end
+end
+
+local me = Env.newPlayer("Yo", Vector3.new(0, 3, 0))
+Env.setLocal(me)
+local foe = Env.newPlayer("Rival", Vector3.new(0, 3, -5))
+Env.camera.CFrame = Env.roblox.CFrame.lookAt(Vector3.new(8, 8, 14), Vector3.new(0, 3, -4))
+
+print("Skins")
+local Skins = Env.require(Env.shared.Skins)
+local Weapons = Env.require(Env.shared.Weapons)
+local ids = {}
+for id in Skins.List do table.insert(ids, id) end
+table.sort(ids)
+check("cargan las 6 sin avisos", #ids == 6 and #log.warnings == 0, table.concat(log.warnings, "\n"))
+check("una skin rota se rechaza", #Skins.validate({ id = "X", phases = {} }) > 0)
+
+print("Servidor")
+local Gate = Env.require(Env.server.ComboGate)
+local steps, reset = Weapons.List.Espada.steps, Weapons.List.Espada.comboReset
+local g = Gate.new()
+check("seq inválidos", not Gate.validSeq(0 / 0) and not Gate.validSeq("1") and not Gate.validSeq(1.5) and not Gate.validSeq(-1) and not Gate.validSeq(math.huge))
+check("acepta el primero", Gate.try(g, 1, 10, steps, reset) == 1)
+check("rechaza spam", Gate.try(g, 2, 10.05, steps, reset) == nil)
+check("rechaza seq repetido", Gate.try(g, 1, 20, steps, reset) == nil)
+check("encadena", Gate.try(g, 3, 10.4, steps, reset) == 2)
+check("reinicia tras pausa", Gate.try(g, 4, 20, steps, reset) == 1)
+local spam, accepted, t = Gate.new(), 0, 50
+for i = 1, 6000 do
+	t += 0.001
+	if Gate.try(spam, i, t, steps, reset) then accepted += 1 end
+end
+local cycle = 0
+for _, s in steps do cycle += s.windup + s.active + s.recover end
+check("adelantarse no regala DPS", accepted <= 6 / cycle * 4 + 2, accepted)
+
+Env.require(Env.server["Main"])
+local remotes = Env.game:GetService("ReplicatedStorage"):FindFirstChild("CombatVFXRemotes")
+local request = remotes.SwingRequest
+request.OnServerEvent:Fire(me, 1)
+Env.run(0.5)
+local function count(name)
+	local n = 0
+	for _, m in log.sent do if m[2] == name then n += 1 end end
+	return n
+end
+check("un golpe daña una sola vez", #log.damage == 1 and log.damage[1] == 5, #log.damage)
+check("avisa a atacante y víctima", count("HitFXReliable") == 2 and count("SwingFX") == 1)
+request.OnServerEvent:Fire(me, "hack")
+request.OnServerEvent:Fire(me, 0 / 0)
+Env.run(0.3)
+check("basura del cliente no daña", #log.damage == 1)
+
+print("Cliente")
+me:SetAttribute("WeaponId", "Espada")
+Env.require(Env.client)
+local Controller = Env.require(Env.client.VFXController)
+local Timeline = Env.require(Env.client.Timeline)
+local Pool = Env.require(Env.client.Pool)
+local folder = Env.workspace:FindFirstChild("CombatVFX_Runtime")
+Env.now += 5
+local before = #log.sent
+Env.attack(nil, Env.roblox.Enum.UserInputState.Begin)
+check("atacar envía solo la secuencia", #log.sent == before + 1 and #log.sent[#log.sent] == 3)
+Env.run(3)
+
+local seq = 1000
+local function combo(weaponId, skinId, attacker, victim)
+	for i, step in Weapons.List[weaponId].steps do
+		seq += 1
+		Controller.swing({ character = attacker, weaponId = weaponId, skinId = skinId, step = i, seq = seq })
+		Env.run(step.windup + 0.03)
+		Controller.hit({ character = attacker, weaponId = weaponId, skinId = skinId, step = i, seq = seq,
+			victims = { victim }, positions = { Vector3.new(0, 3.3, -4.1) } })
+		Env.run(step.active + step.recover)
+	end
+end
+
+for _, skinId in ids do
+	for weaponId in Weapons.List do
+		Controller.prepare(weaponId, skinId)
+		local warned, emitted = #log.warnings, #log.emits
+		combo(weaponId, skinId, me.Character, foe.Character)
+		Env.run(8)
+		local visible = 0
+		for _, part in folder:GetChildren() do
+			if part:IsA("BasePart") and part.CFrame.Position.Y < 5000 then visible += 1 end
+			if (part:IsA("Beam") or part:IsA("Trail")) and part.Enabled then visible += 1 end
+		end
+		check(`{skinId} + {weaponId}`, #log.warnings == warned and #log.emits > emitted and visible == 0 and Timeline.count() == 0,
+			`{visible} piezas sin recoger, {Timeline.count()} timelines; ` .. (log.warnings[warned + 1] or ""))
+	end
+end
+
+print("Rendimiento")
+local stats = Pool.stats()
+check("todo vuelve al pool", stats.total == stats.free, `{stats.free}/{stats.total}`)
+for _ = 1, 3 do combo("Hacha", "Magma", me.Character, foe.Character) end
+Env.run(8)
+local warm = Pool.stats().total
+for _ = 1, 6 do combo("Hacha", "Magma", me.Character, foe.Character) end
+Env.run(8)
+check("repetir un combo no crea instancias sin límite", Pool.stats().total <= warm * 1.15, `{warm} -> {Pool.stats().total}`)
+print(`        instancias en pool con 6 skins x 4 armas: {stats.total}`)
+
+print("Presupuesto del remate más caro por calidad")
+local limits = { { 45, 50 }, { 80, 85 }, { 120, 120 } }
+for tier, limit in limits do
+	me:SetAttribute("VFXQuality", tier)
+	local worstParts, worstRays, name = 0, 0, ""
+	for _, skinId in ids do
+		seq += 1
+		Env.rays = 0
+		local info = { character = me.Character, weaponId = "Hacha", skinId = skinId, step = 4, seq = seq, victims = { foe.Character }, positions = { Vector3.new(0, 3.3, -4.1) } }
+		Controller.swing(info)
+		Env.run(0.33)
+		Controller.hit(info)
+		Env.run(0.9, nil, function()
+			local n = 0
+			for _, part in folder:GetChildren() do
+				if part:IsA("BasePart") and part.CFrame.Position.Y < 5000 then n += 1 end
+			end
+			if n > worstParts then worstParts, name = n, skinId end
+		end)
+		worstRays = math.max(worstRays, Env.rays)
+		Env.run(6)
+	end
+	check(`calidad {tier}: {worstParts} piezas ({name}), {worstRays} raycasts`, worstParts <= limit[1] and worstRays <= limit[2])
+end
+me:SetAttribute("VFXQuality", 3)
+
+print("Hitstop")
+local tl = Timeline.new(0)
+local alphaSeen = 0
+tl:clip(1, function(a) alphaSeen = a return nil end)
+Env.run(0.2)
+tl:freeze(0.3)
+local frozenAt = alphaSeen
+Env.run(0.25)
+check("congela el VFX", alphaSeen == frozenAt)
+Env.run(0.2)
+check("y lo reanuda", alphaSeen > frozenAt and alphaSeen < 0.5, alphaSeen)
+
+print(if failed == 0 then "\nTodo en verde" else `\n{failed} fallos`)
+process.exit(if failed == 0 then 0 else 1)

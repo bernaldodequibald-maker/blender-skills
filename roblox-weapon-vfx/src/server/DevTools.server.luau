@@ -1,0 +1,41 @@
+--!strict
+-- SOLO STUDIO: tres muñecos R6 y cambio rápido de arma/skin (panel en pantalla).
+-- Bórralo junto con shared/DevPanel cuando ya no lo necesites.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+if not RunService:IsStudio() then
+	return
+end
+
+local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
+local Skins = require(Shared:WaitForChild("Skins"))
+local Weapons = require(Shared:WaitForChild("Weapons"))
+
+local equip = Instance.new("RemoteEvent")
+equip.Name = "DevEquip"
+equip.Parent = ReplicatedStorage:WaitForChild("CombatVFXRemotes")
+equip.OnServerEvent:Connect(function(player: Player, weaponId: any, skinId: any)
+	player:SetAttribute("WeaponId", Weapons.get(weaponId).id)
+	player:SetAttribute("SkinId", Skins.get(skinId).id)
+end)
+
+local function spawnDummy(position: Vector3)
+	local model = Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
+	model.Name = "Dummy"
+	model:PivotTo(CFrame.new(position))
+	model.Parent = workspace
+	local humanoid = model:FindFirstChildWhichIsA("Humanoid") :: Humanoid
+	humanoid.MaxHealth, humanoid.Health = 1e6, 1e6
+end
+
+local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+local character = player.Character or player.CharacterAdded:Wait()
+character:WaitForChild("HumanoidRootPart")
+task.wait(1)
+local pivot = character:GetPivot()
+for i = -1, 1 do
+	spawnDummy((pivot * CFrame.new(i * 9, 0, -12)).Position)
+end

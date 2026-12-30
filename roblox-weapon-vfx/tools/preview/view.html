@@ -1,0 +1,64 @@
+<!doctype html><body style="margin:0;background:#000"><script type="importmap">{"imports":{"three":"/three/three.module.js"}}</script>
+<script type="module">
+// Dibuja las instantáneas de tests/dump.luau. Es una APROXIMACIÓN de geometría y tiempos:
+// sin bloom, sin refracción y con partículas simuladas aparte. No sustituye a Studio.
+import * as T from 'three';
+const data = await (await fetch('/dump.json')).json();
+const W=480,H=300, r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+r.setSize(W,H); document.body.append(r.domElement); r.outputColorSpace=T.LinearSRGBColorSpace; T.ColorManagement.enabled=false;
+const tl=new T.TextureLoader(), tex={};
+for (const n of data.tex) tex[n]=await tl.loadAsync('/tex/'+n+'.png');
+const geo=data.meshes.map(m=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(m.v.flat()),3));g.setIndex(m.t.flat());return g.toNonIndexed()});
+geo.forEach(g=>g.computeVertexNormals());
+const box=new T.BoxGeometry(1,1,1), ball=new T.SphereGeometry(.5,24,16), quad=new T.PlaneGeometry(1,1);
+const lit=new Set(['Concrete','Basalt','Slate','Plastic','SmoothPlastic','Glass']);
+const cf=c=>new T.Matrix4().set(c[3],c[4],c[5],c[0],c[6],c[7],c[8],c[1],c[9],c[10],c[11],c[2],0,0,0,1);
+const curve=(k,t)=>{for(let i=1;i<k.length;i++)if(t<=k[i][0]){const a=k[i-1],b=k[i],u=(t-a[0])/Math.max(b[0]-a[0],1e-6);return a.slice(1).map((v,j)=>v+(b[j+1]-v)*u)}return k.at(-1).slice(1)};
+let seed=1;const rnd=()=>{seed=seed*48271%2147483647;return seed/2147483647};
+window.shot=(i,cam)=>{
+ const s=data.shots[i], sc=new T.Scene(); sc.background=new T.Color(0x6f7d8c);
+ sc.add(new T.HemisphereLight(0xffffff,0x777777,2.2)); const sun=new T.DirectionalLight(0xffffff,1.6); sun.position.set(4,10,6); sc.add(sun);
+ const c=new T.PerspectiveCamera(60,W/H,1,300);
+ if(cam==='top'){c.position.set(0,24,-3.9);c.lookAt(0,0,-4)}else if(cam==='side'){c.position.set(15,6,-3);c.lookAt(0,3,-4)}else{c.position.set(7,9,12);c.lookAt(-.5,2.5,-4)}
+ c.updateMatrixWorld();
+ const add=(g,m,o)=>{const x=new T.Mesh(g,m);x.matrixAutoUpdate=false;x.matrix.copy(o);sc.add(x);return x};
+ add(new T.PlaneGeometry(200,200).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:0x8f8d92}),new T.Matrix4());
+ const grid=new T.GridHelper(200,20,0x6c6a70,0x6c6a70);grid.position.y=.01;sc.add(grid);
+ for(const [z,col] of [[0,0x2b2f3a],[-5,0x7a2f2f]]) for(const [w,h,d,x,y] of [[2,2,1,0,3],[1.2,1.2,1.2,0,4.6],[1,2,1,-1.5,3],[1,2,1,1.5,3],[1,2,1,-.5,1],[1,2,1,.5,1]])
+  add(box,new T.MeshLambertMaterial({color:col}),new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion(),new T.Vector3(w,h,d)));
+ for(const p of s.parts){
+  const M=lit.has(p.mat)&&p.mat!=='SmoothPlastic'?T.MeshLambertMaterial:T.MeshBasicMaterial;
+  const m=new M({color:new T.Color(...p.color),transparent:p.t>0,opacity:1-p.t,depthWrite:p.t<.02,side:T.DoubleSide});
+  const g=p.mesh?geo[p.mesh-1]:p.ball?ball:box, k=p.mesh?p.size.map((v,j)=>v/Math.max(p.base[j],1e-6)):p.size;
+  add(g,m,cf(p.cf).multiply(new T.Matrix4().makeScale(...k)));
+ }
+ for(const b of s.beams){
+  const q=new T.CubicBezierCurve3(...['p0','c0','c1','p1'].map(k=>new T.Vector3(...b[k]))),n=24,v=[],col=[];
+  for(let j=0;j<=n;j++){const u=j/n,p=q.getPoint(u),t=q.getTangent(u),side=t.cross(c.position.clone().sub(p)).normalize().multiplyScalar((b.w0+(b.w1-b.w0)*u)/2);
+   for(const g of [1,-1]){v.push(...p.clone().addScaledVector(side,g).toArray());col.push(...b.color.map((a,h)=>a+(b.color1[h]-a)*u),b.fade?Math.min(1,4*Math.min(u,1-u)):1)}}
+  const g=new T.BufferGeometry(),ix=[];for(let j=0;j<n;j++)ix.push(2*j,2*j+1,2*j+2,2*j+1,2*j+3,2*j+2);
+  g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('color',new T.Float32BufferAttribute(col,4));g.setIndex(ix);
+  add(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.95,depthWrite:false}),new T.Matrix4());
+ }
+ seed=i*7+3;
+ const dirs={Top:[0,1,0],Bottom:[0,-1,0],Front:[0,0,-1],Back:[0,0,1],Left:[-1,0,0],Right:[1,0,0]};
+ for(const e of s.emits) for(let j=0;j<e.count;j++){
+  const life=e.life[0]+(e.life[1]-e.life[0])*rnd(),sp=e.speed[0]+(e.speed[1]-e.speed[0])*rnd(),a=(rnd()*2-1)*e.spread[0]*Math.PI/180,b=(rnd()*2-1)*e.spread[1]*Math.PI/180,rot=rnd()*6.28;
+  if(e.age>=life)continue; const u=e.age/life, M=cf(e.cf), rotM=new T.Matrix4().extractRotation(M);
+  const d0=new T.Vector3(...dirs[e.dir]),ax=Math.abs(d0.y)>.5?new T.Vector3(1,0,0):new T.Vector3(0,1,0),ax2=d0.clone().cross(ax);
+  const d=d0.applyAxisAngle(ax,a).applyAxisAngle(ax2,b).applyMatrix4(rotM);
+  const dr=e.drag*.693, tr=dr>0?(1-Math.exp(-dr*e.age))/dr:e.age, acc=new T.Vector3(...e.acc);
+  const p=new T.Vector3().setFromMatrixPosition(M).addScaledVector(d,sp*tr).addScaledVector(acc,e.age*e.age/2);
+  const vel=d.clone().multiplyScalar(sp*Math.exp(-dr*e.age)).addScaledVector(acc,e.age);
+  const size=curve(e.size,u)[0],al=1-curve(e.trans,u)[0]; if(size<=0||al<=0)continue;
+  const n=e.name.slice(4); let t=tex[n]; if(n.endsWith('4x4')){t=t.clone();t.needsUpdate=true;const f=Math.min(15,Math.floor(u*16));t.repeat.set(.25,.25);t.offset.set(f%4*.25,.75-Math.floor(f/4)*.25)}
+  const col=curve(e.color,u).map(x=>Math.min(1,x+(1-x)*Math.min(.25,(e.bright-1)*.04)));
+  const q=c.quaternion.clone();
+  if(e.orient==='VelocityParallel'){const vv=vel.clone().applyQuaternion(c.quaternion.clone().invert());q.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.atan2(vv.y,vv.x)-Math.PI/2))}
+  else if(!/Flare4|Square/.test(n)) q.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),/Fire/.test(n)?(rot-3.14)*.15:rot));
+  add(quad,new T.MeshBasicMaterial({map:t,color:new T.Color(...col),transparent:true,opacity:al,depthWrite:false,blending:e.add>.5?T.AdditiveBlending:T.NormalBlending}),new T.Matrix4().compose(p,q,new T.Vector3(size,size,size)));
+ }
+ r.render(sc,c); return r.domElement.toDataURL('image/png');
+};
+window.ready=true;
+</script>
