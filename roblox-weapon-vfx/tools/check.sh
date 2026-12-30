@@ -7,4 +7,11 @@ map="$(mktemp)"
 rojo sourcemap default.project.json -o "$map" >/dev/null
 luau-lsp analyze --definitions="$GLOBAL_TYPES" --sourcemap="$map" src
 echo "tipos: OK"
-lune run tests/run
+# Las dos baterías no comparten nada: van a la vez.
+log="$(mktemp)"
+lune run tests/ultis >"$log" 2>&1 & ultis=$!
+code=0
+lune run tests/run || code=1
+wait "$ultis" || code=1
+cat "$log"
+exit "$code"

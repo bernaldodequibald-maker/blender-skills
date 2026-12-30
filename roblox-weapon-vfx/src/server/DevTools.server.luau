@@ -12,7 +12,9 @@ end
 
 local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
 local Skins = require(Shared:WaitForChild("Skins"))
+local Ultimates = require(Shared:WaitForChild("Ultimates"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
+local UltimateService = require(script.Parent.UltimateService)
 
 local equip = Instance.new("RemoteEvent")
 equip.Name = "DevEquip"
@@ -20,6 +22,14 @@ equip.Parent = ReplicatedStorage:WaitForChild("CombatVFXRemotes")
 equip.OnServerEvent:Connect(function(player: Player, weaponId: any, skinId: any)
 	player:SetAttribute("WeaponId", Weapons.get(weaponId).id)
 	player:SetAttribute("SkinId", Skins.get(skinId).id)
+end)
+
+local fillUlt = Instance.new("RemoteEvent")
+fillUlt.Name = "DevUltimate"
+fillUlt.Parent = equip.Parent
+fillUlt.OnServerEvent:Connect(function(player: Player)
+	player:SetAttribute("UltCharge", Ultimates.MaxCharge)
+	UltimateService.try(player)
 end)
 
 local function spawnDummy(position: Vector3)

@@ -19,7 +19,8 @@ const curve=(k,t)=>{for(let i=1;i<k.length;i++)if(t<=k[i][0]){const a=k[i-1],b=k
 
 // Escenario: baldosas claras y fondo oscuro, como el mapa del video.
 const sc=new T.Scene(); sc.background=new T.Color(0x1b1e2a); sc.fog=new T.Fog(0x232633,55,150);
-sc.add(new T.HemisphereLight(0xcdd3e6,0x55525c,1.7));
+const hemi=new T.HemisphereLight(0xcdd3e6,0x55525c,1.7);sc.add(hemi);
+const lamps=[...Array(5)].map(()=>{const l=new T.PointLight(0xffffff,0,40,1.2);sc.add(l);return l});
 const sun=new T.DirectionalLight(0xfff4e6,1.9); sun.position.set(-14,30,14); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024);
 Object.assign(sun.shadow.camera,{left:-28,right:28,top:28,bottom:-28,near:1,far:80}); sun.shadow.bias=-.002; sc.add(sun);
 const tile=Object.assign(document.createElement('canvas'),{width:256,height:256}),g2=tile.getContext('2d');
@@ -33,6 +34,10 @@ for(let i=0;i<34;i++){const x=-75+150*rr(),z=-48-50*rr(),h=9+8*rr(),t=new T.Mesh
 const cam=new T.PerspectiveCamera(70,W/H,.5,400);
 function rig(cols){const g=new T.Group();for(const [w,h,d,x,y,c] of [[2,2,1,0,3,0],[1.2,1.2,1.2,0,4.6,1],[1,2,1,-1.5,3,1],[1,2,1,1.5,3,1],[1,2,1,-.5,1,2],[1,2,1,.5,1,2]]){const m=new T.Mesh(box,new T.MeshLambertMaterial({color:cols[c]}));m.userData.c=cols[c];m.scale.set(w*.98,h*.98,d*.98);m.position.set(x,y,0);m.castShadow=true;g.add(m)}sc.add(g);return g}
 const me=rig([0x23283a,0xc9a184,0x171a24]),foe=rig([0x7a2b2b,0xc9a184,0x3a1c1c]);foe.position.z=-5;foe.rotation.y=Math.PI;
+// Cara: sin ella no se sabe hacia dónde mira en los primeros planos.
+const fc=Object.assign(document.createElement('canvas'),{width:128,height:128}),fg=fc.getContext('2d');fg.fillStyle='#17110f';
+for(const x of [40,88]){fg.beginPath();fg.ellipse(x,56,6,13,0,0,7);fg.fill();fg.save();fg.translate(x,34);fg.rotate(x<64?.22:-.22);fg.fillRect(-14,-3,28,6);fg.restore()}fg.fillRect(48,94,32,5);
+const ft=new T.CanvasTexture(fc);for(const g of [me,foe]){const f=new T.Mesh(new T.PlaneGeometry(1,1).rotateY(Math.PI),new T.MeshLambertMaterial({map:ft,transparent:true}));f.position.z=-.505;g.children[1].add(f)}
 const sword=new T.Mesh(box,new T.MeshLambertMaterial({color:0xdfe6ee}));sc.add(sword);const arm=me.children[3];
 
 const lit=new Set(['Concrete','Basalt','Slate','Plastic','Glass','SmoothPlastic']);
@@ -46,23 +51,28 @@ const post=new ShaderPass({uniforms:{tDiffuse:{value:null},g:{value:new T.Vector
  fragmentShader:`varying vec2 v;uniform sampler2D tDiffuse;uniform vec3 g,tint;void main(){vec3 c=min(texture2D(tDiffuse,v).rgb,1.);c=(c-.5)*(1.+g.y)+.5+g.x;c=clamp(c,0.,1.);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.+g.z)*tint;gl_FragColor=vec4(clamp(c,0.,1.),1.);}`});comp.addPass(post);
 
 const dirs={Top:[0,1,0],Bottom:[0,-1,0],Front:[0,0,-1],Back:[0,0,1],Left:[-1,0,0],Right:[1,0,0]};
-window.count=data.frames.length;
+window.count=data.frames.length;const over=Object.assign(document.createElement('canvas'),{width:W,height:H});
 window.shot=i=>{
  const s=data.frames[i]; for(const o of live){sc.remove(o);if(o.userData.own)o.geometry.dispose();if(!o.userData.q)o.material.dispose()} live.length=0;
  cam.matrixAutoUpdate=false;cam.matrix.copy(cf(s.cam));cam.matrixWorldNeedsUpdate=true;cam.fov=s.fov;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);
  const camP=new T.Vector3().setFromMatrixPosition(cam.matrix),camQ=new T.Quaternion().setFromRotationMatrix(cam.matrix);
- for(const [who,g] of [[0,me],[1,foe]]){const f=(s.fills||[]).find?.(f=>f.who===who);for(const m of g.children){m.material.color.set(m.userData.c);m.material.emissive.setRGB(0,0,0);if(f){m.material.color.setRGB(0,0,0);m.material.emissive.setRGB(...f.fill)}}}
+ for(const [who,g] of [[0,me],[1,foe]]){const f=(s.fills||[]).find?.(f=>f.who===who);g.children[1].children[0].visible=!f;for(const m of g.children){m.material.color.set(m.userData.c);m.material.emissive.setRGB(0,0,0);if(f){m.material.color.setRGB(0,0,0);m.material.emissive.setRGB(...f.fill)}m.material.depthTest=!f;m.material.transparent=!!f;m.renderOrder=f?999:0}}
+ // AlwaysOnTop del Highlight; luces y penumbra del mapa.
+ hemi.intensity=1.7*s.sun;sun.intensity=1.9*s.sun;sc.background.setHex(0x1b1e2a);
+ lamps.forEach((l,k)=>{const q=(s.lights||[])[k];l.intensity=q?q[2]*7:0;if(q){l.position.set(...q[0]);l.color.setRGB(...q[1]);l.distance=q[3]*1.6}});
  // Brazo y hoja apuntan a donde está el filo.
- const sh=new T.Vector3(1.4,3.7,0),tip=s.blade?new T.Vector3(...s.blade):new T.Vector3(2.4,1,-2),d=tip.clone().sub(sh).normalize();
+ if(s.rigs){[me,foe].forEach((g,w)=>{g.position.set(0,0,0);g.rotation.y=0;[0,1,2,3,4,5].forEach(k=>{const m=g.children[k],e=cf(s.rigs[w][k]);m.quaternion.setFromRotationMatrix(e);m.position.setFromMatrixPosition(e)})});
+  sword.scale.set(.18,.5,4.4);sword.quaternion.copy(arm.quaternion);sword.position.copy(arm.position).add(new T.Vector3(0,-1,-2.2).applyQuaternion(arm.quaternion));sword.visible=true}
+ else{const sh=new T.Vector3(1.4,3.7,0),tip=s.blade?new T.Vector3(...s.blade):new T.Vector3(2.4,1,-2),d=tip.clone().sub(sh).normalize();
  arm.position.copy(sh).addScaledVector(d,1);arm.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d);
- sword.scale.set(.18,4.4,.5);sword.position.copy(sh).addScaledVector(d,4);sword.quaternion.copy(arm.quaternion);
+ sword.scale.set(.18,4.4,.5);sword.position.copy(sh).addScaledVector(d,4);sword.quaternion.copy(arm.quaternion);}
  const add=(g,m,o)=>{const x=new T.Mesh(g,m);x.matrixAutoUpdate=false;x.matrix.copy(o);sc.add(x);live.push(x);return x};
  for(const p of s.parts){const L=lit.has(p.mat),neon=p.mat==='Neon',k=neon?1.12:1;
   const m=new (L?T.MeshLambertMaterial:T.MeshBasicMaterial)({color:new T.Color(p.color[0]*k,p.color[1]*k,p.color[2]*k),transparent:p.t>0,opacity:1-p.t,depthWrite:p.t<.02,side:T.DoubleSide,fog:!neon});
   const g=p.m?geo[p.m-1]:p.ball?ball:box,q=p.m?p.size.map((v,j)=>v/Math.max(p.base[j],1e-6)):p.size;
   const o=add(g,m,cf(p.cf).multiply(new T.Matrix4().makeScale(...q)));o.castShadow=L&&p.t<.05;o.receiveShadow=L}
  for(const b of s.beams){const q=new T.CubicBezierCurve3(...['p0','c0','c1','p1'].map(k=>new T.Vector3(...b[k]))),n=24,v=[],col=[],k=1+(b.bright-1)*.12;
-  for(let j=0;j<=n;j++){const u=j/n,p=q.getPoint(u),t=q.getTangent(u),side=t.cross(camP.clone().sub(p)).normalize(),w=(b.w0+(b.w1-b.w0)*u)/2,al=1-curve(b.t,u)[0];
+  for(let j=0;j<=n;j++){const u=j/n,p=q.getPoint(u),t=q.getTangent(u),side=t.cross(camP.clone().sub(p)).normalize(),w=(b.w0+(b.w1-b.w0)*u)/2,al=w<.04?0:1-curve(b.t,u)[0];
    for(const [e,a] of [[1,0],[.45,1],[-.45,1],[-1,0]]){v.push(...p.clone().addScaledVector(side,e*w).toArray());col.push(...b.color.map((c,h)=>(c+(b.color1[h]-c)*u)*k*al*a),al*a*(1-b.le))}}
   const g=new T.BufferGeometry(),ix=[];for(let j=0;j<n;j++)for(let e=0;e<3;e++){const a=j*4+e;ix.push(a,a+1,a+4,a+1,a+5,a+4)}
   g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('col',new T.Float32BufferAttribute(col,4));g.setIndex(ix);
@@ -84,7 +94,14 @@ window.shot=i=>{
    const k=(1+(e.bright-1)*.1)*(1-.12*e.li),c=curve(e.color,u);U.col.value.set(c[0]*k,c[1]*k,c[2]*k);U.al.value=al;U.le.value=e.le;U.soft.value=flat?0:1;
    m.matrix.compose(p,q,new T.Vector3(size,size,size));m.position.copy(p).addScaledVector(camP.clone().sub(p).normalize(),e.z);if(e.z)m.matrix.setPosition(m.position);m.matrixWorldNeedsUpdate=true;sc.add(m);live.push(m)}}
  const g=s.grade;post.uniforms.g.value.set(g?g.b:0,g?g.c:0,g?g.s:0);post.uniforms.tint.value.set(...(g?g.tint:[1,1,1]));
- comp.render(); return r.domElement.toDataURL('image/jpeg',.93);
+ comp.render(); if(!s.gui)return r.domElement.toDataURL('image/jpeg',.93);
+ const c=over.getContext('2d'),G=s.gui,rgb=(a,t)=>`rgba(${a.map(v=>Math.round(v*255))},${1-t})`;c.drawImage(r.domElement,0,0);
+ if(G.fill[1]<1){c.fillStyle=rgb(...G.fill);c.fillRect(0,0,W,H)}
+ if(G.lines[1]<1){const t=document.createElement('canvas');t.width=t.height=1024;const k=t.getContext('2d');k.drawImage(tex.TX_SpeedLines.image,0,0,1024,1024);k.globalCompositeOperation='source-in';k.fillStyle=rgb(G.lines[0],0);k.fillRect(0,0,1024,1024);
+  c.save();c.globalAlpha=1-G.lines[1];c.translate(W/2,H/2);c.rotate(G.lines[2]*Math.PI/180);c.drawImage(t,-W*.75,-W*.75,W*1.5,W*1.5);c.restore()}
+ const K=G.card;if(K[1]<1){c.fillStyle=rgb(K[0],K[1]);c.fillRect(0,0,W,H);c.save();c.globalAlpha=1-K[1];c.font=`900 ${Math.round(H*K[5]*(K[4].length>2?.62:.9))}px "WenQuanYi Zen Hei"`;c.textAlign='center';c.textBaseline='middle';c.lineWidth=12;c.lineJoin='round';c.strokeStyle=rgb(K[3],0);c.shadowColor=rgb(K[3],0);c.shadowBlur=26;c.strokeText(K[4],W/2,H/2);c.shadowBlur=0;c.fillStyle=rgb(K[2],0);c.fillText(K[4],W/2,H/2);c.restore()}
+ c.fillStyle='#000';c.fillRect(0,0,W,H*G.bar);c.fillRect(0,H*(1-G.bar),W,H*G.bar+1);
+ return over.toDataURL('image/jpeg',.93);
 };
 window.ready=true;
 </script>

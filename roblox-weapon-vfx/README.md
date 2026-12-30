@@ -18,6 +18,43 @@ bloom son aproximados.*
 Para tu juego, inserta los cuatro `.rbxm` de `dist/` donde indica su nombre
 (clic derecho en el servicio > *Insert from File*), o usa `default.project.json` con Rojo.
 
+## Ultis
+
+![Las 6 ultis](docs/ultis.png)
+
+| Skin | Ulti | Qué pasa |
+|---|---|---|
+| Acero | Corte Serio | primer plano, carga lenta, un tajo, cuadro de tinta y el suelo abierto en V |
+| Magma | Ocaso | enciende el arma, tres giros de fuego con la víctima en el aire y estalla un sol |
+| Sombra | Singularidad | esfera entre las manos, dos disparos, cuadro rojo y un domo que se la traga |
+| Escarcha | Tornado Terrible | agarre, mundo negro con rayos y un tornado que arranca el suelo |
+| Cristal | Rebote Prismático | aro de cristales, siete rebotes en el cielo y caída clavada |
+| OroReal | Juicio Estoico | salta fuera de cuadro, cae con columnas de luz, aros en tensión y estallido |
+
+**G** (o arriba en la cruceta, o el botón ULTI en táctil) con la carga llena. El panel de
+Studio tiene un botón ULTI que la llena y la lanza. Pegar y recibir golpes sube el atributo `UltCharge`
+(0-100) del Player: úsalo para tu barra. No hace falta ninguna animación subida: las poses
+son código y sirven para R6 y R15.
+
+- El cliente solo pide la ulti. El servidor comprueba carga, suelo, alcance y línea de
+  visión, sujeta a los dos y aplica el daño a su hora. Al aire no gasta carga.
+- Durante la ulti ambos llevan el atributo `InUltimate`: son inmunes al combo. Haz que tus
+  otros sistemas de daño y movimiento lo respeten.
+- El vuelo es solo visual: los `HumanoidRootPart` no se mueven, así nadie atraviesa el mapa.
+
+Cada ulti es un ModuleScript de datos en `CombatVFX/Ultimates`:
+
+| Campo | Qué es |
+|---|---|
+| `attacker`, `victim` | poses `{ t, pose, ease }`. Grados por articulación (`RA` 90 = brazo al frente, 180 = arriba), `RT` giro del cuerpo, `PS` desplazamiento en studs |
+| `shots` | planos de cámara: `at`, `from`/`to`, `look`/`lookTo`, `fov`, `roll` |
+| `screen` | `Void` (telón y siluetas), `Lines`, `Fill`, `Dim`, `Grade`, `Card` |
+| `beats` | capas de VFX, las mismas de las skins, más `Orbit`, `Ridge` y `Bolt` |
+| `hits` | daño y momento. Solo el último puede matar |
+
+`UltKit` trae poses base y efectos comunes. `Ultimates.Range` y `ChargePerDamage` regulan
+el alcance y la carga.
+
 ## Estructura
 
 ```
@@ -26,6 +63,7 @@ ReplicatedStorage
 │  ├─ Weapons          tiempos, arcos, hitbox y daño de cada golpe
 │  ├─ Skins            registro + una skin por ModuleScript hijo
 │  │  └─ Acero, Cristal, Escarcha, Sombra, Magma, OroReal
+│  ├─ Ultimates        una ulti por skin; UltKit = poses y capas comunes
 │  ├─ Assets           ÚNICO sitio donde pegas IDs (texturas, sonidos, animaciones)
 │  ├─ Beats            soltada, viento, humo y escombro comunes a los remates
 │  ├─ Curves, Types
@@ -35,15 +73,17 @@ ReplicatedStorage
 StarterPlayerScripts
 └─ CombatVFXClient (LocalScript)   entrada + predicción visual
    ├─ VFXController    orquesta las 5 capas
+   ├─ UltimateController, Poser, ScreenFX   cámara, poses y pantalla de las ultis
    ├─ Timeline         reloj congelable por golpe
    ├─ Layers           Mesh, Flurry, Shards, Detonate, Emit, Beam, Trail, Ghost, Crater, Cracks,
-   │                   Cuts, Spikes, Debris, Decal, Light, Sound
+   │                   Cuts, Spikes, Debris, Decal, Light, Sound, Orbit, Ridge, Bolt
    ├─ Hitstop, CameraFX           desacoplados: se pueden usar solos
    ├─ Pool, Quality, World
    └─ ShapeMath, Shapes           mallas procedurales
 ServerScriptService
 └─ CombatVFXServer
    ├─ Main, CombatService          cadencia, hitbox, daño
+   ├─ UltimateService              carga, objetivo y daño de las ultis
    ├─ ComboGate                    anti-spam
    ├─ VFXBroadcaster               única salida de VFX
    └─ DevTools                     solo Studio, borrable
@@ -135,8 +175,9 @@ personaje para impedir ataques. **Quien equipa es el servidor:**
   Para fijarla: atributo `VFXQuality` = 1, 2 o 3 en el Player.
 - LOD por distancia y máximo de golpes ajenos simultáneos: 5 / 10 / 18.
 - Remate más caro (medido en `tests/run`): 67 / 114 / 157 piezas en baja / media / alta.
+- Ulti más cara (medida en `tests/ultis`): 106 / 198 / 269 piezas.
 - Atributo `ReduceFlashes = true` (o "reducir movimiento" del sistema): sin impact frames
-  y sacudida al 25 %.
+  y sacudida al 25 %. En las ultis quita además destellos, líneas y cámara cinematográfica.
 
 ## Checklist de assets
 
@@ -150,6 +191,7 @@ pega cada ID en `Assets.Textures`.
 - [ ] `TX_Smoke_4x4`, `TX_Slash_4x4`, `TX_Burst_4x4`, `TX_ShockRing`, `TX_WindArc`: humo
       simulado, trazos que se deshacen, estallido, soltada y aire. Sin ellas el remate pierde casi todo el parecido con el video
 - [ ] `TX_Fog_4x4`, `TX_Dust_4x4`, `TX_Fire_4x4`: flipbooks 4x4 de 1024 px, no redimensionar
+- [ ] `TX_SpeedLines`: líneas de velocidad de las ultis (sin ID no salen)
 - [ ] `TX_Streak`: Beams y Trails (tira vertical)
 - [ ] `TX_Shard`, `TX_Wisp`, `TX_Tear`, `TX_Ember`, `TX_Square`: partículas
 - [ ] `TX_Decal_Frost`, `TX_Decal_Scorch`, `TX_Decal_Cut`: suelo (sin ID se omiten)
@@ -182,14 +224,17 @@ pega cada ID en `Assets.Textures`.
 
 ## Qué está comprobado y qué no
 
-`node tools/preview/film.js` renderiza el combo en video a partir de `tests/film.luau`.
+`node tools/preview/film.js` renderiza el combo en video a partir de `tests/film.luau`
+(`lune run tests/film <carpeta> <Skin> ULTI` para una ulti).
 
 `tools/check.sh` pasa tipos estrictos y ejecuta el sistema en un motor simulado (Lune):
-6 skins x 4 armas, daño único por golpe, anti-spam, retorno al pool y hitstop.
+6 skins x 4 armas, daño único por golpe, anti-spam, retorno al pool y hitstop. De las ultis: reglas y daño en el
+servidor, y que cámara, luz, poses y pool vuelvan a su sitio al acabar o al cancelar.
 
 Falta verlo **en Studio**, donde hay que ajustar a ojo:
 
 - brillo según el Bloom de tu mapa (el place de prueba trae uno: copia sus valores);
 - el negativo de Sombra (`contrast = -2`);
 - la refracción del vidrio (depende de la calidad gráfica);
+- las poses de las ultis sobre R15 y con tu arma en la mano (aquí se vieron en R6);
 - FPS reales en móvil y sensación del hitstop con tus animaciones.

@@ -68,7 +68,7 @@ local Pool = Env.require(Env.client.Pool)
 local folder = Env.workspace:FindFirstChild("CombatVFX_Runtime")
 Env.now += 5
 local before = #log.sent
-Env.attack(nil, Env.roblox.Enum.UserInputState.Begin)
+Env.actions.CombatVFX_Attack(nil, Env.roblox.Enum.UserInputState.Begin)
 check("atacar envía solo la secuencia", #log.sent == before + 1 and #log.sent[#log.sent] == 3)
 Env.run(3)
 

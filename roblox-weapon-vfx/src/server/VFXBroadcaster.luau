@@ -3,6 +3,7 @@
 -- CombatService y llama a estas dos funciones desde el tuyo:
 --   VFXBroadcaster.swing(player, stepIndex, seq)            al aceptar el ataque
 --   VFXBroadcaster.hit(player, stepIndex, seq, víctimas)    al confirmar el daño
+--   VFXBroadcaster.ultimate(player, víctima, ultId, stage)  al arrancar una ulti
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,6 +29,9 @@ local function remote(className: string, name: string): any
 end
 
 Broadcaster.SwingRequest = remote("RemoteEvent", "SwingRequest") :: RemoteEvent
+Broadcaster.UltimateRequest = remote("RemoteEvent", "UltimateRequest") :: RemoteEvent
+local UltimateFX = remote("RemoteEvent", "UltimateFX") :: RemoteEvent
+local UltimateStop = remote("RemoteEvent", "UltimateStop") :: RemoteEvent
 Broadcaster.SwingRejected = remote("RemoteEvent", "SwingRejected") :: RemoteEvent
 local SwingFX = remote("UnreliableRemoteEvent", "SwingFX") :: UnreliableRemoteEvent
 local HitFX = remote("UnreliableRemoteEvent", "HitFX") :: UnreliableRemoteEvent
@@ -97,6 +101,22 @@ function Broadcaster.hit(player: Player, step: number, seq: number, victims: { M
 		elseif near(other, origin) then
 			HitFX:FireClient(other, character, weaponId, skinId, step, seq, models, positions)
 		end
+	end
+end
+
+-- stage: marco de la escena (origen en el atacante, -Z hacia la víctima).
+function Broadcaster.ultimate(player: Player, victim: Model, ultId: string, stage: CFrame)
+	local now = Workspace:GetServerTimeNow()
+	for _, other in Players:GetPlayers() do
+		if other == player or other.Character == victim or near(other, stage.Position) then
+			UltimateFX:FireClient(other, player.Character, victim, ultId, stage, now)
+		end
+	end
+end
+
+function Broadcaster.stopUltimate(attacker: Model)
+	for _, other in Players:GetPlayers() do
+		UltimateStop:FireClient(other, attacker)
 	end
 end
 

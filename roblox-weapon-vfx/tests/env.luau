@@ -69,10 +69,10 @@ local function stored(class, name, default, onSet)
 end
 
 Env.log = { emits = {}, sounds = 0, warnings = {}, damage = {}, sent = {}, played = {} }
-Env.now = 100
+Env.now, Env.actions = 100, {}
 local log = Env.log
 
-for _, s in { { "RunService", "PreRender" }, { "Players", "PlayerAdded" }, { "Players", "PlayerRemoving" }, { "Player", "CharacterAdded" }, { "RemoteEvent", "OnServerEvent" }, { "RemoteEvent", "OnClientEvent" }, { "UnreliableRemoteEvent", "OnClientEvent" }, { "GuiButton", "Activated" } } do
+for _, s in { { "RunService", "PreRender" }, { "RunService", "PreSimulation" }, { "Players", "PlayerAdded" }, { "Players", "PlayerRemoving" }, { "Player", "CharacterAdded" }, { "RemoteEvent", "OnServerEvent" }, { "RemoteEvent", "OnClientEvent" }, { "UnreliableRemoteEvent", "OnClientEvent" }, { "GuiButton", "Activated" } } do
 	signalProperty(s[1], s[2])
 end
 method("Instance", "GetAttributeChangedSignal", function() return signal() end)
@@ -107,6 +107,9 @@ stored("Sound", "TimePosition", 0)
 stored("Attachment", "WorldCFrame", CFrame.new())
 stored("Attachment", "WorldPosition", Vector3.zero, function(inst, p) data(inst).WorldCFrame = CFrame.new(p.X, p.Y, p.Z) end)
 stored("Player", "Character", nil)
+stored("BasePart", "AssemblyLinearVelocity", Vector3.zero)
+stored("BasePart", "AssemblyAngularVelocity", Vector3.zero)
+stored("Humanoid", "FloorMaterial", Enum.Material.Concrete)
 stored("Workspace", "CurrentCamera", nil)
 roblox.implementProperty("Workspace", "Terrain", function(self) return self:FindFirstChildOfClass("Terrain") end, function() end)
 method("Humanoid", "TakeDamage", function(self, amount)
@@ -123,7 +126,7 @@ method("RemoteEvent", "FireServer", function(self, ...) table.insert(log.sent, {
 for _, class in { "RemoteEvent", "UnreliableRemoteEvent" } do
 	method(class, "FireClient", function(self, player, ...) table.insert(log.sent, { "client", self.Name, player, ... }) end)
 end
-method("ContextActionService", "BindAction", function(_, _, fn) Env.attack = fn end)
+method("ContextActionService", "BindAction", function(_, name, fn) Env.actions[name] = fn end)
 method("ContextActionService", "SetTitle", function() end)
 method("ContentProvider", "PreloadAsync", function() end)
 method("TweenService", "GetValue", function(_, a, style, dir)
@@ -198,9 +201,11 @@ local function luneType(v)
 	return typeof(v)
 end
 
-process.exec("rojo", { "build", "default.project.json", "-o", "tests/.place.rbxl" })
-local game = roblox.deserializePlace(fs.readFile("tests/.place.rbxl"))
-fs.removeFile("tests/.place.rbxl")
+-- Nombre propio: así se pueden lanzar varias pruebas a la vez.
+local place = `tests/.place-{math.random(1, 1e9)}.rbxl`
+process.exec("rojo", { "build", "default.project.json", "-o", place })
+local game = roblox.deserializePlace(fs.readFile(place))
+fs.removeFile(place)
 Env.game = game
 local workspace = game:GetService("Workspace")
 Env.workspace = workspace
@@ -217,13 +222,36 @@ Env.floor = Instance.new("Part")
 Env.floor.Parent = workspace
 Env.models, Env.players = {}, {}
 
+-- Articulaciones R6 reales, con sus ejes girados.
+local TURN = CFrame.new(0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0)
+local RIGHT, LEFT = CFrame.new(0, 0, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), CFrame.new(0, 0, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0)
+local at = CFrame.new
+local JOINTS = {
+	{ "RootJoint", "HumanoidRootPart", "Torso", TURN, TURN },
+	{ "Neck", "Torso", "Head", at(0, 1, 0) * TURN, at(0, -0.5, 0) * TURN },
+	{ "Right Shoulder", "Torso", "Right Arm", at(1, 0.5, 0) * RIGHT, at(-0.5, 0.5, 0) * RIGHT },
+	{ "Left Shoulder", "Torso", "Left Arm", at(-1, 0.5, 0) * LEFT, at(0.5, 0.5, 0) * LEFT },
+	{ "Right Hip", "Torso", "Right Leg", at(1, -1, 0) * RIGHT, at(0.5, 1, 0) * RIGHT },
+	{ "Left Hip", "Torso", "Left Leg", at(-1, -1, 0) * LEFT, at(-0.5, 1, 0) * LEFT },
+}
+
+-- Coloca las piezas según sus Motor6D, como hace el motor en cada paso.
+function Env.solve(model)
+	for _, j in JOINTS do
+		local from = model:FindFirstChild(j[2])
+		local m = from:FindFirstChild(j[1])
+		local part = model:FindFirstChild(j[3])
+		part.CFrame = from.CFrame * m.C0 * m.Transform * m.C1:Inverse()
+		part.Position = part.CFrame.Position -- Lune no la deriva del CFrame
+	end
+end
+
 function Env.character(name, position)
 	local model = Instance.new("Model")
 	model.Name = name
 	local function limb(n, size, offset)
 		local p = Instance.new("Part")
-		p.Name, p.Size, p.CFrame = n, size, CFrame.new(position + offset)
-		p.Position = position + offset -- Lune no la deriva del CFrame; aquí nadie se mueve
+		p.Name, p.Size, p.CFrame, p.Position = n, size, CFrame.new(position + offset), position + offset
 		p.Transparency = if n == "HumanoidRootPart" then 1 else 0
 		p.Parent = model
 	end
@@ -232,6 +260,12 @@ function Env.character(name, position)
 	limb("Head", Vector3.new(2, 1, 1), Vector3.new(0, 1.5, 0))
 	for i, n in { "Left Arm", "Right Arm" } do limb(n, Vector3.new(1, 2, 1), Vector3.new(i * 3 - 4.5, 0, 0)) end
 	for i, n in { "Left Leg", "Right Leg" } do limb(n, Vector3.new(1, 2, 1), Vector3.new(i - 1.5, -2, 0)) end
+	for _, j in JOINTS do
+		local m = Instance.new("Motor6D")
+		m.Name, m.C0, m.C1, m.Transform = j[1], j[4], j[5], CFrame.new()
+		m.Part0, m.Part1 = model:FindFirstChild(j[2]), model:FindFirstChild(j[3])
+		m.Parent = m.Part0
+	end
 	local humanoid = Instance.new("Humanoid")
 	humanoid.Health = 100
 	humanoid.Parent = model
@@ -277,8 +311,15 @@ local function requireModule(module)
 			globals[name] = roblox[name]
 		end
 		-- Lune no trae CFrame.lookAlong ni CFrame:FuzzyEq.
-		globals.CFrame = setmetatable({ lookAlong = function(at, dir, up)
-			return CFrame.lookAt(at, at + dir, up or Vector3.new(0, 1, 0))
+		-- lookAt se hace a mano: el de Lune no coincide con el de Roblox.
+		local function along(origin, dir, up)
+			local back = -dir.Unit
+			local right = (up or Vector3.yAxis):Cross(back)
+			right = if right.Magnitude < 1e-4 then Vector3.xAxis else right.Unit
+			return CFrame.fromMatrix(origin, right, back:Cross(right), back)
+		end
+		globals.CFrame = setmetatable({ lookAlong = along, lookAt = function(from, to, up)
+			return along(from, to - from, up)
 		end }, { __index = CFrame })
 		globals.__fuzzy = function(a, b, eps) return (a.Position - b.Position).Magnitude < eps end
 		globals.__ancestor = ancestor
@@ -323,6 +364,8 @@ function Env.frame(dt)
 	local rs = game:GetService("RunService")
 	local steps = data(rs).steps or {}
 	table.sort(steps, function(a, b) return a.priority < b.priority end)
+	for _, fn in rs.PreSimulation.list do fn(dt) end
+	for _, model in Env.models do Env.solve(model) end
 	for _, s in steps do s.fn(dt) end
 	for _, fn in rs.PreRender.list do fn(dt) end
 	for _, fn in rs.Heartbeat.list do fn(dt) end

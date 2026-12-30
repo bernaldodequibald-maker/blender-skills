@@ -19,6 +19,9 @@ CombatService.CanDamage = function(_attacker: Player, victim: Model): boolean
 	return victim:FindFirstChildWhichIsA("ForceField") == nil
 end
 
+-- La usa UltimateService para llenar la carga.
+CombatService.OnDamage = nil :: ((attacker: Player, victim: Model, damage: number) -> ())?
+
 local gates: { [Player]: ComboGate.Gate } = {}
 
 local function alive(model: Model?): Humanoid?
@@ -38,6 +41,11 @@ local function clear(from: Vector3, to: Vector3, attacker: Model, victim: Model)
 	end
 	local model = hit.Instance:FindFirstAncestorWhichIsA("Model")
 	return model ~= nil and model:FindFirstChildWhichIsA("Humanoid") ~= nil
+end
+
+-- Aturdido o dentro de una ulti: no pega ni recibe.
+local function locked(model: Model): boolean
+	return model:GetAttribute("Stunned") == true or model:GetAttribute("InUltimate") == true
 end
 
 local function sweep(player: Player, character: Model, step: Types.Step, done: { [Model]: boolean }): { Model }
@@ -60,9 +68,16 @@ local function sweep(player: Player, character: Model, step: Types.Step, done: {
 		if not humanoid or not target or not target:IsA("BasePart") then
 			continue
 		end
+		if victim:GetAttribute("InUltimate") then
+			continue
+		end
 		if clear(root.Position, target.Position, character, victim) and CombatService.CanDamage(player, victim) then
 			done[victim] = true
 			humanoid:TakeDamage(step.damage)
+			local onDamage = CombatService.OnDamage
+			if onDamage then
+				onDamage(player, victim, step.damage)
+			end
 			table.insert(victims, victim)
 		end
 	end
@@ -75,7 +90,7 @@ local function runSwing(player: Player, character: Model, step: Types.Step, inde
 	local untilTime = os.clock() + step.active
 	-- Muestrea toda la ventana activa: un objetivo que entra tarde también cuenta.
 	repeat
-		if player.Character ~= character or not alive(character) or character:GetAttribute("Stunned") then
+		if player.Character ~= character or not alive(character) or locked(character) then
 			return
 		end
 		local victims = sweep(player, character, step, done)
@@ -98,7 +113,7 @@ function CombatService.start()
 		end
 		local character = player.Character
 		local weapon = Weapons.get(player:GetAttribute("WeaponId"))
-		local index = if character and alive(character) and not character:GetAttribute("Stunned")
+		local index = if character and alive(character) and not locked(character)
 			then ComboGate.try(gate, seq, os.clock(), weapon.steps :: any, weapon.comboReset)
 			else nil
 		if not character or not index then

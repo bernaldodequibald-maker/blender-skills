@@ -20,6 +20,7 @@ export type ScreenFrame = {
 	tint: Color3?,
 	fill: Color3?, -- silueta de atacante y víctima
 	outline: Color3?,
+	second: Color3?, -- relleno de la víctima, si es distinto
 }
 
 export type CameraSpec = {
@@ -94,6 +95,64 @@ export type HitInfo = {
 	seq: number,
 	victims: { Model },
 	positions: { Vector3 },
+}
+
+-- ULTIMATES ------------------------------------------------------------------------------
+-- Espacio "stage": origen en el atacante, -Z hacia la víctima, suelo en Y = -3 (R6).
+
+export type PoseKey = {
+	t: number,
+	-- Grados por articulación: RA LA RL LL HD RT (raíz) y, solo R15, RE LE RK LK.
+	-- X+ levanta un brazo o pierna hacia delante. PS desplaza el cuerpo, en studs.
+	pose: { [string]: Vector3 },
+	ease: string?, -- "InOut" (por defecto) | "Out" | "In" | "Linear" | "Hold"
+}
+
+export type Shot = {
+	at: number, -- dura hasta el plano siguiente
+	from: Vector3,
+	to: Vector3?,
+	look: any, -- Vector3 | "attacker" | "victim" | "both"
+	lookTo: any?,
+	lift: Vector3?, -- desplaza el punto de mira
+	rel: string?, -- "attacker" | "victim": la cámara lo acompaña
+	fov: number?,
+	fovTo: number?,
+	roll: number?,
+	rollTo: number?,
+	ease: string?,
+}
+
+export type UltBeat = {
+	at: number,
+	pos: any?, -- igual que Shot.look; por defecto la víctima
+	radius: number?,
+	roll: number?,
+	layers: { Layer },
+	camera: {
+		shake: number?, roughness: number?, hitstop: number?, fov: number?,
+		frames: { ScreenFrame }?, vignette: number?, vignetteColor: Color3?,
+	}?,
+}
+
+export type Ultimate = {
+	id: string,
+	displayName: string,
+	dur: number,
+	hits: { { at: number, damage: number } }, -- los aplica el servidor
+	attacker: { PoseKey },
+	victim: { PoseKey },
+	shots: { Shot },
+	screen: { Layer }, -- ver client/ScreenFX
+	beats: { UltBeat },
+}
+
+export type UltInfo = {
+	attacker: Model,
+	victim: Model,
+	skinId: string,
+	stage: CFrame,
+	elapsed: number?,
 }
 
 return {}

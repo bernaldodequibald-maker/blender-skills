@@ -43,6 +43,12 @@ if equip then
 	row(keys(Skins.List), 96, function(id)
 		equip:FireServer(player:GetAttribute("WeaponId"), id)
 	end)
+	local ult = ReplicatedStorage:WaitForChild("CombatVFXRemotes"):WaitForChild("DevUltimate", 5) :: RemoteEvent?
+	row({ "ULTI" }, 132, function()
+		if ult then
+			ult:FireServer()
+		end
+	end)
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
 

@@ -1,0 +1,168 @@
+-- Ultis: reglas del servidor y limpieza del cliente. Uso: lune run tests/ultis
+local process = require("@lune/process")
+local Env = require("./env")
+local Vector3, CFrame, Enum = Env.roblox.Vector3, Env.roblox.CFrame, Env.roblox.Enum
+local log = Env.log
+
+local failed = 0
+local function check(name, ok, detail)
+	print((if ok then "  ok    " else "  FALLA ") .. name .. (if ok or not detail then "" else "  -> " .. tostring(detail)))
+	if not ok then failed += 1 end
+end
+
+local me = Env.newPlayer("Yo", Vector3.new(0, 3, 0))
+local foe = Env.newPlayer("Rival", Vector3.new(0, 3, -6))
+Env.setLocal(me)
+foe.Character.HumanoidRootPart.CFrame = CFrame.new(0, 3, -6, -1, 0, 0, 0, 1, 0, 0, 0, -1)
+Env.camera.CFrame = CFrame.lookAt(Vector3.new(8, 8, 14), Vector3.new(0, 3, -4))
+Env.camera.CameraType = Enum.CameraType.Custom
+Env.camera.FieldOfView = 70
+for _, def in Env.require(Env.shared.Assets).Textures do
+	def.id = "1"
+end
+
+local function count(name)
+	local n = 0
+	for _, s in log.sent do if s[2] == name then n += 1 end end
+	return n
+end
+local mine, his = me.Character:FindFirstChildOfClass("Humanoid"), foe.Character:FindFirstChildOfClass("Humanoid")
+local function heal() mine.Health, his.Health = 100, 100 end
+
+print("Ultis: datos")
+local Ultimates = Env.require(Env.shared.Ultimates)
+local ids = {}
+for id in Ultimates.List do table.insert(ids, id) end
+table.sort(ids)
+check("cargan las 6 sin avisos", #ids == 6 and #log.warnings == 0, table.concat(log.warnings, "\n"))
+for _, id in Env.require(Env.shared.Skins).List do
+	if not Ultimates.List[id.id] then check(`{id.id} tiene ulti`, false) end
+end
+
+print("Ultis: servidor")
+Env.require(Env.server["Main"])
+local request = Env.game:GetService("ReplicatedStorage"):FindFirstChild("CombatVFXRemotes").UltimateRequest
+local function ask()
+	local before = count("UltimateFX")
+	request.OnServerEvent:Fire(me)
+	return count("UltimateFX") > before
+end
+me:SetAttribute("SkinId", "Acero")
+check("sin carga no hay ulti", not ask())
+me:SetAttribute("UltCharge", 100)
+mine.FloorMaterial = Enum.Material.Air
+check("en el aire no hay ulti", not ask())
+mine.FloorMaterial = Enum.Material.Concrete
+foe.Character:SetAttribute("InUltimate", true)
+check("no roba a quien ya está en una", not ask())
+foe.Character:SetAttribute("InUltimate", nil)
+check("fallar no gasta la carga", me:GetAttribute("UltCharge") == 100)
+
+for _, id in ids do
+	local ult = Ultimates.List[id]
+	heal()
+	me:SetAttribute("SkinId", id)
+	me:SetAttribute("UltCharge", 100)
+	local before = #log.damage
+	local ok = ask()
+	local locked = me.Character:GetAttribute("InUltimate") and foe.Character:GetAttribute("InUltimate") and foe.Character.HumanoidRootPart.Anchored
+	local twice = ask()
+	Env.run(Ultimates.length(ult) + 0.3)
+	local total = 0
+	for i = before + 1, #log.damage do total += log.damage[i] end
+	local wanted = 0
+	for _, hit in ult.hits do wanted += hit.damage end
+	check(`{id}: {wanted} de daño en {#ult.hits} golpes`, ok and locked and not twice and #log.damage - before == #ult.hits and total == wanted, `{total} en {#log.damage - before}`)
+	check(`{id}: suelta a los dos`, me.Character:GetAttribute("InUltimate") == nil and foe.Character:GetAttribute("InUltimate") == nil
+		and not me.Character.HumanoidRootPart.Anchored and not foe.Character.HumanoidRootPart.Anchored and me:GetAttribute("UltCharge") == 0)
+end
+
+local gold = Ultimates.List.Cristal
+his.Health = 3
+me:SetAttribute("SkinId", "Cristal")
+me:SetAttribute("UltCharge", 100)
+ask()
+Env.run(Ultimates.when(gold, gold.hits[#gold.hits].at) - 0.1)
+check("nadie muere antes del último golpe", his.Health == 1, his.Health)
+Env.run(0.3)
+check("el último sí remata", his.Health <= 0)
+Env.run(4)
+heal()
+me:SetAttribute("UltCharge", 100)
+ask()
+Env.run(1)
+mine.Health = 0
+Env.run(0.1)
+check("si cae el atacante, se corta y suelta a la víctima", count("UltimateStop") == 2 and not foe.Character.HumanoidRootPart.Anchored)
+heal()
+
+print("Ultis: cliente")
+Env.require(Env.client)
+local Ultimate = Env.require(Env.client.UltimateController)
+local Timeline = Env.require(Env.client.Timeline)
+local Pool = Env.require(Env.client.Pool)
+local folder = Env.workspace:FindFirstChild("CombatVFX_Runtime")
+local Lighting = Env.game:GetService("Lighting")
+local stage = me.Character.HumanoidRootPart.CFrame
+local rest = {}
+for _, c in { me.Character, foe.Character } do
+	for _, m in c:GetDescendants() do if m.ClassName == "Motor6D" then table.insert(rest, m) end end
+end
+
+local function left()
+	local out = {}
+	for _, part in folder:GetChildren() do
+		if part:IsA("BasePart") and part.CFrame.Position.Y < 5000 and part.Transparency < 1 then table.insert(out, part.Name) end
+	end
+	if Timeline.count() > 0 then table.insert(out, `{Timeline.count()} timelines`) end
+	for _, m in rest do
+		if (m.Transform.Position).Magnitude > 1e-3 or m.Transform.LookVector.Z > -0.999 then table.insert(out, "pose " .. m.Name) end
+	end
+	if Env.camera.CameraType ~= Enum.CameraType.Custom or math.abs(Env.camera.FieldOfView - 70) > 0.01 then table.insert(out, "cámara") end
+	if math.abs(Lighting.Brightness - 3) > 1e-3 then table.insert(out, "luz " .. Lighting.Brightness) end
+	local stats = Pool.stats()
+	if stats.total ~= stats.free then table.insert(out, `pool {stats.free}/{stats.total}`) end
+	return table.concat(out, ", ")
+end
+Lighting.Brightness = 3
+local hero, rival = me.Character, foe.Character -- Lune da una referencia nueva en cada lectura
+local function play(id) Ultimate.play({ attacker = hero, victim = rival, skinId = id, stage = stage }) end
+
+local limits = { { 130, 70 }, { 230, 90 }, { 320, 110 } }
+for tier, limit in limits do
+	me:SetAttribute("VFXQuality", tier)
+	local parts, rays, name, heavy = 0, 0, "", ""
+	for _, id in ids do
+		local warned = #log.warnings
+		Ultimate.prepare(id)
+		play(id)
+		Env.run(Ultimates.length(Ultimates.List[id]) + 0.5, nil, function()
+			if Env.rays > rays then rays, heavy = Env.rays, id end
+			Env.rays = 0
+			local n = 0
+			for _, part in folder:GetChildren() do
+				if part:IsA("BasePart") and part.CFrame.Position.Y < 5000 then n += 1 end
+			end
+			if n > parts then parts, name = n, id end
+		end)
+		Env.run(5)
+		local rubbish = left()
+		check(`calidad {tier}: {id} no deja nada`, rubbish == "" and #log.warnings == warned, rubbish .. (log.warnings[warned + 1] or ""))
+	end
+	check(`calidad {tier}: máximo {parts} piezas ({name}), {rays} raycasts en un cuadro ({heavy})`, parts <= limit[1] and rays <= limit[2])
+end
+play("Sombra")
+Env.run(4.5)
+Ultimate.cancel(hero)
+Env.run(5)
+check("cancelar a mitad lo devuelve todo", left() == "", left())
+
+me:SetAttribute("ReduceFlashes", true)
+play("Acero")
+Env.run(1)
+check("con ReduceFlashes la cámara sigue siendo del jugador", Env.camera.CameraType == Enum.CameraType.Custom)
+Env.run(10)
+me:SetAttribute("ReduceFlashes", nil)
+
+print(if failed == 0 then "\nTodo correcto" else `\n{failed} fallos`)
+process.exit(if failed == 0 then 0 else 1)

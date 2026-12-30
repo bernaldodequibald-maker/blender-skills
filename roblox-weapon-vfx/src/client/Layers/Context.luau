@@ -19,6 +19,7 @@ export type Context = {
 	state: { suspended: { () -> () } }, -- memoria del combo, por atacante
 	impact: CFrame?, -- punto de contacto, mirando en la dirección del golpe
 	ground: World.Ground?,
+	resolve: ((string) -> CFrame?)?, -- marcos extra de las ultis
 }
 
 local Context = {}
@@ -50,7 +51,7 @@ function Context.frame(ctx: Context, layer: Types.Layer, default: string): CFram
 		local g = ctx.ground
 		base = if g then World.align(g.position + g.normal * 0.06, g.normal, ctx.root.CFrame.LookVector) else nil
 	else
-		base = ctx.root.CFrame
+		base = (ctx.resolve and ctx.resolve(name)) or ctx.root.CFrame
 	end
 	if not base then
 		return nil

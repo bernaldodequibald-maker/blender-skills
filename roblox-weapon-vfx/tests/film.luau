@@ -1,4 +1,5 @@
 -- lune run tests/film <carpeta> <Skin> [Arma]  : combo completo a 30 fps para tools/preview/film.js
+-- lune run tests/film <carpeta> <Skin> ULTI    : su ulti, con poses, cámara y pantalla
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -6,9 +7,13 @@ local Env = require("./env")
 local V3, CF = Env.roblox.Vector3, Env.roblox.CFrame
 
 local out, skinId, weaponId = process.args[1], process.args[2], process.args[3] or "Espada"
+local isUlt = weaponId == "ULTI"
 local me = Env.newPlayer("Yo", V3.new(0, 3, 0))
-local foe = Env.newPlayer("Rival", V3.new(0, 3, -5))
+local foe = Env.newPlayer("Rival", V3.new(0, 3, if isUlt then -6 else -5))
 Env.setLocal(me)
+if isUlt then -- el servidor los deja cara a cara
+	foe.Character.HumanoidRootPart.CFrame = CF.new(0, 3, -6, -1, 0, 0, 0, 1, 0, 0, 0, -1)
+end
 do -- a mano: el lookAt de Lune no coincide con el de Roblox
 	local eye = V3.new(9, 9.5, 19)
 	local back = (eye - V3.new(0, 4.5, -4)).Unit
@@ -55,10 +60,38 @@ local function advance(dt)
 	end
 end
 
+local LIMBS = { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+local function gui()
+	local screen = me.PlayerGui:FindFirstChild("CombatVFX_Screen")
+	if not screen or not screen.Enabled then return nil end
+	local fill, lines, card = screen.Fill, screen.Lines, screen.Card
+	return {
+		bar = screen.Bar1.Size.Y.Scale,
+		fill = { rgb(fill.BackgroundColor3), r(fill.BackgroundTransparency) },
+		lines = { rgb(lines.ImageColor3), r(lines.ImageTransparency), lines.Rotation },
+		card = { rgb(card.BackgroundColor3), r(card.BackgroundTransparency), rgb(card.Glyph.TextColor3), rgb(card.Glyph.UIStroke.Color), card.Glyph.Text, card.Glyph.Size.Y.Scale },
+	}
+end
+
 local frames = {}
 local blade
 local function snap()
-	local shot = { parts = {}, beams = {}, emits = {}, blade = blade and vec(blade), cam = comps(Env.camera.CFrame), fov = Env.camera.FieldOfView, fills = {} }
+	local shot = { parts = {}, beams = {}, emits = {}, blade = blade and vec(blade), cam = comps(Env.camera.CFrame), fov = Env.camera.FieldOfView, fills = {}, lights = {} }
+	if isUlt then
+		shot.rigs = {}
+		for i, player in { me, foe } do
+			shot.rigs[i] = {}
+			for k, name in LIMBS do shot.rigs[i][k] = comps(player.Character:FindFirstChild(name).CFrame) end
+		end
+		shot.gui = gui()
+	end
+	shot.sun = Lighting.Brightness / 3
+	for _, a in Env.workspace.Terrain:GetChildren() do
+		local light = a.Name == "VFX_Light" and a:FindFirstChildOfClass("PointLight")
+		if light and light.Enabled and light.Brightness > 0.05 then
+			table.insert(shot.lights, { vec(a.WorldPosition), rgb(light.Color), r(light.Brightness), r(light.Range) })
+		end
+	end
 	for _, p in folder:GetChildren() do
 		if p:IsA("BasePart") and p.CFrame.Position.Y < 5000 and p.Transparency < 1 then
 			table.insert(shot.parts, { m = p:GetAttribute("MeshIndex") or 0, ball = p:IsA("Part") and p.Shape.Name == "Ball",
@@ -95,6 +128,15 @@ local function run(seconds, before)
 	end
 end
 
+Lighting.Brightness = 3
+if isUlt then
+	local Ultimate = Env.require(Env.client.UltimateController)
+	Ultimate.prepare(skinId)
+	run(0.2)
+	Ultimate.play({ attacker = me.Character, victim = foe.Character, skinId = skinId, stage = me.Character.HumanoidRootPart.CFrame })
+	local Ults = Env.require(Env.shared.Ultimates)
+	run(Ults.length(Ults.get(skinId)) + 0.3)
+else
 Controller.prepare(weaponId, skinId)
 run(0.2)
 local steps = Weapons.List[weaponId].steps
@@ -117,6 +159,7 @@ for i, step in steps do
 		end
 	end)
 end
+end
 
 local meshes = {}
 for i, m in Env.meshes do
@@ -125,5 +168,5 @@ for i, m in Env.meshes do
 	for _, f in m.tris do for k = 1, 3 do table.insert(t, f[k] - 1) end end
 	meshes[i] = { v = v, t = t }
 end
-fs.writeFile(`{out}/{skinId}.json`, serde.encode("json", { skin = skinId, weapon = weaponId, frames = frames, emitters = emitters, meshes = meshes }))
-print(#frames, "cuadros", #emitters, "ráfagas", #Env.log.warnings, "avisos")
+fs.writeFile(`{out}/{skinId}{if isUlt then "_ULTI" else ""}.json`, serde.encode("json", { skin = skinId, weapon = weaponId, frames = frames, emitters = emitters, meshes = meshes }))
+print(#frames, "cuadros", #emitters, "ráfagas", #Env.log.warnings, "avisos", Env.log.warnings[1] or "")

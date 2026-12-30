@@ -363,6 +363,21 @@ def wind_arc(n):
     return band * sweep * np.clip(lanes * 2.4 - 0.75, 0, 1)
 
 
+def speed_lines(n):
+    """Lineas de velocidad: cunas finas que nacen en el borde y mueren cerca del centro."""
+    x, y = grid(n)
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    rng = np.random.default_rng(41)
+    out = np.zeros((n, n))
+    for _ in range(330):
+        at, start = rng.uniform(-np.pi, np.pi), rng.uniform(0.2, 0.62)
+        wide = rng.choice([0.004, 0.009, 0.022], p=[0.55, 0.33, 0.12]) * rng.uniform(0.6, 1.4)
+        d = np.abs((a - at + np.pi) % (2 * np.pi) - np.pi)
+        w = wide * np.clip((r - start) / 0.5, 0, 1) ** 0.8
+        out = np.maximum(out, edge(w - d, 0.0025) * (r > start))
+    return out
+
+
 def decal_frost(n):
     """Helechos de hielo que nacen en varios puntos y crecen hacia fuera; no un copo."""
     x, y = grid(n)
@@ -409,7 +424,7 @@ def decal_cut(n):
 
 
 SINGLES = {"TX_Impact_Spiky": impact_spiky, "TX_Flare4": flare4, "TX_Glow": glow, "TX_Shard": shard, "TX_Wisp": wisp,
-           "TX_Tear": tear, "TX_Ember": ember, "TX_Square": square, "TX_Streak": streak, "TX_ShockRing": shock_ring, "TX_WindArc": wind_arc,
+           "TX_Tear": tear, "TX_Ember": ember, "TX_Square": square, "TX_Streak": streak, "TX_ShockRing": shock_ring, "TX_WindArc": wind_arc, "TX_SpeedLines": speed_lines,
            "TX_Decal_Frost": decal_frost, "TX_Decal_Scorch": decal_scorch, "TX_Decal_Cut": decal_cut}
 SHEETS = {"TX_Fog_4x4": fog_sheet, "TX_Dust_4x4": dust_sheet, "TX_Fire_4x4": fire_sheet, "TX_Smoke_4x4": smoke_sheet,
           "TX_Slash_4x4": slash_sheet, "TX_Burst_4x4": burst_sheet}
@@ -417,8 +432,9 @@ SHEETS = {"TX_Fog_4x4": fog_sheet, "TX_Dust_4x4": dust_sheet, "TX_Fire_4x4": fir
 
 def make(name):
     if name in SINGLES:
-        out = SINGLES[name](512 * SS)
-        save(name, *(out if isinstance(out, tuple) else (out,)))
+        size = 1024 if name == "TX_SpeedLines" else 512  # va a pantalla completa
+        out = SINGLES[name](size * SS)
+        save(name, *(out if isinstance(out, tuple) else (out, None)), size)
     else:
         SHEETS[name](name)
     return name

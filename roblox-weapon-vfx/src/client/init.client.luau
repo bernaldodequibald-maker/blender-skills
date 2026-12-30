@@ -11,12 +11,17 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
 local Assets = require(Shared:WaitForChild("Assets"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
+local Ultimates = require(Shared:WaitForChild("Ultimates"))
+local UltimateController = require(script.UltimateController)
 local VFXController = require(script.VFXController)
 
 local Remotes = ReplicatedStorage:WaitForChild("CombatVFXRemotes")
 local SwingRequest = Remotes:WaitForChild("SwingRequest") :: RemoteEvent
 local SwingRejected = Remotes:WaitForChild("SwingRejected") :: RemoteEvent
 local SwingFX = Remotes:WaitForChild("SwingFX") :: UnreliableRemoteEvent
+local UltimateRequest = Remotes:WaitForChild("UltimateRequest") :: RemoteEvent
+local UltimateFX = Remotes:WaitForChild("UltimateFX") :: RemoteEvent
+local UltimateStop = Remotes:WaitForChild("UltimateStop") :: RemoteEvent
 local HitFX = Remotes:WaitForChild("HitFX") :: UnreliableRemoteEvent
 local HitFXReliable = Remotes:WaitForChild("HitFXReliable") :: RemoteEvent
 
@@ -52,7 +57,7 @@ local function attack()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildWhichIsA("Humanoid")
 	local now = os.clock()
-	if not character or not humanoid or humanoid.Health <= 0 or now < readyAt or character:GetAttribute("Stunned") then
+	if not character or not humanoid or humanoid.Health <= 0 or now < readyAt or character:GetAttribute("Stunned") or character:GetAttribute("InUltimate") then
 		return
 	end
 	local weaponId, skinId = equipped()
@@ -75,6 +80,33 @@ ContextActionService:BindAction("CombatVFX_Attack", function(_, state: Enum.User
 	return Enum.ContextActionResult.Pass
 end, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonX)
 ContextActionService:SetTitle("CombatVFX_Attack", "M1")
+
+-- G (o arriba en la cruceta). El servidor decide si hay carga y a quién alcanza.
+ContextActionService:BindAction("CombatVFX_Ultimate", function(_, state: Enum.UserInputState)
+	if state == Enum.UserInputState.Begin and (player:GetAttribute("UltCharge") or 0) :: number >= Ultimates.MaxCharge then
+		UltimateRequest:FireServer()
+	end
+	return Enum.ContextActionResult.Pass
+end, true, Enum.KeyCode.G, Enum.KeyCode.DPadUp)
+ContextActionService:SetTitle("CombatVFX_Ultimate", "ULTI")
+
+UltimateFX.OnClientEvent:Connect(function(attacker: Model?, victim: Model?, ultId: string, stage: CFrame, startedAt: number)
+	if attacker and victim then
+		VFXController.cancel(attacker)
+		UltimateController.play({
+			attacker = attacker,
+			victim = victim,
+			skinId = ultId,
+			stage = stage,
+			elapsed = Workspace:GetServerTimeNow() - startedAt,
+		})
+	end
+end)
+UltimateStop.OnClientEvent:Connect(function(attacker: Model?)
+	if attacker then
+		UltimateController.cancel(attacker)
+	end
+end)
 
 -- El servidor manda sobre el índice del combo.
 SwingRejected.OnClientEvent:Connect(function(serverStep: number)
@@ -125,6 +157,7 @@ end)
 local function prepareFor(other: Player)
 	local function refresh()
 		VFXController.prepare(tostring(other:GetAttribute("WeaponId") or ""), tostring(other:GetAttribute("SkinId") or ""))
+		UltimateController.prepare(tostring(other:GetAttribute("SkinId") or ""))
 	end
 	other:GetAttributeChangedSignal("WeaponId"):Connect(refresh)
 	other:GetAttributeChangedSignal("SkinId"):Connect(refresh)

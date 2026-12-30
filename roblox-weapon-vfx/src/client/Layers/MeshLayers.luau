@@ -36,8 +36,13 @@ local function draw(ctx: Context.Context, layer: Types.Layer, name: string, fram
 		local fade = if hold > 0 then math.clamp((alpha - hold) / (1 - hold), 0, 1) else alpha
 		local size = Context.number(layer.scale, e, 1) * reach
 		local at = frame
-		if layer.follow and ctx.root.Parent then
+		if layer.follow and ctx.resolve then
+			at = Context.frame(ctx, layer, "impact") or frame
+		elseif layer.follow and ctx.root.Parent then
 			at = frame + (ctx.root.Position - rootAtStart.Position)
+		end
+		if layer.travel then
+			at += frame:VectorToWorldSpace(layer.travel) * e
 		end
 		if move then
 			at += move * (fade * fade)
@@ -57,7 +62,7 @@ local function draw(ctx: Context.Context, layer: Types.Layer, name: string, fram
 end
 
 -- shape, scale, color, trans (curvas), spin (grados), flat (aplasta en Y), hold (0..1),
--- follow (acompaña al atacante), move (studs, acelera con t²), material, rot, offset
+-- follow (acompaña al atacante o a su marco), travel (studs, en el marco), move (studs, acelera con t²), material, rot, offset
 function MeshLayers.Mesh(ctx: Context.Context, layer: Types.Layer)
 	local name = Context.byStep(ctx, layer.shape)
 	local styled = ShapeMath.isStyle(name)

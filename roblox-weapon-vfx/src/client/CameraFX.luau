@@ -99,7 +99,10 @@ local silhouettes = { newSilhouette(), newSilhouette() }
 
 local playing: { frames: { Types.ScreenFrame }, index: number, left: number }? = nil
 
-local function show(frame: Types.ScreenFrame?)
+local base: Types.ScreenFrame? = nil -- lo que queda puesto entre impact frames (ultis)
+
+local function show(wanted: Types.ScreenFrame?)
+	local frame = wanted or base
 	grade.Enabled = frame ~= nil
 	if frame then
 		grade.Brightness = frame.brightness or 0
@@ -107,13 +110,27 @@ local function show(frame: Types.ScreenFrame?)
 		grade.Saturation = frame.saturation or 0
 		grade.TintColor = frame.tint or Color3.new(1, 1, 1)
 	end
-	for _, h in silhouettes do
+	for i, h in silhouettes do
 		local fill = frame and frame.fill
 		h.Enabled = fill ~= nil and h.Adornee ~= nil
 		if frame and fill then
-			h.FillColor = fill
+			h.FillColor = if i == 2 then frame.second or fill else fill
 			h.OutlineColor = frame.outline or fill
 		end
+	end
+end
+
+-- Deja un ajuste de imagen fijo hasta nuevo aviso; nil lo quita.
+function CameraFX.hold(frame: Types.ScreenFrame?, attacker: Model?, victim: Model?)
+	if frame == nil and base == nil then
+		return
+	end
+	base = frame
+	if not playing then
+		if frame and frame.fill then
+			silhouettes[1].Adornee, silhouettes[2].Adornee = attacker, victim
+		end
+		show(nil)
 	end
 end
 

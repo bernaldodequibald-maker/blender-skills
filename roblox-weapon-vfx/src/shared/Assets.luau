@@ -33,6 +33,7 @@ Assets.Textures = {
 	TX_Fog_4x4 = { id = "", fallback = SMOKE, flipbook = true },
 	TX_Dust_4x4 = { id = "", fallback = SMOKE, flipbook = true },
 	TX_Fire_4x4 = { id = "", fallback = FIRE, flipbook = true },
+	TX_SpeedLines = { id = "" }, -- pantalla de las ultis
 	TX_Decal_Frost = { id = "" }, -- sin id se omite el decal
 	TX_Decal_Scorch = { id = "" },
 	TX_Decal_Cut = { id = "" },
