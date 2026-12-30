@@ -14,7 +14,10 @@ local Weapons = require(Shared:WaitForChild("Weapons"))
 local Moves = require(script.Parent.Moves)
 local Poser = require(script.Parent.Poser)
 
-local MotionController = {}
+local MotionController = {
+	-- Apagado: solo las ultis mueven el cuerpo. Ponlo a true para animar también los golpes normales.
+	enabled = false,
+}
 
 local RANGE = 160
 local FADE_IN, FADE_OUT = 0.05, 0.22
@@ -37,6 +40,9 @@ local rng = Random.new()
 
 local function start(model: Model, clip: Moves.Clip, elapsed: number, shake: number)
 	local root = model:FindFirstChild("HumanoidRootPart")
+	if not MotionController.enabled then
+		return
+	end
 	if model:GetAttribute("InUltimate") or not root or not root:IsA("BasePart") then
 		return
 	end

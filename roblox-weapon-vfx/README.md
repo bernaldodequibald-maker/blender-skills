@@ -92,7 +92,7 @@ StarterPlayerScripts
 └─ CombatVFXClient (LocalScript)   entrada + predicción visual
    ├─ VFXController    orquesta las 5 capas
    ├─ UltimateController, Poser, ScreenFX   cámara, poses y pantalla de las ultis
-   ├─ Moves, MotionController   el cuerpo en los golpes normales y las reacciones
+   ├─ Moves, MotionController   el cuerpo en los golpes normales (apagado)
    ├─ Timeline         reloj congelable por golpe
    ├─ Layers           Mesh, Flurry, Shards, Detonate, Emit, Beam, Trail, Ghost, Crater, Cracks,
    │                   Cuts, Spikes, Debris, Decal, Light, Sound, Orbit, Ridge, Bolt
@@ -110,7 +110,7 @@ ServerScriptService
 
 ## Movimiento
 
-Todo el movimiento del cuerpo es código, también en los golpes normales. `Poser` añade sobre las poses:
+El movimiento de las ultis es código, sin animaciones subidas. `Poser` añade sobre las poses:
 
 - **inercia:** cada articulación es un muelle que se pasa de largo al frenar y se asienta (`SPRING`);
 - **cadena:** la cadera arranca antes y la muñeca llega tarde (`LEAD`);
@@ -118,7 +118,7 @@ Todo el movimiento del cuerpo es código, también en los golpes normales. `Pose
 - **pies en el suelo:** la altura se calcula cada cuadro para que ni floten ni se hundan;
 - **estirón** de brazos y piernas a mucha velocidad, **respiración** en las pausas y **rebote** al caer tendido.
 
-`Moves` calcula los 16 golpes a partir de `Weapons` (la mano sigue el mismo arco que el VFX) y las
+**Golpes normales (apagado).** Con `MotionController.enabled = true`, `Moves` calcula los 16 golpes a partir de `Weapons` (la mano sigue el mismo arco que el VFX) y las
 reacciones de la víctima. `STYLE` decide cuánto gira, avanza y encoge el codo cada arma. Al caminar mandan
 las piernas de tu animación. Para que sea más o menos exagerado, toca `STYLE` y `SPRING`.
 
@@ -241,8 +241,7 @@ pega cada ID en `Assets.Textures`.
       `SFX_Sombra_Implode`, `SFX_Sombra_Tear`, `SFX_Magma_Burst`, `SFX_Magma_Sizzle`,
       `SFX_Oro_Chime`, `SFX_Oro_Impact` (mudos hasta que pongas ID)
 
-**Animaciones:** opcionales. Sin IDs, los golpes ya salen animados por código (ver Movimiento). Si pones
-cuatro IDs por arma en `Assets.Animations`, ese golpe usa tu animación.
+**Animaciones:** cuatro IDs por arma en `Assets.Animations` para los golpes normales.
 
 - [ ] El filo debe cruzar el frente entre `windup` y `windup + active` de `Weapons`
 

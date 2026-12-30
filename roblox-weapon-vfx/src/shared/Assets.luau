@@ -56,7 +56,7 @@ Assets.Sounds = {
 	SFX_Oro_Impact = { id = "" },
 } :: { [string]: SoundDef }
 
--- Un id por golpe del combo. "" = la calcula client/Moves; con tu id, manda la tuya.
+-- Un id por golpe del combo. "" = sin animación (el VFX funciona igual).
 Assets.Animations = {
 	Espada = { "", "", "", "" },
 	Hacha = { "", "", "", "" },

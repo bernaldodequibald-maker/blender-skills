@@ -177,6 +177,10 @@ do
 		end
 	end
 	Motion.swing(mover, "Espada", 1, 0)
+	Motion.react(target, mover, "Hacha", 4, 1)
+	check("los golpes normales no tocan el cuerpo por defecto", Motion.count() == 0)
+	Motion.enabled = true
+	Motion.swing(mover, "Espada", 1, 0)
 	Env.run(0.12)
 	check("el cuerpo se mueve con el golpe", still and moved(waist))
 	Motion.freeze(mover, 0.2)
