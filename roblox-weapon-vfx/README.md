@@ -5,8 +5,10 @@ Una skin es solo datos: añadir una no toca lógica.
 
 ![Remate de espada con las 6 skins](docs/remate_espada.png)
 
-*Previa generada fuera de Studio (geometría, tiempos y partículas aproximadas; sin bloom,
-refracción, hitstop de cámara ni impact frames).*
+![Remate de Acero, un cuadro cada 90 ms](docs/tira_acero.png)
+
+*Previa generada fuera de Studio (geometría, tiempos, partículas y bloom aproximados; sin
+refracción, movimiento de cámara ni impact frames).*
 
 ## Probarlo
 
@@ -27,6 +29,7 @@ ReplicatedStorage
 │  ├─ Skins            registro + una skin por ModuleScript hijo
 │  │  └─ Acero, Cristal, Escarcha, Sombra, Magma, OroReal
 │  ├─ Assets           ÚNICO sitio donde pegas IDs (texturas, sonidos, animaciones)
+│  ├─ Beats            soltada, viento, humo y escombro comunes a los remates
 │  ├─ Curves, Types
 │  └─ DevPanel         solo Studio, borrable
 ├─ CombatVFXAssets/Meshes     mallas tuyas (opcional)
@@ -35,8 +38,8 @@ StarterPlayerScripts
 └─ CombatVFXClient (LocalScript)   entrada + predicción visual
    ├─ VFXController    orquesta las 5 capas
    ├─ Timeline         reloj congelable por golpe
-   ├─ Layers           Mesh, Shards, Detonate, Emit, Beam, Trail, Ghost, Crater, Cracks,
-   │                   Spikes, Debris, Decal, Light, Sound
+   ├─ Layers           Mesh, Flurry, Shards, Detonate, Emit, Beam, Trail, Ghost, Crater, Cracks,
+   │                   Cuts, Spikes, Debris, Decal, Light, Sound
    ├─ Hitstop, CameraFX           desacoplados: se pueden usar solos
    ├─ Pool, Quality, World
    └─ ShapeMath, Shapes           mallas procedurales
@@ -67,7 +70,21 @@ ServerScriptService
 | Sombra | Jirones negros huecos, con eco retrasado y cruzado | Afterimages del atacante | Vacío que se abre y se cierra; sin escombro | Negativo + viñeta |
 | Magma | Núcleo líquido bajo placas que se desprenden y caen | - | Cráter y grietas que se enfrían | Naranja de alto contraste |
 | Oro Real | Tres arcos concéntricos exactos | El sello gana un lado por golpe: 3, 4, 5, mandala | Mandala y pilares equidistantes | Destello cálido |
-| Acero | Media luna blanca (el look base del video) | - | Losas y polvo | Negro / blanco |
+| Acero | Pincelada blanca con hebras (el look base del video) | - | Losas que vuelan, cortes rectos y humo | Negro / blanco |
+
+## Ritmo de los remates (sacado del video)
+
+| Momento | Qué pasa | Layer |
+|---|---|---|
+| Soltada | Anillo de humo oscuro + anillo claro en el piso, 0.2 s | `Beats.release` |
+| Impacto | Destello y congelado | `impact`, `camera.finisher` |
+| +0.04 a 0.75 s | Ráfaga: un corte nuevo cada 36-100 ms en ángulos al azar | `Flurry` |
+| +0 a 1.2 s | Losas del piso girando (una pasa junto a la cámara) | `Debris` con `slab` |
+| +0 a 1.7 s | Cortes en el piso que se enfrían (Magma: rejilla en #) | `Cuts` |
+| Hasta 3.4 s | Humo que sube, cráter doble y cascotes en el piso | `Beats.smoke`, `Beats.rubble` |
+
+Los golpes 1-3 son discretos a propósito: así pesa el remate. Para cambiar la ráfaga de una
+skin edita `count`, `every`, `radius` y `needles` (proporción de cortes rectos).
 
 ## Añadir una skin
 
@@ -80,8 +97,9 @@ una textura o una fase, la skin se rechaza al arrancar con un aviso que dice qu�
 ```
 
 - `tier`: 1 siempre, 2 media/alta, 3 solo alta. `only`: `"light"` o `"finisher"`.
-- Filos: `Clean Core Faceted Laminar Torn Crust`. Formas: `Ring ThinRing TornRing
-  Polygon3..6 Mandala Spike Ball`. Una lista en `shape` o `count` elige por golpe.
+- Filos: `Brush Clean Core Faceted Laminar Torn Crust`. Formas: `Ring ThinRing TornRing
+  Polygon3..6 Mandala Spike Needle Ball`. Una lista en `shape` o `count` elige por golpe.
+- `missing = "TX_..."`: capa de repuesto que solo sale si esa textura aún no tiene ID.
 - `frame`: `swing`, `impact`, `ground` o `root`.
 
 ## Usar tu propia hitbox
@@ -104,7 +122,7 @@ personaje para impedir ataques. **Quien equipa es el servidor:**
 - Calidad automática por FPS (baja a los 1.5 s por debajo de 42 FPS, sube tras 12 s buenos).
   Para fijarla: atributo `VFXQuality` = 1, 2 o 3 en el Player.
 - LOD por distancia y máximo de golpes ajenos simultáneos: 5 / 10 / 18.
-- Remate más caro (medido en `tests/run`): 38 / 64 / 87 piezas en baja / media / alta.
+- Remate más caro (medido en `tests/run`): 66 / 110 / 146 piezas en baja / media / alta.
 - Atributo `ReduceFlashes = true` (o "reducir movimiento" del sistema): sin impact frames
   y sacudida al 25 %.
 
@@ -117,6 +135,8 @@ impacto visual:
 pega cada ID en `Assets.Textures`.
 
 - [ ] `TX_Impact_Spiky`, `TX_Flare4`, `TX_Glow`: destellos
+- [ ] `TX_Smoke_4x4`, `TX_ShockRing`, `TX_WindArc`: humo, anillo de soltada y aire. Sin
+      ellas el remate pierde casi todo el parecido con el video
 - [ ] `TX_Fog_4x4`, `TX_Dust_4x4`, `TX_Fire_4x4`: flipbooks 4x4 de 1024 px, no redimensionar
 - [ ] `TX_Streak`: Beams y Trails (tira vertical)
 - [ ] `TX_Shard`, `TX_Wisp`, `TX_Tear`, `TX_Ember`, `TX_Square`: partículas
@@ -146,7 +166,7 @@ pega cada ID en `Assets.Textures`.
 - [ ] Filos: `MESH_<Estilo>_<Perfil>`, p. ej. `MESH_Crust_AxeArc`. Perfiles: `SwordArc`,
       `AxeArc`, `DaggerArc`, `SpearArc`, `SpearThrust`
 - [ ] Formas: `MESH_Ring`, `MESH_ThinRing`, `MESH_TornRing`, `MESH_Polygon3`..`6`,
-      `MESH_Mandala`, `MESH_Spike`
+      `MESH_Mandala`, `MESH_Spike`, `MESH_Needle`
 
 ## Qué está comprobado y qué no
 
@@ -155,7 +175,7 @@ pega cada ID en `Assets.Textures`.
 
 Falta verlo **en Studio**, donde hay que ajustar a ojo:
 
-- brillo según el Bloom de tu mapa;
+- brillo según el Bloom de tu mapa (el place de prueba trae uno: copia sus valores);
 - el negativo de Sombra (`contrast = -2`);
 - la refracción del vidrio (depende de la calidad gráfica);
 - FPS reales en móvil y sensación del hitstop con tus animaciones.

@@ -99,6 +99,23 @@ function Styles.Clean(_: Random): { Ribbon }
 	end } }
 end
 
+-- Pincelada: cabeza gruesa y afilada, cola que se abre en hebras. Es el tajo del video.
+function Styles.Brush(rng: Random): { Ribbon }
+	local ribbons: { Ribbon } = {}
+	for k = 0, 6 do
+		local lane = k / 6
+		local u0 = 0.02 + 0.34 * rng:NextNumber(0.1, 1) * (1 - lane * 0.7)
+		local fat = rng:NextNumber(0.03, 0.075)
+		table.insert(ribbons, { u0 = u0, u1 = 1, n = 22, edge = function(u: number): (number, number, number, number)
+			local x = (u - u0) / (1 - u0)
+			local s = swell(x ^ 1.7) -- la panza queda cerca de la cabeza
+			local c = lane + (0.96 - lane) * u ^ 5
+			return c - fat * s, c + fat * s, 0, 0.03 * s
+		end })
+	end
+	return ribbons
+end
+
 -- Línea caliente pegada al filo; sobresale del cuerpo para no pelearse en Z con él.
 function Styles.Core(_: Random): { Ribbon }
 	return { { u0 = 0.03, u1 = 0.97, n = 28, edge = function(u: number): (number, number, number, number)
@@ -237,6 +254,15 @@ local Generic: { [string]: (Geometry, Random?) -> () } = {
 		polygon(6, 0.58, 0.04, 0)(g)
 		polygon(3, 0.34, 0.05, 0)(g)
 		polygon(3, 0.34, 0.05, math.pi)(g)
+	end,
+	-- Corte recto: lente finísima de -X a +X, 2 de largo.
+	Needle = function(g, _)
+		addRibbon(g, { u0 = 0, u1 = 1, n = 12, edge = function(u: number): (number, number, number, number)
+			local s = swell(u) ^ 1.4
+			return -0.022 * s, 0.022 * s, 0, 0.022 * s
+		end }, function(u: number, v: number): Vector3
+			return Vector3.new(2 * u - 1, 0, v)
+		end)
 	end,
 	-- Cristal de 5 caras con punta descentrada. Base en el origen, altura 1.
 	Spike = function(g, random)

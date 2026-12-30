@@ -178,6 +178,38 @@ def puff_sheet(name, seed, lumps, soft, bottom, erode):
     pack(name, frame)
 
 
+def smoke_sheet(name):
+    """Humo suave, moteado y translúcido, con hebras; se estira y se rasga sin borde duro."""
+    a, b = noise(256 * SS, 3, 6, 51), noise(256 * SS, 6, 5, 52)
+
+    def frame(t, x, y):
+        n1, n2 = np.roll(a, int(t * 90), 0), np.roll(b, int(-t * 60), 1)
+        r = np.hypot(x + (n1 - 0.5) * 0.9, y + (n2 - 0.5) * 0.9)
+        body = np.clip((0.55 + 0.25 * min(t * 2, 1) - r) / 0.45, 0, 1)
+        veins = np.clip((n1 * 0.55 + n2 * 0.45 - 0.3 - 0.28 * t) * 3.4, 0, 1)
+        return np.clip(body * veins * 1.7, 0, 1) * (1 - 0.35 * t), np.clip(0.55 + 1.3 * n2 * n1, 0, 1)
+
+    pack(name, frame)
+
+
+def shock_ring(n):
+    """Anillo de choque humeante: borde interior definido, exterior deshilachado."""
+    x, y = grid(n)
+    r = np.hypot(x, y) + (noise(n, 5, 5, 61) - 0.5) * 0.13
+    band = np.where(r < 0.74, np.exp(-((r - 0.74) / 0.05) ** 2), np.exp(-((r - 0.74) / 0.13) ** 2))
+    return band * np.clip(0.25 + 1.3 * noise(n, 9, 4, 62), 0, 1) * np.clip((0.98 - np.hypot(x, y)) / 0.06, 0, 1)
+
+
+def wind_arc(n):
+    """Media luna ancha de aire, hecha de hebras concéntricas."""
+    x, y = grid(n)
+    r, a = np.hypot(x, y + 0.1), np.arctan2(y + 0.1, x)
+    lanes = noise(n, 14, 3, 71)[(np.clip(r, 0, 0.999) * n).astype(int), 0]
+    sweep = np.clip(np.sin(np.clip((a - 0.1) / 2.6, 0, 1) * np.pi), 0, 1) ** 1.3
+    band = np.clip((r - 0.45) / 0.3, 0, 1) * np.clip((0.88 - r) / 0.05, 0, 1)
+    return band * sweep * np.clip(lanes * 2.4 - 0.75, 0, 1)
+
+
 def fire_sheet(name):
     """Lenguas dibujadas como trazos que suben, se afinan y se cortan por la base."""
     rng = np.random.default_rng(8)
@@ -250,19 +282,19 @@ def decal_cut(n):
 
 
 SINGLES = {"TX_Impact_Spiky": impact_spiky, "TX_Flare4": flare4, "TX_Glow": glow, "TX_Shard": shard, "TX_Wisp": wisp,
-           "TX_Tear": tear, "TX_Ember": ember, "TX_Square": square, "TX_Streak": streak,
+           "TX_Tear": tear, "TX_Ember": ember, "TX_Square": square, "TX_Streak": streak, "TX_ShockRing": shock_ring, "TX_WindArc": wind_arc,
            "TX_Decal_Frost": decal_frost, "TX_Decal_Scorch": decal_scorch, "TX_Decal_Cut": decal_cut}
-SHEETS = {"TX_Fog_4x4": (3, 13, 0.16, 0.72, 0.95), "TX_Dust_4x4": (14, 17, 0.03, 0.42, 1.0), "TX_Fire_4x4": None}
+SHEETS = {"TX_Fog_4x4": (3, 13, 0.16, 0.72, 0.95), "TX_Dust_4x4": (14, 17, 0.03, 0.42, 1.0), "TX_Fire_4x4": fire_sheet, "TX_Smoke_4x4": smoke_sheet}
 
 
 def make(name):
     if name in SINGLES:
         out = SINGLES[name](512 * SS)
         save(name, *(out if isinstance(out, tuple) else (out,)))
-    elif SHEETS[name]:
-        puff_sheet(name, *SHEETS[name])
+    elif callable(SHEETS[name]):
+        SHEETS[name](name)
     else:
-        fire_sheet(name)
+        puff_sheet(name, *SHEETS[name])
     return name
 
 

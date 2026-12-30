@@ -196,8 +196,17 @@ function VFXController.prepare(weaponId: string, skinId: string)
 	local phases = Skins.get(skinId).phases
 	Shapes.prepare("Spike", nil, 1)
 	Shapes.prepare("Spike", nil, 2)
+	for i = 1, 2 do
+		Shapes.prepare("Needle", nil, 1)
+		Shapes.prepare("Clean", "SwordArc", i)
+	end
 	for _, layers in phases :: any do
 		for _, layer: Types.Layer in layers do
+			if layer.kind == "Flurry" then
+				for i = 1, 2 do
+					Shapes.prepare(layer.shape or "Brush", "SwordArc", i)
+				end
+			end
 			if layer.kind ~= "Mesh" then
 				continue
 			end

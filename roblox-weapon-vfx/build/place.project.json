@@ -12,6 +12,10 @@
         "$properties": { "Anchored": true, "Size": [8, 1, 8], "Position": [0, 0.5, 30], "Transparency": 1, "CanCollide": false, "Neutral": true }
       }
     },
+    "Lighting": {
+      "$properties": { "Ambient": [0.45, 0.44, 0.48], "OutdoorAmbient": [0.5, 0.5, 0.54], "Brightness": 2, "ClockTime": 14 },
+      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.8, "Size": 26, "Threshold": 1.3 } }
+    },
     "ReplicatedStorage": {
       "CombatVFX": { "$path": "../src/shared" },
       "CombatVFXAssets": { "$className": "Folder", "Meshes": { "$className": "Folder" } }

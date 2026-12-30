@@ -1,4 +1,5 @@
 -- lune run tests/dump <salida.json>  : instantáneas de cada skin para tools/preview.
+-- lune run tests/dump <salida.json> tira : solo remates de Espada, un cuadro cada 80 ms.
 -- lune run tests/dump obj            : exporta las siluetas a assets/meshes/*.obj
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -22,13 +23,17 @@ if process.args[1] == "obj" then
 		for _, t in g.tris do table.insert(lines, `f {t[1]} {t[2]} {t[3]}`) end
 		fs.writeFile(`assets/meshes/{file}.obj`, table.concat(lines, "\n") .. "\n")
 	end
-	for _, style in { "Clean", "Core", "Faceted", "Laminar", "Torn", "Crust" } do
+	for _, style in { "Brush", "Clean", "Core", "Faceted", "Laminar", "Torn", "Crust" } do
 		for profile in Weapons.Profiles do export(style, profile) end
 	end
-	for _, name in { "Ring", "ThinRing", "TornRing", "Polygon3", "Polygon4", "Polygon5", "Polygon6", "Mandala", "Spike" } do export(name) end
+	for _, name in { "Ring", "ThinRing", "TornRing", "Needle", "Polygon3", "Polygon4", "Polygon5", "Polygon6", "Mandala", "Spike" } do export(name) end
 	return
 end
 
+-- La previa enseña el resultado con las texturas propias ya subidas.
+for _, def in Env.require(Env.shared.Assets).Textures do
+	def.id = "1"
+end
 Env.require(Env.server.VFXBroadcaster)
 Env.require(Env.client)
 local Controller = Env.require(Env.client.VFXController)
@@ -51,7 +56,7 @@ local function snapshot(since)
 			local kp = p.Color.Keypoints
 			table.insert(shot.beams, { p0 = vec(a.Position), p1 = vec(b.Position),
 				c0 = vec(a.Position + a.RightVector * p.CurveSize0), c1 = vec(b.Position - b.RightVector * p.CurveSize1),
-				w0 = p.Width0, w1 = p.Width1, fade = p.Transparency.Keypoints[1].Value > 0.5, color = rgb(kp[1].Value), color1 = rgb(kp[#kp].Value), add = p.LightEmission })
+				w0 = p.Width0, w1 = p.Width1, veil = p.Transparency.Keypoints[1].Value, fade = p.Transparency.Keypoints[1].Value > 0.5, color = rgb(kp[1].Value), color1 = rgb(kp[#kp].Value), add = p.LightEmission })
 		end
 	end
 	for _, e in Env.log.emits do
@@ -70,8 +75,9 @@ end
 
 local out = { shots = {}, meshes = {} }
 local seq = 5000
+local strip = process.args[2] == "tira"
 for _, skinId in { "Acero", "Cristal", "Escarcha", "Sombra", "Magma", "OroReal" } do
-	for _, weaponId in { "Espada", "Hacha", "Daga", "Lanza" } do
+	for _, weaponId in if strip then { "Espada" } else { "Espada", "Hacha", "Daga", "Lanza" } do
 		Controller.prepare(weaponId, skinId)
 		for i, step in Weapons.List[weaponId].steps do
 			seq += 1
@@ -82,8 +88,14 @@ for _, skinId in { "Acero", "Cristal", "Escarcha", "Sombra", "Magma", "OroReal" 
 			local impactAt = step.windup + 0.05
 			local after = impactAt + step.hitstop
 			-- anticipación, tajo, impact frame (en pleno hitstop), cuerpo y aftermath
-			local marks = if step.finisher then { step.windup * 0.6, step.windup + 0.04, impactAt + 0.035, after + 0.12, after + 0.6 }
+			local marks = if step.finisher then { step.windup * 0.6, step.windup + 0.04, after + 0.1, after + 0.36, after + 1.1 }
 				else { step.windup * 0.6, step.windup + 0.04, impactAt + 0.03, after + 0.05, after + 0.11 }
+			if strip and step.finisher then
+				marks = {}
+				for k = 0, 9 do
+					table.insert(marks, step.windup + 0.04 + k * 0.09)
+				end
+			end
 			while elapsed < step.windup + step.active + step.recover or (step.finisher and elapsed < 3) do
 				Env.frame(1 / 120)
 				elapsed += 1 / 120

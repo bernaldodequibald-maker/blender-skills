@@ -3,6 +3,7 @@
 -- el golpe, y niebla que repta pegada al piso. Impacto suave, aftermath largo.
 -- Nunca hay destello puntiagudo ni escombro que salte.
 
+local Beats = require(script.Parent.Parent.Beats)
 local C = require(script.Parent.Parent.Curves)
 local num, col, hex, range = C.num, C.col, C.hex, C.range
 
@@ -21,14 +22,15 @@ return {
 			{ kind = "Sound", sound = "SFX_Swing", pitch = 0.8, volume = 0.35 },
 			{ kind = "Sound", sound = "SFX_Escarcha_Wind", at = 0.02 },
 		},
-		slash = {
+		slash = Beats.join({
 			-- Dos bandas de láminas desfasadas; la segunda sigue girando cuando el arma paró.
 			{ kind = "Mesh", shape = "Laminar", dur = 0.34, spin = 85, ease = QUAD, scale = { 0.95, 1.08 }, color = { WHITE, FROST }, trans = { 0.05, 0.4, 1 } },
 			{ kind = "Mesh", tier = 2, shape = "Laminar", at = 0.05, dur = 0.55, spin = 110, ease = SINE, scale = { 1, 1.28 }, offset = Vector3.new(0, 0.25, 0), color = TEAL, trans = { 0.5, 0.75, 1 } },
 			{ kind = "Beam", mode = "chord", texture = "TX_Streak", width = 1.6, radius = 0.95, scroll = -3.5, dur = 0.32, widthCurve = { 0.5, 1, 0 }, ease = SINE, color = col(FROST, WHITE, TEAL), brightness = 1.4 },
 			{ kind = "Emit", along = 5, texture = "TX_Wisp", count = 10, props = { Lifetime = range(0.3, 0.5), Speed = range(14, 24), Drag = 3, EmissionDirection = Enum.NormalId.Front, SpreadAngle = Vector2.new(6, 6), Orientation = Enum.ParticleOrientation.VelocityParallel, Rotation = range(-90), Size = num(1.4, 2.8), Transparency = num(0.35, 0.6, 1), Color = col(WHITE, TEAL) } },
-		},
-		impact = {
+		}, Beats.release(WHITE, DEEP)),
+		impact = Beats.join({
+			{ kind = "Flurry", only = "finisher", at = 0.05, shape = "Laminar", count = 6, every = 0.1, radius = { 6, 10 }, needles = 0, spread = 1.5, spin = 130, color = { WHITE, FROST }, ghost = TEAL, dur = 0.34 },
 			-- Tres ondas finas, lentas y concéntricas en vez de una estrella.
 			{ kind = "Mesh", shape = "ThinRing", rot = Vector3.new(90, 0, 0), dur = 0.4, scale = { 0.5, 4 }, color = WHITE, trans = { 0.1, 1 } },
 			{ kind = "Mesh", shape = "ThinRing", at = 0.06, rot = Vector3.new(90, 0, 0), dur = 0.45, scale = { 0.5, 5.2 }, color = FROST, trans = { 0.3, 1 } },
@@ -37,14 +39,14 @@ return {
 			{ kind = "Emit", at = 0.02, texture = "TX_Fog_4x4", count = 6, props = { Lifetime = range(0.5, 0.9), Speed = range(8, 16), Drag = 6, SpreadAngle = Vector2.new(50, 50), EmissionDirection = Enum.NormalId.Front, Rotation = range(-180, 180), Size = num(1.5, 5), Transparency = num(0.35, 0.6, 1), Color = col(WHITE, TEAL) } },
 			{ kind = "Sound", sound = "SFX_Hit", pitch = 0.9, volume = 0.45 },
 			{ kind = "Sound", sound = "SFX_Escarcha_Freeze", only = "finisher" },
-		},
-		ground = {
+		}, Beats.wind(FROST, 10, "finisher")),
+		ground = Beats.join({
 			{ kind = "Decal", texture = "TX_Decal_Frost", scale = { 4, 18 }, color = { WHITE, FROST }, trans = { 0.1, 0.1, 0.3, 1 }, dur = 5, ease = SINE },
 			{ kind = "Cracks", branches = 8, nodes = 5, length = 9, width = 0.22, dur = 3.2, color = { WHITE, FROST }, trans = { 0.1, 0.3, 0.6, 1 } },
 			{ kind = "Mesh", shape = "ThinRing", frame = "ground", dur = 0.7, ease = SINE, scale = { 2, 14 }, color = FROST, trans = { 0.2, 1 } },
 			{ kind = "Emit", ring = 2, frame = "ground", offset = Vector3.new(0, 0.6, 0), texture = "TX_Fog_4x4", count = 24, props = { Lifetime = range(1.3, 2.1), Speed = range(12, 20), Drag = 2.6, EmissionDirection = Enum.NormalId.Front, SpreadAngle = Vector2.new(14, 2), Rotation = range(-180, 180), RotSpeed = range(-15, 15), Size = num(2, 6, 8), Transparency = num(0.35, 0.6, 1), Color = col(WHITE, TEAL), LightInfluence = 0.4 } },
 			{ kind = "Spikes", tier = 2, at = 0.1, count = 9, radius = 7, size = 1.6, lean = 12, hold = 2, color = FROST, trans = 0.35 },
-		},
+		}, Beats.smoke(hex("#eefaff"), hex("#9fcbd8"))),
 		linger = {
 			{ kind = "Emit", onWhiff = true, frame = "root", offset = Vector3.new(0, -2.3, -3), texture = "TX_Fog_4x4", count = 5, over = 0.25, props = { Lifetime = range(0.9, 1.4), Speed = range(3, 7), Drag = 2, EmissionDirection = Enum.NormalId.Front, SpreadAngle = Vector2.new(80, 2), Rotation = range(-180, 180), Size = num(2, 5), Transparency = num(0.65, 0.75, 1), Color = col(FROST, DEEP) } },
 			{ kind = "Emit", tier = 3, frame = "impact", texture = "TX_Glow", count = 12, over = 0.6, props = { Lifetime = range(0.8, 1.4), Speed = range(1, 3), SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, -2.5, 0), Size = num(0, 0.25, 0), LightEmission = 1, Brightness = 2, Color = col(WHITE, FROST) } },

@@ -4,7 +4,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Types = require(ReplicatedStorage:WaitForChild("CombatVFX"):WaitForChild("Types"))
+local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
+local Assets = require(Shared:WaitForChild("Assets"))
+local Types = require(Shared:WaitForChild("Types"))
 local Context = require(script.Context)
 local GroundLayers = require(script.GroundLayers)
 local MeshLayers = require(script.MeshLayers)
@@ -16,6 +18,7 @@ export type Context = Context.Context
 
 local Handlers: { [string]: (Context.Context, Types.Layer) -> () } = {
 	Mesh = MeshLayers.Mesh,
+	Flurry = MeshLayers.Flurry,
 	Shards = MeshLayers.Shards,
 	Detonate = MeshLayers.Detonate,
 	Emit = ParticleLayers.Emit,
@@ -23,6 +26,7 @@ local Handlers: { [string]: (Context.Context, Types.Layer) -> () } = {
 	Trail = RibbonLayers.Trail,
 	Crater = GroundLayers.Crater,
 	Cracks = GroundLayers.Cracks,
+	Cuts = GroundLayers.Cuts,
 	Spikes = GroundLayers.Spikes,
 	Debris = GroundLayers.Debris,
 	Decal = GroundLayers.Decal,
@@ -35,6 +39,10 @@ local Layers = {}
 
 local function wanted(ctx: Context.Context, layer: Types.Layer): boolean
 	if (layer.tier or 1) > ctx.tier then
+		return false
+	end
+	-- missing: capa de repuesto que solo sale si esa textura no tiene ID todavía.
+	if layer.missing and Assets.texture(layer.missing) then
 		return false
 	end
 	local finisher = ctx.step.finisher == true

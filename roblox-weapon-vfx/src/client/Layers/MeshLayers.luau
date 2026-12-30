@@ -4,6 +4,7 @@
 -- Detonate: revienta todo lo suspendido por los golpes anteriores del combo.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Types = require(ReplicatedStorage:WaitForChild("CombatVFX"):WaitForChild("Types"))
 local Context = require(script.Parent.Context)
@@ -13,23 +14,15 @@ local Shapes = require(script.Parent.Parent.Shapes)
 
 local MeshLayers = {}
 
--- shape, scale, color, trans (curvas), spin (grados), flat (aplasta en Y), hold (0..1),
--- follow (acompaña al atacante), move (studs, acelera con t²), material, rot, offset
-function MeshLayers.Mesh(ctx: Context.Context, layer: Types.Layer)
-	local name = Context.byStep(ctx, layer.shape)
-	local styled = ShapeMath.isStyle(name)
-	local frame = Context.frame(ctx, layer, if styled then "swing" else "impact")
-	if not frame then
-		return
-	end
-	local shape = Shapes.take(name, ctx.step.profile, ctx.stepIndex, 24)
+-- Dibuja una silueta en un marco dado. Lo comparten Mesh y Flurry.
+local function draw(ctx: Context.Context, layer: Types.Layer, name: string, frame: CFrame, reach: number, profile: string?, variant: number)
+	local shape = Shapes.take(name, profile, variant, 24)
 	if not shape then
 		return
 	end
 	local part = shape.part
 	part.Material = layer.material or Enum.Material.Neon
-	local reach = if styled then ctx.step.radius else 1
-	local isLine = styled and ctx.step.profile == "SpearThrust"
+	local isLine = ShapeMath.isStyle(name) and profile == "SpearThrust"
 	local spin = math.rad(layer.spin or 0)
 	local hold: number = layer.hold or 0
 	local flat: any = layer.flat
@@ -59,6 +52,70 @@ function MeshLayers.Mesh(ctx: Context.Context, layer: Types.Layer)
 	end, function()
 		Shapes.give(shape)
 	end)
+end
+
+-- shape, scale, color, trans (curvas), spin (grados), flat (aplasta en Y), hold (0..1),
+-- follow (acompaña al atacante), move (studs, acelera con t²), material, rot, offset
+function MeshLayers.Mesh(ctx: Context.Context, layer: Types.Layer)
+	local name = Context.byStep(ctx, layer.shape)
+	local styled = ShapeMath.isStyle(name)
+	local frame = Context.frame(ctx, layer, if styled then "swing" else "impact")
+	if frame then
+		draw(ctx, layer, name, frame, if styled then ctx.step.radius else 1, ctx.step.profile, ctx.stepIndex)
+	end
+end
+
+-- Ráfaga de cortes alrededor del impacto: medias lunas y agujas rectas en todos los
+-- ángulos, una cada `every` segundos. Cada corte se orienta más o menos hacia la cámara
+-- para que ninguno se pierda de canto.
+-- shape, count, every, radius {min, max}, needles (0..1), even (abanico exacto),
+-- color, needleColor, ghost (color de la estela ancha), dur, material
+function MeshLayers.Flurry(ctx: Context.Context, layer: Types.Layer)
+	local base = Context.frame(ctx, layer, "impact")
+	if not base then
+		return
+	end
+	local rng = Random.new()
+	local count = math.max(math.ceil((layer.count or 8) * Quality.PoolScale[ctx.tier]), 1)
+	local every: number = layer.every or 0.065
+	local range = layer.radius or { 4, 8.5 }
+	local dur: number = layer.dur or 0.15
+	local start = ctx.tl.clock
+	for i = 1, count do
+		ctx.tl:at(start + (i - 1) * every, function()
+			local camera = Workspace.CurrentCamera
+			local toCamera = (camera.CFrame.Position - base.Position).Unit
+			local tilt = if layer.even then 0 else 0.75
+			local normal = (toCamera + rng:NextUnitVector() * tilt).Unit
+			local roll = if layer.even then i / count * 2 * math.pi else rng:NextNumber(0, 2 * math.pi)
+			local spread: number = if layer.even then 0 else layer.spread or 2
+			local center = base.Position + rng:NextUnitVector() * spread
+			local up = if math.abs(normal.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis
+			local right = up:Cross(normal).Unit
+			local frame = CFrame.fromMatrix(center, right, normal) * CFrame.Angles(0, roll, 0)
+			local radius = rng:NextNumber(range[1], range[2])
+			if layer.even then
+				radius = range[2]
+			end
+			if (i * 0.618) % 1 < (layer.needles or 0.4) then
+				draw(ctx, {
+					kind = "Mesh", dur = dur * 0.8, scale = { 0.7, 1.15 }, trans = { 0, 0, 1 },
+					color = layer.needleColor or layer.color, material = layer.material,
+				}, "Needle", frame, radius * 1.7, nil, 1)
+				return
+			end
+			local style = layer.shape or "Brush"
+			draw(ctx, {
+				kind = "Mesh", dur = dur, spin = layer.spin or 75, scale = { 0.88, 1.08 }, trans = { 0, 0, 1 },
+				color = layer.color, material = layer.material,
+			}, style, frame, radius, "SwordArc", i)
+			if ctx.tier >= 2 and layer.ghost then
+				draw(ctx, {
+					kind = "Mesh", dur = dur * 2.2, spin = 95, scale = { 0.95, 1.3 }, trans = { 0.72, 1 }, color = layer.ghost,
+				}, "Clean", frame * CFrame.new(0, -0.15, 0), radius, "SwordArc", 1)
+			end
+		end)
+	end
 end
 
 type Shard = { shape: Shapes.Shape, frame: CFrame, delay: number, size: Vector3, velocity: Vector3, spin: Vector3 }

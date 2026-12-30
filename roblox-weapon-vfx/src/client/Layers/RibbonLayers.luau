@@ -57,6 +57,8 @@ local function takeBeam(layer: Types.Layer): BeamRig?
 				NumberSequenceKeypoint.new(0.75, 0),
 				NumberSequenceKeypoint.new(1, 1),
 			})
+		elseif layer.veil then -- cortina de luz: translúcida abajo, nada arriba
+			beam.Transparency = NumberSequence.new(layer.veil, 1)
 		end
 		beam.Parent = World.Folder
 		return { a0 = a0, a1 = a1, beam = beam }

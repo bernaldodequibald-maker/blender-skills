@@ -112,7 +112,7 @@ check("repetir un combo no crea instancias sin límite", Pool.stats().total <= w
 print(`        instancias en pool con 6 skins x 4 armas: {stats.total}`)
 
 print("Presupuesto del remate más caro por calidad")
-local limits = { { 45, 50 }, { 80, 85 }, { 120, 120 } }
+local limits = { { 75, 80 }, { 130, 130 }, { 190, 180 } }
 for tier, limit in limits do
 	me:SetAttribute("VFXQuality", tier)
 	local worstParts, worstRays, name = 0, 0, ""

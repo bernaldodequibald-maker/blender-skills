@@ -2,7 +2,7 @@
 -- Tipos compartidos. Un "Layer" es una tabla de datos: la lógica vive en client/Layers.
 
 export type Layer = {
-	kind: string, -- "Mesh" | "Shards" | "Detonate" | "Emit" | "Beam" | "Trail" | "Ghost" | "Crater" | "Cracks" | "Spikes" | "Debris" | "Decal" | "Light" | "Sound"
+	kind: string, -- "Mesh" | "Flurry" | "Cuts" | "Shards" | "Detonate" | "Emit" | "Beam" | "Trail" | "Ghost" | "Crater" | "Cracks" | "Spikes" | "Debris" | "Decal" | "Light" | "Sound"
 	at: number?, -- segundos desde el ancla de su fase
 	dur: number?, -- vida del layer
 	tier: number?, -- calidad mínima: 1 siempre, 2 media, 3 alta
