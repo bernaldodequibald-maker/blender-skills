@@ -57,7 +57,7 @@ return {
 		{ at = 0.95, from = V(6.5, -1.9, -7), to = V(5, -2, -8.4), look = "attacker", lift = V(0, 0.4, 0), fov = 60, fovTo = 50, roll = -7, rollTo = -11 },
 		{ at = 1.75, from = V(8.5, -1.6, 4.5), to = V(6.6, -1.8, 3), look = V(0, 0, -0.8), fov = 54, fovTo = 42, roll = 6 },
 		{ at = CUT - 0.12, from = V(11, 0.6, -2.6), look = V(0, 0.2, -3.4), fov = 58, fovTo = 66, roll = -5 },
-		{ at = CUT + 0.4, from = V(3, 1, 7), to = V(1.2, 12, 19), look = V(0, 4, -20), lookTo = V(0, 3, -34), fov = 76, fovTo = 70, ease = "Out" },
+		{ at = CUT + 0.4, from = V(3.5, 0.6, 6.5), to = V(4, 6, 13), look = V(0, 2, -14), lookTo = V(0, 1, -16), fov = 76, fovTo = 70, ease = "Out" },
 		{ at = 5.95, from = V(5, 3, 11), look = V(0, 1, -4), fov = 66 },
 	},
 	screen = {
@@ -75,7 +75,7 @@ return {
 		} },
 		{ at = 1, pos = "attacker", camera = { shake = 0.3, roughness = 5 }, layers = {
 			Kit.gather("weapon", WHITE, AIR, 46, 1.3),
-			Kit.gust("attacker", AIR, 26, 1.2),
+			Kit.gust("attacker", AIR, 9, 0.5), -- poco: que no tape la carga
 			{ kind = "Orbit", count = 16, floor = true, size = 0.55, radius = { 6, 4.6, 3.6 }, rise = { -0.4, 2, 5 }, spread = 3, turns = 0.35, dur = 1.5, fling = 26 },
 			{ kind = "Emit", tier = 2, over = 1.2, texture = "TX_WindArc", frame = "attacker", count = 12, props = { Lifetime = range(0.3, 0.5), Speed = range(0, 2), SpreadAngle = Vector2.new(180, 180), Rotation = range(-180, 180), RotSpeed = range(-300, 300), Size = num(12, 7, 4), Transparency = num(1, 0.4, 1), Color = col(WHITE, AIR) } },
 			{ kind = "Sound", sound = "SFX_Escarcha_Wind", pitch = 0.8, volume = 0.8 },

@@ -75,7 +75,7 @@ for _, beat in {
 		-- Jaula de cristal en el cielo.
 		{ kind = "Orbit", frame = "impact", shape = "Spike", count = 30, size = 6, color = { ICE, BLUE, MAGENTA }, material = GLASS, trans = 0.1, radius = { 22, 12, 12, 11, 4 }, rise = { -6, -5, -5, -4, 0 }, spread = 11, turns = 0.7, dur = POP - FIRST + 0.3, fling = 90 },
 		-- Cielo encendido: sin él los cristales se pierden contra la noche.
-		{ kind = "Emit", offset = V(0, 0, -14), texture = "TX_Glow", count = 3, props = { Lifetime = range(POP - FIRST + 0.35), Speed = range(0), Size = num(30, 110, 120, 130), Transparency = num(0.6, 0.3, 0.25, 0.1), Color = col(BLUE, hex("#6a5cff"), MAGENTA), LightEmission = 1, Brightness = 2, ZOffset = -12 } },
+		{ kind = "Emit", offset = V(0, 0, -14), texture = "TX_Glow", count = 3, props = { Lifetime = range(POP - FIRST + 0.35), Speed = range(0), Size = num(30, 110, 120, 130), Transparency = num(0.75, 0.6, 0.55, 0.2), Color = col(BLUE, hex("#6a5cff"), MAGENTA), LightEmission = 1, Brightness = 2, ZOffset = -12 } },
 		{ kind = "Light", offset = V(4, 4, 20), color = WHITE, brightness = { 3, 7, 7, 8 }, range = { 40, 46 }, dur = POP - FIRST + 0.35 },
 		{ kind = "Light", color = ICE, brightness = { 2, 5, 5, 9 }, range = { 34, 46 }, dur = POP - FIRST + 0.35 },
 		{ kind = "Mesh", shape = "Polygon6", rot = V(12, 0, 8), dur = POP - FIRST + 0.35, ease = Enum.EasingStyle.Linear, spin = 200, scale = { 1, 15, 15, 14, 4 }, color = { WHITE, BLUE, MAGENTA }, trans = { 0.1, 0.2, 0.1 } },
@@ -113,6 +113,20 @@ for _, beat in {
 	table.insert(beats, beat)
 end
 
+-- El atacante salta de rebote en rebote: llega antes, pega y sale hacia el siguiente.
+local chase = Kit.actor()
+do
+	local moves = { Kit.THROUGH, Kit.KICK, Kit.CUT, Kit.PUNCH }
+	Kit.go(chase, FIRST - 0.3, V(0, 0, -1), Kit.with(Kit.SUMO, { RT = V(-20, 360, 0), RA = V(-50, 0, 40), LA = V(-50, 0, -40), HD = V(60, 0, 0) }), "InOut")
+	for i, spot in PATH do
+		local foe = V(-spot.X, spot.Y, -6 - spot.Z)
+		local out = V(foe.X, 0, foe.Z + 7).Unit * 3.2
+		local pose = moves[(i - 1) % #moves + 1]
+		Kit.go(chase, FIRST + (i - 1) * STEP, foe + out + V(0, 0.4, 0), Kit.with(pose, { RT = pose.RT + V(0, 360, 0) }), "InOut", foe)
+	end
+end
+local TURNS = V(0, math.round(chase.yaw / 360) * 360, 0)
+
 local hits = { { at = KICK, damage = 5 } }
 for i = 1, #PATH do
 	table.insert(hits, { at = FIRST + (i - 1) * STEP, damage = 2 })
@@ -124,7 +138,7 @@ return {
 	displayName = "Rebote Prismático",
 	dur = 7.8,
 	hits = hits,
-	attacker = {
+	attacker = Beats.join({
 		{ t = 0, pose = Kit.IDLE },
 		-- Cruza los brazos, abajo, y los abre de golpe.
 		{ t = 0.3, pose = Kit.with(Kit.SUMO, { RA = V(60, 0, -40), LA = V(60, 0, 40), RE = V(100, 0, 0), LE = V(100, 0, 0) }), ease = "Out" },
@@ -135,24 +149,19 @@ return {
 		{ t = KICK + 0.04, pose = Kit.with(Kit.UPPER, { RT = V(18, 26, 0), WS = V(30, 30, 0), PS = V(0, 0.8, -3) }), ease = "In" },
 		{ t = KICK + 0.3, pose = Kit.with(Kit.UPPER, { RT = V(20, 200, 0), WS = V(32, 20, 0), PS = V(0, 4.6, -2.8) }), ease = "Out" },
 		{ t = KICK + 0.62, pose = Kit.with(Kit.LAND, { RT = V(-22, 360, 0), PS = V(0, 0, -1.4) }), ease = "In" },
-		-- Dirige cada rebote con un tajo de cuerpo entero.
-		{ t = FIRST - 0.24, pose = Kit.with(Kit.WIND, { RT = V(4, 330, 0), HD = V(44, 40, 0), PS = V(0, 0, -1) }), ease = "InOut" },
-		{ t = FIRST + 0 * STEP, pose = Kit.with(Kit.THROUGH, { RT = V(6, 392, 8), WS = V(10, 50, 0), RA = V(132, 0, -48), HD = V(46, -40, 0), PS = V(0.7, 0, -1) }), ease = "Out" },
-		{ t = FIRST + 1 * STEP, pose = Kit.with(Kit.CUT, { RT = V(6, 328, -8), WS = V(10, -50, 0), RA = V(132, 0, 74), HD = V(46, 40, 0), PS = V(-0.7, 0, -1) }), ease = "Out" },
-		{ t = FIRST + 2 * STEP, pose = Kit.with(Kit.THROUGH, { RT = V(6, 392, 8), WS = V(10, 50, 0), RA = V(132, 0, -48), HD = V(46, -40, 0), PS = V(0.7, 0, -1) }), ease = "Out" },
-		{ t = FIRST + 3 * STEP, pose = Kit.with(Kit.CUT, { RT = V(6, 328, -8), WS = V(10, -50, 0), RA = V(132, 0, 74), HD = V(46, 40, 0), PS = V(-0.7, 0, -1) }), ease = "Out" },
-		{ t = FIRST + 4 * STEP, pose = Kit.with(Kit.THROUGH, { RT = V(6, 392, 8), WS = V(10, 50, 0), RA = V(132, 0, -48), HD = V(46, -40, 0), PS = V(0.7, 0, -1) }), ease = "Out" },
-		{ t = FIRST + 5 * STEP, pose = Kit.with(Kit.CUT, { RT = V(6, 328, -8), WS = V(10, -50, 0), RA = V(132, 0, 74), HD = V(46, 40, 0), PS = V(-0.7, 0, -1) }), ease = "Out" },
-		{ t = FIRST + 6 * STEP, pose = Kit.with(Kit.THROUGH, { RT = V(6, 392, 8), WS = V(10, 50, 0), RA = V(132, 0, -48), HD = V(46, -40, 0), PS = V(0.7, 0, -1) }), ease = "Out" },
-		-- Salta tras él y baja con el golpe final.
-		{ t = POP - 0.2, pose = Kit.with(Kit.SUMO, { RT = V(-20, 360, 0), RA = V(-40, 0, 40), LA = V(-40, 0, -40), HD = V(58, 0, 0), PS = V(0, 0, -1) }), ease = "InOut" },
-		{ t = POP, pose = Kit.with(Kit.HEAVE, { RT = V(-10, 360, 0), HD = V(30, 0, 0), PS = V(0, 9, -1) }), ease = "Out" },
-		{ t = DROP - 0.16, pose = Kit.with(Kit.HEAVE, { RT = V(6, 360, 0), WS = V(36, 0, 0), PS = V(0, 11, -0.6) }), ease = "Linear" },
-		{ t = DROP, pose = Kit.with(Kit.LAND, { RA = V(52, 0, 0), RW = V(-70, 0, 0), LA = V(46, 0, 10), LE = V(20, 0, 0), RT = V(-36, 360, 0), WS = V(-44, 0, 0), PS = V(0, 0, -2.6) }), ease = "In" },
-		{ t = 6.5, pose = Kit.with(Kit.LAND, { RA = V(50, 0, 0), RW = V(-70, 0, 0), LA = V(44, 0, 10), LE = V(22, 0, 0), RT = V(-32, 360, 0), WS = V(-40, 0, 0), PS = V(0, 0, -2.4) }), ease = "Linear" },
-		{ t = 7.05, pose = Kit.with(Kit.STAND, { RT = V(0, 360, 0), RA = V(-30, 0, 56), RW = V(-40, 0, 0), HD = V(4, 16, 0), PS = V(0, 0, -1.6) }), ease = "InOut" },
-		{ t = 7.7, pose = Kit.with(Kit.IDLE, { RT = V(0, 360, 0) }) },
-	},
+	}, chase.keys, {
+		-- Se eleva sobre él y baja con el golpe final.
+		{ t = POP, pose = Kit.with(Kit.HEAVE, { YW = TURNS, RT = V(-10, 360, 0), HD = V(30, 0, 0), PS = V(0, 27, 0) }), ease = "Out" },
+		{ t = DROP - 0.16, pose = Kit.with(Kit.HEAVE, { YW = TURNS, RT = V(6, 360, 0), WS = V(36, 0, 0), PS = V(0, 30, -1) }), ease = "Linear" },
+		{ t = DROP, pose = Kit.with(Kit.LAND, { YW = TURNS, RA = V(52, 0, 0), RW = V(-70, 0, 0), LA = V(46, 0, 10), LE = V(20, 0, 0), RT = V(-36, 360, 0), WS = V(-44, 0, 0), PS = V(0, 0, -2.6) }), ease = "In" },
+		-- Voltereta hacia atrás: sale antes de que lo cierre el cristal.
+		{ t = DROP + 0.3, pose = Kit.with(Kit.TUCK, { YW = TURNS, RT = V(170, 360, 0), PS = V(0, 6, 4) }), ease = "Out" },
+		{ t = DROP + 0.62, pose = Kit.with(Kit.LAND, { YW = TURNS, RT = V(334, 360, 0), PS = V(0, 0, 9.5) }), ease = "In" },
+		{ t = DROP + 0.8, pose = Kit.with(Kit.LAND, { YW = TURNS, RT = V(330, 360, 0), PS = V(0, 0, 11.5) }), ease = "Out" },
+		{ t = 6.7, pose = Kit.with(Kit.LAND, { YW = TURNS, RT = V(334, 360, 0), PS = V(0, 0, 11.5) }), ease = "Linear" },
+		{ t = 7.1, pose = Kit.with(Kit.STAND, { YW = TURNS, RT = V(360, 360, 0), RA = V(-30, 0, 56), RW = V(-40, 0, 0), HD = V(4, 16, 0), PS = V(0, 0, 8) }), ease = "InOut" },
+		{ t = 7.7, pose = Kit.with(Kit.IDLE, { YW = TURNS, RT = V(360, 360, 0) }) },
+	}),
 	victim = victim,
 	shots = {
 		{ at = 0, from = V(12, 6, 15), to = V(7, 6, 17), look = V(0, 0.5, -3), fov = 66, fovTo = 60 },

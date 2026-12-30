@@ -44,10 +44,10 @@ return {
 		{ t = GRAB, pose = Kit.with(Kit.HOOK, { LA = V(104, 0, -14), RT = V(-18, -14, 0), PS = V(0, 0, -2.6) }), ease = "In" },
 		-- Lo alza con un brazo.
 		{ t = 0.95, pose = Kit.with(Kit.HOOK, { LA = V(146, 0, -6), LE = V(10, 0, 0), RT = V(8, -10, 0), WS = V(14, -26, 0), HD = V(30, 24, 0), RA = V(-40, 0, 40), RE = V(50, 0, 0), PS = V(0, 0, -2.6) }), ease = "Out" },
-		{ t = 1.35, pose = Kit.with(Kit.HOOK, { LA = V(150, 0, -8), LE = V(14, 0, 0), RT = V(10, -10, 0), WS = V(18, -30, 0), HD = V(32, 26, 0), RA = V(-44, 0, 44), RE = V(56, 0, 0), PS = V(0, 0, -2.4) }), ease = "Linear" },
+		{ t = 1.35, pose = Kit.with(Kit.HOOK, { LA = V(150, 0, -8), LE = V(14, 0, 0), RT = V(10, -10, 0), WS = V(18, -30, 0), HD = V(32, 26, 0), RA = V(-44, 0, 44), RE = V(56, 0, 0), PS = V(0, 0, 0) }), ease = "Linear" },
 		-- Se encoge abrazado y se abre de golpe.
-		{ t = 1.68, pose = Kit.with(Kit.TUCK, { RA = V(84, 0, -56), LA = V(84, 0, 56), RT = V(-10, 0, 0), PS = V(0, 0, -0.6) }), ease = "Out" },
-		{ t = NIGHT, pose = Kit.with(Kit.TUCK, { RA = V(88, 0, -62), LA = V(88, 0, 62), RT = V(-18, 0, 0), WS = V(-52, 0, 0), PS = V(0, 0, -0.4) }), ease = "Linear" },
+		{ t = 1.68, pose = Kit.with(Kit.TUCK, { RA = V(84, 0, -56), LA = V(84, 0, 56), RT = V(-10, 0, 0), PS = V(0, 0, 0) }), ease = "Out" },
+		{ t = NIGHT, pose = Kit.with(Kit.TUCK, { RA = V(88, 0, -62), LA = V(88, 0, 62), RT = V(-18, 0, 0), WS = V(-52, 0, 0), PS = V(0, 0, 0.3) }), ease = "Linear" },
 		{ t = NIGHT + 0.12, pose = Kit.with(Kit.ROAR, { RA = V(16, 0, 104), LA = V(16, 0, -104), RE = V(6, 0, 0), LE = V(6, 0, 0), WS = V(40, 0, 0), HD = V(46, 0, 0), PS = V(0, 1.4, 0) }), ease = "Out" },
 		{ t = 2.6, pose = Kit.with(Kit.SPREAD, { RA = V(-20, 0, 70), LA = V(-20, 0, -70), WS = V(20, 0, 0), HD = V(30, 0, 0), PS = V(0, 2.4, 0) }), ease = "InOut" },
 		{ t = STORM - 0.22, pose = Kit.with(Kit.TUCK, { RT = V(-6, -90, 0), PS = V(0, 2.6, 0.6) }), ease = "InOut" },
@@ -85,7 +85,7 @@ return {
 	},
 	shots = {
 		{ at = 0, from = V(8, 2, 5), to = V(7, 1.4, 2), look = V(0, 0.8, -3), fov = 64, fovTo = 56 },
-		{ at = 1.25, from = V(-2.4, 0.6, -4.6), to = V(-1.6, 1, -3.6), look = "attacker", lift = V(0, 1.2, 0), fov = 56, fovTo = 44, roll = 6 },
+		{ at = 1.25, from = V(-8.5, -1, -2.5), to = V(-7, -1.2, -3), look = "attacker", lift = V(0, -0.7, 0), fov = 56, fovTo = 44, roll = 6 },
 		{ at = NIGHT, from = V(-9, -0.8, -8), to = V(-11, -1.4, -10), look = "attacker", lift = V(0, 0.6, 0), fov = 62, fovTo = 70, ease = "Out" },
 		{ at = STORM - 0.55, from = V(1.2, 1, 6), to = V(1.6, -0.6, 7), look = "victim", rel = "attacker", fov = 60, fovTo = 52, roll = -10, rollTo = -14 },
 		{ at = STORM, from = V(14, -1.4, 28), to = V(-10, 0, 37), look = V(0, 13, -9), lookTo = V(0, 19, -9), fov = 74, fovTo = 78, ease = "Linear" },
