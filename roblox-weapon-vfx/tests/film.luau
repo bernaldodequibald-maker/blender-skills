@@ -1,0 +1,129 @@
+-- lune run tests/film <carpeta> <Skin> [Arma]  : combo completo a 30 fps para tools/preview/film.js
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local serde = require("@lune/serde")
+local Env = require("./env")
+local V3, CF = Env.roblox.Vector3, Env.roblox.CFrame
+
+local out, skinId, weaponId = process.args[1], process.args[2], process.args[3] or "Espada"
+local me = Env.newPlayer("Yo", V3.new(0, 3, 0))
+local foe = Env.newPlayer("Rival", V3.new(0, 3, -5))
+Env.setLocal(me)
+do -- a mano: el lookAt de Lune no coincide con el de Roblox
+	local eye = V3.new(9, 9.5, 19)
+	local back = (eye - V3.new(0, 4.5, -4)).Unit
+	local right = V3.yAxis:Cross(back).Unit
+	Env.camera.CFrame = CF.fromMatrix(eye, right, back:Cross(right), back)
+end
+for _, def in Env.require(Env.shared.Assets).Textures do
+	def.id = "1"
+end
+Env.require(Env.server.VFXBroadcaster)
+Env.require(Env.client)
+local Controller = Env.require(Env.client.VFXController)
+local Weapons = Env.require(Env.shared.Weapons)
+local ShapeMath = Env.require(Env.client.ShapeMath)
+local Context = Env.require(Env.client.Layers.Context)
+local folder = Env.workspace:FindFirstChild("CombatVFX_Runtime")
+local Lighting = Env.game:GetService("Lighting")
+
+local function r(n) return math.round(n * 1000) / 1000 end
+local function vec(v) return { r(v.X), r(v.Y), r(v.Z) } end
+local function rgb(c) return { r(c.R), r(c.G), r(c.B) } end
+local function comps(cf) local o = { cf:GetComponents() } for i, n in o do o[i] = r(n) end return o end
+local function numbers(s) local o = {} for _, k in s.Keypoints do table.insert(o, { r(k.Time), r(k.Value) }) end return o end
+local function colors(s) local o = {} for _, k in s.Keypoints do table.insert(o, { r(k.Time), r(k.Value.R), r(k.Value.G), r(k.Value.B) }) end return o end
+
+local emitters, index = {}, {} -- cada Emit se describe una vez; los cuadros solo llevan su edad
+local seen = 0
+local function advance(dt)
+	for i = seen + 1, #Env.log.emits do
+		local e = Env.log.emits[i]
+		local m = e.emitter
+		table.insert(emitters, {
+			count = e.count, cf = comps(e.cframe), name = m.Parent.Name:sub(5), life = { m.Lifetime.Min, m.Lifetime.Max },
+			speed = { m.Speed.Min, m.Speed.Max }, spread = { m.SpreadAngle.X, m.SpreadAngle.Y }, drag = m.Drag, acc = vec(m.Acceleration),
+			size = numbers(m.Size), trans = numbers(m.Transparency), color = colors(m.Color), le = m.LightEmission, li = m.LightInfluence, bright = m.Brightness,
+			dir = m.EmissionDirection.Name, orient = m.Orientation.Name, rot = { m.Rotation.Min, m.Rotation.Max }, spin = { m.RotSpeed.Min, m.RotSpeed.Max },
+			sphere = m.Shape.Name == "Sphere", z = m.ZOffset,
+		})
+		index[#emitters] = { e = m, age = 0 }
+	end
+	seen = #Env.log.emits
+	for _, it in index do
+		it.age += dt * it.e.TimeScale
+	end
+end
+
+local frames = {}
+local blade
+local function snap()
+	local shot = { parts = {}, beams = {}, emits = {}, blade = blade and vec(blade), cam = comps(Env.camera.CFrame), fov = Env.camera.FieldOfView, fills = {} }
+	for _, p in folder:GetChildren() do
+		if p:IsA("BasePart") and p.CFrame.Position.Y < 5000 and p.Transparency < 1 then
+			table.insert(shot.parts, { m = p:GetAttribute("MeshIndex") or 0, ball = p:IsA("Part") and p.Shape.Name == "Ball",
+				base = p:GetAttribute("Base") and vec(p:GetAttribute("Base")), size = vec(p.Size), cf = comps(p.CFrame), color = rgb(p.Color), t = r(p.Transparency), mat = p.Material.Name })
+		elseif p:IsA("Beam") and p.Enabled then
+			local a, b = p.Attachment0.WorldCFrame, p.Attachment1.WorldCFrame
+			local kp = p.Color.Keypoints
+			table.insert(shot.beams, { p0 = vec(a.Position), p1 = vec(b.Position), c0 = vec(a.Position + a.RightVector * p.CurveSize0), c1 = vec(b.Position - b.RightVector * p.CurveSize1),
+				w0 = r(p.Width0), w1 = r(p.Width1), t = numbers(p.Transparency), color = rgb(kp[1].Value), color1 = rgb(kp[#kp].Value), bright = p.Brightness, le = p.LightEmission })
+		elseif p:IsA("Highlight") and p.Enabled then
+			table.insert(shot.fills, { who = if p.Adornee == me.Character then 0 else 1, fill = rgb(p.FillColor), outline = rgb(p.OutlineColor) })
+		end
+	end
+	for i, it in index do
+		if it.age >= 0 and it.age < emitters[i].life[2] then
+			table.insert(shot.emits, { i, r(it.age) })
+		end
+	end
+	local grade = Lighting:FindFirstChild("CombatVFX_Grade")
+	if grade and grade.Enabled then
+		shot.grade = { b = grade.Brightness, c = grade.Contrast, s = grade.Saturation, tint = rgb(grade.TintColor) }
+	end
+	table.insert(frames, shot)
+end
+
+local clock = 0
+local function run(seconds, before)
+	for _ = 1, math.round(seconds * 120) do
+		if before then before() end
+		Env.frame(1 / 120)
+		advance(1 / 120)
+		clock += 1
+		if clock % 4 == 0 then snap() end
+	end
+end
+
+Controller.prepare(weaponId, skinId)
+run(0.2)
+local steps = Weapons.List[weaponId].steps
+for i, step in steps do
+	local info = { character = me.Character, weaponId = weaponId, skinId = skinId, step = i, seq = 9000 + i, victims = { foe.Character }, positions = { V3.new(0, 3.3, -4.1) } }
+	Controller.swing(info)
+	local ctx = { root = me.Character.HumanoidRootPart, step = step }
+	local t, hit = 0, false
+	local length = if step.finisher then 3.6 else step.windup + step.active + math.min(step.recover, 0.22) + step.hitstop
+	run(length, function()
+		t += 1 / 120
+		-- Durante el hitstop el arma también se queda clavada.
+		local impactAt = step.windup + 0.05
+		local swingT = if t > impactAt then math.max(impactAt, t - step.hitstop) else t
+		local u = math.clamp((swingT - step.windup) / step.active, 0, 1)
+		blade = Context.swingFrame(ctx) * (ShapeMath.path(step.profile, u, 0.55) * step.radius)
+		if not hit and t >= impactAt then
+			hit = true
+			Controller.hit(info)
+		end
+	end)
+end
+
+local meshes = {}
+for i, m in Env.meshes do
+	local v, t = {}, {}
+	for _, p in m.verts do for _, n in vec(p) do table.insert(v, n) end end
+	for _, f in m.tris do for k = 1, 3 do table.insert(t, f[k] - 1) end end
+	meshes[i] = { v = v, t = t }
+end
+fs.writeFile(`{out}/{skinId}.json`, serde.encode("json", { skin = skinId, weapon = weaponId, frames = frames, emitters = emitters, meshes = meshes }))
+print(#frames, "cuadros", #emitters, "ráfagas", #Env.log.warnings, "avisos")

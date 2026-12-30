@@ -4,6 +4,7 @@
 --   t = step.windup       slash
 --   confirmación servidor impact + cámara/hitstop   (o suelo, si es un slam que falla)
 --   impacto + 0.07        linger
+--   impacto + climaxAt    climax (solo remates que lo definan)
 --
 -- API: swing(info), hit(info), cancel(character), prepare(weaponId, skinId)
 
@@ -179,6 +180,18 @@ function VFXController.hit(info: Types.HitInfo)
 			end
 			Layers.play(ctx, skin.phases.linger, tl.clock + LINGER_DELAY)
 			playCamera(info, ctx, if ctx.step.finisher then skin.camera.finisher else skin.camera.light)
+			local climax, spec = skin.phases.climax, skin.camera.climax
+			if ctx.step.finisher and climax then
+				tl:at(tl.clock + (skin.climaxAt or 0.8), function()
+					if not ctx.root.Parent then
+						return
+					end
+					Layers.play(ctx, climax, tl.clock)
+					if spec then
+						playCamera(info, ctx, spec)
+					end
+				end)
+			end
 		end
 	end
 end

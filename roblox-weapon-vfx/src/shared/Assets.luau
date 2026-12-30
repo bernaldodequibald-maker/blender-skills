@@ -26,6 +26,8 @@ Assets.Textures = {
 	TX_Square = { id = "", fallback = SPARK },
 	TX_Streak = { id = "" }, -- tira vertical para Beam/Trail; sin id = banda lisa
 	TX_Smoke_4x4 = { id = "", fallback = SMOKE, flipbook = true },
+	TX_Slash_4x4 = { id = "", flipbook = true }, -- sin id la ráfaga usa solo mallas
+	TX_Burst_4x4 = { id = "", flipbook = true },
 	TX_ShockRing = { id = "" }, -- sin id la soltada usa una malla (ver Beats.release)
 	TX_WindArc = { id = "" },
 	TX_Fog_4x4 = { id = "", fallback = SMOKE, flipbook = true },

@@ -141,55 +141,208 @@ def streak(n):
     return np.clip(a + core, 0, 1) * np.clip(1 - np.abs(x) ** 3, 0, 1)
 
 
-def pack(name, frame):
-    """Empaqueta frame(t, x, y, i) -> (alfa, valor) en una hoja 4x4 de 1024."""
-    cell = 256
-    sheet = np.zeros((1024, 1024, 2))
-    x, y = grid(cell * SS)
-    border = np.clip((0.97 - np.maximum(np.abs(x), np.abs(y))) / 0.06, 0, 1)
-    for i in range(16):
-        alpha, value = frame(i / 15, x, y)
-        small = [np.asarray(Image.fromarray(c.astype(np.float32)).resize((cell, cell), Image.LANCZOS)) for c in (alpha * border, value)]
+class Fluid:
+    """Fluido 2D (advección semilagrangiana + proyección por FFT + vorticidad)."""
+
+    def __init__(self, n, seed):
+        self.n, self.rng = n, np.random.default_rng(seed)
+        self.u, self.v = np.zeros((n, n)), np.zeros((n, n))
+        self.yy, self.xx = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")
+        k = np.fft.fftfreq(n) * 2 * np.pi
+        self.kx, self.ky = np.meshgrid(k, k)
+        self.k2 = self.kx ** 2 + self.ky ** 2
+        self.k2[0, 0] = 1
+
+    def sample(self, f, x, y):
+        n = self.n
+        x, y = np.clip(x, 0, n - 1.001), np.clip(y, 0, n - 1.001)
+        i, j = y.astype(int), x.astype(int)
+        a, b = y - i, x - j
+        return (f[i, j] * (1 - b) + f[i, j + 1] * b) * (1 - a) + (f[i + 1, j] * (1 - b) + f[i + 1, j + 1] * b) * a
+
+    def step(self, fields, swirl=0.0, drag=1.0):
+        """Avanza un paso; `fields` son densidades que viajan con el fluido."""
+        w = np.gradient(self.v, axis=1) - np.gradient(self.u, axis=0)
+        gy, gx = np.gradient(np.abs(w))
+        m = np.hypot(gx, gy) + 1e-6
+        self.u += swirl * gy / m * w
+        self.v -= swirl * gx / m * w
+        U, V = np.fft.fft2(self.u), np.fft.fft2(self.v)
+        div = (self.kx * U + self.ky * V) / self.k2
+        self.u = np.fft.ifft2(U - self.kx * div).real * drag
+        self.v = np.fft.ifft2(V - self.ky * div).real * drag
+        bx, by = self.xx - self.u, self.yy - self.v
+        out = [self.sample(f, bx, by) for f in fields]
+        self.u, self.v = self.sample(self.u, bx, by), self.sample(self.v, bx, by)
+        return out
+
+
+def sheet_from(name, frames, soft=False):
+    """Une 16 cuadros (alfa, valor) de 256 px y desvanece el margen de cada celda."""
+    n = 256
+    x, y = grid(n)
+    mask = np.clip((0.97 - np.maximum(np.abs(x), np.abs(y))) / 0.12, 0, 1)
+    if soft:  # humo: que nunca se adivine el cuadrado
+        mask = np.clip((1 - np.hypot(x, y)) / 0.35, 0, 1) ** 0.8
+    alpha, value = np.zeros((n * 4, n * 4)), np.ones((n * 4, n * 4))
+    for i, (a, v) in enumerate(frames):
         r, c = divmod(i, 4)
-        sheet[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell] = np.dstack(small)
-    save(name, sheet[..., 0], np.clip(sheet[..., 1], 0, 1), 1024)
+        alpha[r * n:r * n + n, c * n:c * n + n] = np.clip(a, 0, 1) * mask
+        value[r * n:r * n + n, c * n:c * n + n] = np.clip(v, 0, 1)
+    save(name, alpha, value, 1024)
 
 
-def puff_sheet(name, seed, lumps, soft, bottom, erode):
-    """Crece con ease-out, gira un poco por dentro y se deshace en jirones."""
-    big, fine = noise(256 * SS, 4, 5, seed), noise(256 * SS, 9, 4, seed + 1)
-    rng = np.random.default_rng(seed)
-    lobes = [(rng.uniform(0, 2 * np.pi), 0.52 * rng.uniform(0.1, 1) ** 0.5, rng.uniform(0.14, 0.3)) for _ in range(lumps)]
+def lit(d, low, gain):
+    """Volumen falso: la luz entra por arriba a la izquierda y se apaga dentro del humo."""
+    shade = np.zeros_like(d)
+    for k in range(1, 15):
+        shade += np.roll(np.roll(d, 2 * k, 0), k, 1)
+    gy, gx = np.gradient(d)
+    return low + (1 - low) * np.exp(-shade * gain) + np.clip((gy + gx * 0.5) * 5, -0.3, 0.3)
 
-    def frame(t, x, y):
-        grow = 0.45 + 0.55 * (1 - (1 - min(t * 1.8, 1)) ** 3)
-        n1 = np.roll(big, int(t * 70), 0)
-        px, py = x + (n1 - 0.5) * 0.42, y + (np.roll(big, 90, 1) - 0.5) * 0.42
-        body, light = np.full(x.shape, -9.0), np.full(x.shape, -9.0)
-        for ang, dist, rad in lobes:
-            cx, cy = np.cos(ang + t * 0.5) * dist * grow, np.sin(ang + t * 0.5) * dist * grow
-            body = np.maximum(body, rad * grow - np.hypot(px - cx, py - cy))
-            light = np.maximum(light, rad * grow - np.hypot(px - cx + 0.09, py - cy - 0.11))
-        body += (fine - 0.5) * 0.16
-        eaten = edge(fine * 0.6 + n1 * 0.4 + body * 1.1 - 0.15 - (t ** 1.2) * erode + 0.12, 0.07)
-        value = bottom + (1 - bottom) * np.clip(edge(light, 0.1) * 0.8 + (fine - 0.5) * 0.9 + 0.08, 0, 1)
-        return edge(body, soft) * eaten, value
 
-    pack(name, frame)
+def puff_slice(seed, lobes, reach, push, swirl, dense, low):
+    """Una rebanada del humo: bocanada que se abre, se enrolla y se deshace en hebras."""
+    n = 256
+    f = Fluid(n, seed)
+    x, y = (f.xx - n / 2) / n, (f.yy - n / 2) / n
+    d = np.zeros((n, n))
+    for _ in range(lobes):
+        a, r = f.rng.uniform(0, 2 * np.pi), reach * f.rng.uniform(0, 1) ** 0.6
+        cx, cy, s = r * np.cos(a), r * np.sin(a), f.rng.uniform(0.035, 0.075)
+        g = np.exp(-(((x - cx) ** 2 + (y - cy) ** 2) / s ** 2) ** 1.5)
+        d = np.maximum(d, g * f.rng.uniform(0.6, 1))
+        b = f.rng.uniform(0, 2 * np.pi)
+        f.u += g * (np.cos(a) * 0.6 + np.cos(b)) * push
+        f.v += g * (np.sin(a) * 0.6 + np.sin(b)) * push
+    d *= 0.35 + 1.3 * noise(n, 10, 5, seed)
+    f.u += (noise(n, 9, 4, seed + 1) - 0.5) * push * 2.2
+    f.v += (noise(n, 9, 4, seed + 2) - 0.5) * push * 2.2
+    frames = []
+    for i in range(16):
+        t = i / 15
+        for _ in range(5):
+            (d,) = f.step([d], swirl, 0.97)
+            grow = 0.025 * (1 - t) ** 2.4 + 0.0012  # la expansión va aparte: la proyección la quita
+            d = f.sample(d, f.xx - x * n * grow, f.yy - y * n * grow)
+            f.u, f.v = (f.sample(q, f.xx - x * n * grow, f.yy - y * n * grow) for q in (f.u, f.v))
+        body = np.clip(d - 0.95 * t ** 1.3 * noise(n, 7, 5, seed + 5) ** 1.5, 0, 9)
+        frames.append((1 - np.exp(-body * dense * (1 - 0.35 * t)), lit(d, low, 0.05)))
+    return frames
+
+
+def puff_sim(name, seed, layers, *shape):
+    """Apila rebanadas independientes: da volumen que una sola simulación 2D no tiene."""
+    slices = [puff_slice(seed + 11 * k, *shape) for k in range(layers)]
+    frames = []
+    for i in range(16):
+        a, v = np.zeros((256, 256)), np.zeros((256, 256))
+        for s in slices:
+            sa, sv = s[i]
+            v = v * (1 - sa) + sv * sa
+            a = a * (1 - sa) + sa
+        frames.append((a * (1 - (i / 15) ** 4), v / np.maximum(a, 1e-3)))
+    sheet_from(name, frames, True)
 
 
 def smoke_sheet(name):
-    """Humo suave, moteado y translúcido, con hebras; se estira y se rasga sin borde duro."""
-    a, b = noise(256 * SS, 3, 6, 51), noise(256 * SS, 6, 5, 52)
+    puff_sim(name, 51, 4, 16, 0.15, 0.9, 0.16, 1.1, 0.4)
 
-    def frame(t, x, y):
-        n1, n2 = np.roll(a, int(t * 90), 0), np.roll(b, int(-t * 60), 1)
-        r = np.hypot(x + (n1 - 0.5) * 0.9, y + (n2 - 0.5) * 0.9)
-        body = np.clip((0.55 + 0.25 * min(t * 2, 1) - r) / 0.45, 0, 1)
-        veins = np.clip((n1 * 0.55 + n2 * 0.45 - 0.3 - 0.28 * t) * 3.4, 0, 1)
-        return np.clip(body * veins * 1.7, 0, 1) * (1 - 0.35 * t), np.clip(0.55 + 1.3 * n2 * n1, 0, 1)
 
-    pack(name, frame)
+def dust_sheet(name):
+    puff_sim(name, 14, 3, 13, 0.14, 1.0, 0.12, 2.6, 0.36)
+
+
+def fog_sheet(name):
+    puff_sim(name, 3, 3, 14, 0.15, 0.6, 0.08, 0.7, 0.7)
+
+
+def fire_sheet(name):
+    """Llamas: ruido estirado que sube y se muerde los bordes; se despega de la base al morir."""
+    n = 512
+    x, y = grid(n)
+    h = (y + 0.92) / 1.8                                             # 0 base, 1 punta
+    big, mid, fine = noise(n, 3, 3, 80), noise(n, 6, 3, 81), noise(n, 11, 4, 82)
+
+    def pick(f, u, v):
+        return f[(np.mod(v, 1) * n).astype(int) % n, (np.mod(u, 1) * n).astype(int) % n]
+
+    frames = []
+    for i in range(16):
+        t = i / 15 * 0.72
+        rise = t * 1.15
+        sway = (pick(big, x * 0.3 + 0.2, y * 0.35 - rise * 0.8) - 0.5) * 0.75 * np.clip(h, 0, 1)
+        px = x + sway + (pick(mid, x * 0.4, y * 0.3 - rise) - 0.5) * 0.3 * np.clip(h + 0.1, 0, 1)
+        tongues = pick(mid, px * 0.85, y * 0.16 - rise * 0.7)        # vertical: lenguas largas
+        lick = pick(fine, px * 0.8, y * 0.24 - rise * 1.1)
+        tall = 0.62 + 0.5 * np.clip(t * 3.2, 0, 1)
+        width = 0.8 * (1 - np.clip(h / tall, 0, 1) ** 1.3) + 0.05
+        core = 1 - np.abs(px) / width
+        base = np.clip((t - 0.36) * 1.75, 0, 1.2)                    # la base se apaga y sube
+        body = np.minimum(core * 0.9, 1) - np.clip(h / tall, 0, 2) * 0.75
+        body += (tongues - 0.5) * 1.75 + (lick - 0.5) * 1.5 + 0.02
+        body -= np.clip(base - h * 0.75, 0, 1) * 2.4 + 0.9 * t ** 2.5
+        body = np.minimum(body, (h - 0.16 * np.abs(px) - 0.25 * (lick - 0.45)) * 5 + 0.1)  # base redondeada
+        al = edge(body, 0.07)
+        val = 0.3 + 0.32 * edge(body - 0.2, 0.09) + 0.38 * edge(body - 0.52, 0.16)
+        frames.append(tuple(np.asarray(Image.fromarray((q * 255).astype(np.uint8)).resize((256, 256), Image.LANCZOS)) / 255 for q in (al, val)))
+    sheet_from(name, frames)
+
+
+def slash_sheet(name):
+    """Media luna de pincel: entra en 3 cuadros y se deshace en hebras desde la cola."""
+    n = 512
+    x, y = grid(n)
+    r, a = np.hypot(x, y + 0.12), np.arctan2(y + 0.12, x)
+    u = np.clip((a + 0.35) / (np.pi + 0.7), 0, 1)              # 0 cabeza, 1 cola
+    ok = ((a + 0.35) >= 0) | (a < -np.pi + 0.35)
+    u = np.where(a < -np.pi + 0.35, np.clip((a + 2 * np.pi + 0.35) / (np.pi + 0.7), 0, 1), u)
+    belly = np.sin(np.pi * np.clip(u, 0, 1) ** 0.62) ** 1.25
+    outer, thick = 0.86, 0.3 * belly
+    lane = np.clip((outer - r) / np.maximum(thick, 1e-3), 0, 1)  # 0 filo exterior, 1 interior
+    inside = edge(outer - r, 0.006) * edge(thick - (outer - r), 0.012) * ok
+    strands = noise(n, 26, 3, 91)[(lane * 0.62 * (n - 1)).astype(int), (u * 0.05 * n).astype(int)]
+    grain = noise(n, 9, 5, 92)
+    frames = []
+    for i in range(16):
+        t = i / 15
+        head = np.clip(1 - (i + 1) / 3, 0, 1)                   # barrido de entrada
+        sweep = edge(u - head, 0.05) if i < 2 else 1
+        wear = 0.02 + 1.15 * np.clip((i - 2.5) / 12, 0, 1) ** 0.85
+        keep = strands * 0.62 + grain * 0.3 + 0.32 * (1 - lane) - 0.42 * u - 0.12 * lane
+        body = edge(keep + 0.36 - wear * 0.95, 0.05)
+        al = (inside * sweep * body)
+        val = 0.72 + 0.28 * edge(keep - wear * 0.6, 0.12)
+        img = [np.asarray(Image.fromarray((np.clip(q, 0, 1) * 255).astype(np.uint8)).resize((256, 256), Image.LANCZOS)) / 255 for q in (al, val)]
+        frames.append((img[0], img[1]))
+    sheet_from(name, frames)
+
+
+def burst_sheet(name):
+    """Estallido: púas que salen disparadas y se vacían desde el centro."""
+    n = 512
+    x, y = grid(n)
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    rng = np.random.default_rng(27)
+    rays = [(rng.uniform(-np.pi, np.pi), rng.uniform(0.45, 0.97), rng.uniform(0.018, 0.075), rng.uniform(0, 0.25)) for _ in range(58)]
+    grain = noise(n, 10, 5, 28)
+    frames = []
+    for i in range(16):
+        t = i / 15
+        body = 0.34 * (1 - t) ** 3 - r - 1.4 * np.clip(t - 0.05, 0, 1)
+        for ang, length, width, late in rays:
+            k = 1 - (1 - np.clip((t + 0.22 - late * 0.3) * 1.9, 0, 1)) ** 3
+            tip, tail = length * k, length * np.clip((t - 0.1 - late) * 1.75, 0, 1) ** 0.8
+            if tip - tail < 0.02:
+                continue
+            p = x * np.cos(ang) + y * np.sin(ang)
+            q = np.abs(-x * np.sin(ang) + y * np.cos(ang))
+            s = np.clip((p - tail) / (tip - tail), 0, 1)
+            w = width * (1 - 0.7 * t) * np.sin(np.pi * s ** 0.55) ** 0.9
+            body = np.maximum(body, np.where((p > tail) & (p < tip), w - q, -1))
+        al = edge(body - 0.035 * t * grain, 0.008)
+        frames.append((np.asarray(Image.fromarray((al * 255).astype(np.uint8)).resize((256, 256), Image.LANCZOS)) / 255, np.ones((256, 256))))
+    sheet_from(name, frames)
 
 
 def shock_ring(n):
@@ -208,32 +361,6 @@ def wind_arc(n):
     sweep = np.clip(np.sin(np.clip((a - 0.1) / 2.6, 0, 1) * np.pi), 0, 1) ** 1.3
     band = np.clip((r - 0.45) / 0.3, 0, 1) * np.clip((0.88 - r) / 0.05, 0, 1)
     return band * sweep * np.clip(lanes * 2.4 - 0.75, 0, 1)
-
-
-def fire_sheet(name):
-    """Lenguas dibujadas como trazos que suben, se afinan y se cortan por la base."""
-    rng = np.random.default_rng(8)
-    warp = noise(256 * SS, 4, 3, 40)
-    tongues = [(rng.uniform(-0.42, 0.42), rng.uniform(0.55, 1), rng.uniform(0.22, 0.42), rng.uniform(-0.25, 0.25), rng.uniform(0, 0.25)) for _ in range(9)]
-
-    def frame(t, x, y):
-        n1 = np.roll(warp, int(t * 200), 0)
-        px = x + (n1 - 0.5) * (0.3 + 0.35 * t)
-        body, inner = np.full(x.shape, -9.0), np.full(x.shape, -9.0)
-        for bx, height, width, bend, late in tongues:
-            k = np.clip((t + 0.2 - late * 0.5) * 2, 0, 1)
-            top = -0.8 + 1.7 * height * (1 - (1 - k) ** 2)
-            low = -0.8 + 1.6 * np.clip((t - 0.38 - late) * 1.7, 0, 1) * height
-            if top - low < 0.3 * (1 - t) + 0.12 or t > 0.93:
-                continue
-            u = np.linspace(0, 1, 9)
-            pts = np.stack([bx * (1 - 0.35 * u) + bend * np.sin(u * 3), low + (top - low) * u], 1)
-            fat = min(width * (1 - 0.75 * t), (top - low) * 0.45) * min(k * 2, 1)
-            f = stroke(px, y, pts, [fat * 0.35, fat, fat * 0.8, fat * 0.35, 0])
-            body, inner = np.maximum(body, f), np.maximum(inner, f - fat * 0.2)
-        return edge(body), 0.55 + 0.45 * edge(inner)
-
-    pack(name, frame)
 
 
 def decal_frost(n):
@@ -284,17 +411,16 @@ def decal_cut(n):
 SINGLES = {"TX_Impact_Spiky": impact_spiky, "TX_Flare4": flare4, "TX_Glow": glow, "TX_Shard": shard, "TX_Wisp": wisp,
            "TX_Tear": tear, "TX_Ember": ember, "TX_Square": square, "TX_Streak": streak, "TX_ShockRing": shock_ring, "TX_WindArc": wind_arc,
            "TX_Decal_Frost": decal_frost, "TX_Decal_Scorch": decal_scorch, "TX_Decal_Cut": decal_cut}
-SHEETS = {"TX_Fog_4x4": (3, 13, 0.16, 0.72, 0.95), "TX_Dust_4x4": (14, 17, 0.03, 0.42, 1.0), "TX_Fire_4x4": fire_sheet, "TX_Smoke_4x4": smoke_sheet}
+SHEETS = {"TX_Fog_4x4": fog_sheet, "TX_Dust_4x4": dust_sheet, "TX_Fire_4x4": fire_sheet, "TX_Smoke_4x4": smoke_sheet,
+          "TX_Slash_4x4": slash_sheet, "TX_Burst_4x4": burst_sheet}
 
 
 def make(name):
     if name in SINGLES:
         out = SINGLES[name](512 * SS)
         save(name, *(out if isinstance(out, tuple) else (out,)))
-    elif callable(SHEETS[name]):
-        SHEETS[name](name)
     else:
-        puff_sheet(name, *SHEETS[name])
+        SHEETS[name](name)
     return name
 
 

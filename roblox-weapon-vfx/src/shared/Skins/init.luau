@@ -14,7 +14,7 @@ local KINDS = {
 	Mesh = true, Flurry = true, Cuts = true, Shards = true, Detonate = true, Emit = true, Beam = true, Trail = true, Ghost = true,
 	Crater = true, Cracks = true, Spikes = true, Debris = true, Decal = true, Light = true, Sound = true,
 }
-local PHASES = { "anticipation", "slash", "impact", "ground", "linger" }
+local PHASES = { "anticipation", "slash", "impact", "ground", "linger", "climax" }
 
 -- Falla pronto y con un mensaje útil en vez de romperse a mitad de un combo.
 function Skins.validate(skin: any): { string }
@@ -27,6 +27,9 @@ function Skins.validate(skin: any): { string }
 	end
 	for _, phase in PHASES do
 		local layers = skin.phases and skin.phases[phase]
+		if phase == "climax" and layers == nil then
+			continue -- opcional
+		end
 		if type(layers) ~= "table" then
 			bad(`falta la fase {phase}`)
 			continue

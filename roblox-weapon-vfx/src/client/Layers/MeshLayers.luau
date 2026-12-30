@@ -6,7 +6,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local Types = require(ReplicatedStorage:WaitForChild("CombatVFX"):WaitForChild("Types"))
+local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
+local Assets = require(Shared:WaitForChild("Assets"))
+local Types = require(Shared:WaitForChild("Types"))
 local Context = require(script.Parent.Context)
 local Quality = require(script.Parent.Parent.Quality)
 local ShapeMath = require(script.Parent.Parent.ShapeMath)
@@ -109,7 +111,8 @@ function MeshLayers.Flurry(ctx: Context.Context, layer: Types.Layer)
 				kind = "Mesh", dur = dur, spin = layer.spin or 75, scale = { 0.88, 1.08 }, trans = { 0, 0, 1 },
 				color = layer.color, material = layer.material,
 			}, style, frame, radius, "SwordArc", i)
-			if ctx.tier >= 2 and layer.ghost then
+			-- Con TX_Slash_4x4 las estelas son trazos animados (Beats.strokes).
+			if ctx.tier >= 2 and layer.ghost and not Assets.texture("TX_Slash_4x4") then
 				draw(ctx, {
 					kind = "Mesh", dur = dur * 2.2, spin = 95, scale = { 0.95, 1.3 }, trans = { 0.72, 1 }, color = layer.ghost,
 				}, "Clean", frame * CFrame.new(0, -0.15, 0), radius, "SwordArc", 1)

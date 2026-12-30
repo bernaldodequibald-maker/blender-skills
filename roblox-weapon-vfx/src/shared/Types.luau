@@ -41,8 +41,10 @@ export type Skin = {
 		impact: { Layer },
 		ground: { Layer },
 		linger: { Layer },
+		climax: { Layer }?, -- solo remates: segundo golpe visual, `climaxAt` s tras el impacto
 	},
-	camera: { light: CameraSpec, finisher: CameraSpec },
+	climaxAt: number?,
+	camera: { light: CameraSpec, finisher: CameraSpec, climax: CameraSpec? },
 }
 
 export type Profile = {

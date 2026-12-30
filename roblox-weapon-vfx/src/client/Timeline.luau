@@ -51,6 +51,9 @@ function Timeline.clip(self: Timeline, dur: number, update: (alpha: number, t: n
 end
 
 function Timeline.freeze(self: Timeline, seconds: number)
+	if seconds <= 0 then
+		return -- sin esto los emisores quedarían parados para siempre
+	end
 	if self.frozen <= 0 then
 		for emitter in self.emitters do
 			emitter.TimeScale = 0

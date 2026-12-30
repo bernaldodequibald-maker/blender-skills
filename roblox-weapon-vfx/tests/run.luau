@@ -123,7 +123,7 @@ for tier, limit in limits do
 		Controller.swing(info)
 		Env.run(0.33)
 		Controller.hit(info)
-		Env.run(0.9, nil, function()
+		Env.run(2.4, nil, function() -- cubre también el clímax
 			local n = 0
 			for _, part in folder:GetChildren() do
 				if part:IsA("BasePart") and part.CFrame.Position.Y < 5000 then n += 1 end
@@ -138,6 +138,11 @@ end
 me:SetAttribute("VFXQuality", 3)
 
 print("Hitstop")
+local cold = Timeline.new(0)
+local spark = Env.roblox.Instance.new("ParticleEmitter")
+cold:trackEmitter(spark, 1)
+cold:freeze(0)
+check("un hitstop de 0 s no apaga los emisores", spark.TimeScale == 1)
 local tl = Timeline.new(0)
 local alphaSeen = 0
 tl:clip(1, function(a) alphaSeen = a return nil end)

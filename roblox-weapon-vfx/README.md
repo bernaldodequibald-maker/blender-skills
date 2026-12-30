@@ -3,12 +3,10 @@
 El **arma** decide movimiento, tiempos y alcance. La **skin** decide la gramática visual.
 Una skin es solo datos: añadir una no toca lógica.
 
-![Remate de espada con las 6 skins](docs/remate_espada.png)
+![Remate de espada con las 6 skins](docs/remates.png)
 
-![Remate de Acero, un cuadro cada 90 ms](docs/tira_acero.png)
-
-*Previa generada fuera de Studio (geometría, tiempos, partículas y bloom aproximados; sin
-refracción, movimiento de cámara ni impact frames).*
+*Previa generada fuera de Studio, con las texturas propias ya puestas. Brillo, partículas y
+bloom son aproximados.*
 
 ## Probarlo
 
@@ -81,7 +79,21 @@ ServerScriptService
 | +0.04 a 0.75 s | Ráfaga: un corte nuevo cada 36-100 ms en ángulos al azar | `Flurry` |
 | +0 a 1.2 s | Losas del piso girando (una pasa junto a la cámara) | `Debris` con `slab` |
 | +0 a 1.7 s | Cortes en el piso que se enfrían (Magma: rejilla en #) | `Cuts` |
-| Hasta 3.4 s | Humo que sube, cráter doble y cascotes en el piso | `Beats.smoke`, `Beats.rubble` |
+| +0.8 s | **Clímax** propio de cada skin (ver abajo) | fase `climax`, `climaxAt`, `camera.climax` |
+| Hasta 3.8 s | Humo que sube, cráter doble y cascotes en el piso | `Beats.smoke`, `Beats.rubble` |
+
+El clímax no está en el video; es el cierre que diferencia a cada skin:
+
+| Skin | Clímax |
+|---|---|
+| Acero | Negativo y un tajo gigante que parte el humo |
+| Cristal | Todas las agujas revientan en lluvia de esquirlas |
+| Escarcha | Tornado de láminas |
+| Sombra | Agujero negro que traga todo y suelta un destello |
+| Magma | Erupción: columna de fuego, bombas y humo negro |
+| Oro Real | Pilar de luz con sellos apilados hasta el cielo |
+
+Es solo visual: el daño ya se aplicó en el impacto. Para quitarlo, borra `climax` de la skin.
 
 Los golpes 1-3 son discretos a propósito: así pesa el remate. Para cambiar la ráfaga de una
 skin edita `count`, `every`, `radius` y `needles` (proporción de cortes rectos).
@@ -122,7 +134,7 @@ personaje para impedir ataques. **Quien equipa es el servidor:**
 - Calidad automática por FPS (baja a los 1.5 s por debajo de 42 FPS, sube tras 12 s buenos).
   Para fijarla: atributo `VFXQuality` = 1, 2 o 3 en el Player.
 - LOD por distancia y máximo de golpes ajenos simultáneos: 5 / 10 / 18.
-- Remate más caro (medido en `tests/run`): 66 / 110 / 146 piezas en baja / media / alta.
+- Remate más caro (medido en `tests/run`): 67 / 114 / 157 piezas en baja / media / alta.
 - Atributo `ReduceFlashes = true` (o "reducir movimiento" del sistema): sin impact frames
   y sacudida al 25 %.
 
@@ -135,8 +147,8 @@ impacto visual:
 pega cada ID en `Assets.Textures`.
 
 - [ ] `TX_Impact_Spiky`, `TX_Flare4`, `TX_Glow`: destellos
-- [ ] `TX_Smoke_4x4`, `TX_ShockRing`, `TX_WindArc`: humo, anillo de soltada y aire. Sin
-      ellas el remate pierde casi todo el parecido con el video
+- [ ] `TX_Smoke_4x4`, `TX_Slash_4x4`, `TX_Burst_4x4`, `TX_ShockRing`, `TX_WindArc`: humo
+      simulado, trazos que se deshacen, estallido, soltada y aire. Sin ellas el remate pierde casi todo el parecido con el video
 - [ ] `TX_Fog_4x4`, `TX_Dust_4x4`, `TX_Fire_4x4`: flipbooks 4x4 de 1024 px, no redimensionar
 - [ ] `TX_Streak`: Beams y Trails (tira vertical)
 - [ ] `TX_Shard`, `TX_Wisp`, `TX_Tear`, `TX_Ember`, `TX_Square`: partículas
@@ -169,6 +181,8 @@ pega cada ID en `Assets.Textures`.
       `MESH_Mandala`, `MESH_Spike`, `MESH_Needle`
 
 ## Qué está comprobado y qué no
+
+`node tools/preview/film.js` renderiza el combo en video a partir de `tests/film.luau`.
 
 `tools/check.sh` pasa tipos estrictos y ejecuta el sistema en un motor simulado (Lune):
 6 skins x 4 armas, daño único por golpe, anti-spam, retorno al pool y hitstop.

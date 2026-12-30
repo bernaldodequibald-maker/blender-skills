@@ -105,7 +105,7 @@ function Styles.Brush(rng: Random): { Ribbon }
 	for k = 0, 6 do
 		local lane = k / 6
 		local u0 = 0.02 + 0.34 * rng:NextNumber(0.1, 1) * (1 - lane * 0.7)
-		local fat = rng:NextNumber(0.03, 0.075)
+		local fat = rng:NextNumber(0.018, 0.05)
 		table.insert(ribbons, { u0 = u0, u1 = 1, n = 22, edge = function(u: number): (number, number, number, number)
 			local x = (u - u0) / (1 - u0)
 			local s = swell(x ^ 1.7) -- la panza queda cerca de la cabeza
