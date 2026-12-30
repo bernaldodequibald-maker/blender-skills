@@ -131,7 +131,7 @@ end
 Lighting.Brightness = 3
 if isUlt then
 	local Ultimate = Env.require(Env.client.UltimateController)
-	Ultimate.prepare(skinId)
+	Ultimate.prepare((skinId:gsub("II$", "")))
 	run(0.2)
 	Ultimate.play({ attacker = me.Character, victim = foe.Character, skinId = skinId, stage = me.Character.HumanoidRootPart.CFrame })
 	local Ults = Env.require(Env.shared.Ultimates)

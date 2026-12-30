@@ -268,14 +268,16 @@ function UltimateController.prepare(skinId: string)
 	Shapes.prepare("Spike", nil, 1)
 	Shapes.prepare("Spike", nil, 2)
 	Shapes.prepare("Needle", nil, 1)
-	for _, beat in Ultimates.get(skinId).beats do
-		for _, layer in beat.layers do
-			local name = layer.shape
-			if layer.kind == "Flurry" then
-				Shapes.prepare(name or "Brush", "SwordArc", 1)
-				Shapes.prepare(name or "Brush", "SwordArc", 2)
-			elseif layer.kind == "Mesh" and ShapeMath.exists(name) then
-				Shapes.prepare(name, "SwordArc", 1)
+	for slot = 1, 2 do
+		for _, beat in Ultimates.forSkin(skinId, slot).beats do
+			for _, layer in beat.layers do
+				local name = layer.shape
+				if layer.kind == "Flurry" then
+					Shapes.prepare(name or "Brush", "SwordArc", 1)
+					Shapes.prepare(name or "Brush", "SwordArc", 2)
+				elseif layer.kind == "Mesh" and ShapeMath.exists(name) then
+					Shapes.prepare(name, "SwordArc", 1)
+				end
 			end
 		end
 	end

@@ -34,17 +34,19 @@ local Ultimates = Env.require(Env.shared.Ultimates)
 local ids = {}
 for id in Ultimates.List do table.insert(ids, id) end
 table.sort(ids)
-check("cargan las 6 sin avisos", #ids == 6 and #log.warnings == 0, table.concat(log.warnings, "\n"))
+check("cargan las 12 sin avisos", #ids == 12 and #log.warnings == 0, table.concat(log.warnings, "\n"))
 for _, id in Env.require(Env.shared.Skins).List do
-	if not Ultimates.List[id.id] then check(`{id.id} tiene ulti`, false) end
+	check(`{id.id} tiene dos ultis`, Ultimates.forSkin(id.id, 1).id == id.id and Ultimates.forSkin(id.id, 2).id == id.id .. "II")
 end
+
+check("un slot inventado da la primera", Ultimates.forSkin("Magma", "2").id == "Magma" and Ultimates.forSkin("Magma", {}).id == "Magma" and Ultimates.forSkin(nil, 2).id == "Acero")
 
 print("Ultis: servidor")
 Env.require(Env.server["Main"])
 local request = Env.game:GetService("ReplicatedStorage"):FindFirstChild("CombatVFXRemotes").UltimateRequest
-local function ask()
+local function ask(slot)
 	local before = count("UltimateFX")
-	request.OnServerEvent:Fire(me)
+	request.OnServerEvent:Fire(me, slot)
 	return count("UltimateFX") > before
 end
 me:SetAttribute("SkinId", "Acero")
@@ -61,10 +63,11 @@ check("fallar no gasta la carga", me:GetAttribute("UltCharge") == 100)
 for _, id in ids do
 	local ult = Ultimates.List[id]
 	heal()
-	me:SetAttribute("SkinId", id)
+	local slot = if id:sub(-2) == "II" then 2 else 1
+	me:SetAttribute("SkinId", (id:gsub("II$", "")))
 	me:SetAttribute("UltCharge", 100)
 	local before = #log.damage
-	local ok = ask()
+	local ok = ask(slot)
 	local locked = me.Character:GetAttribute("InUltimate") and foe.Character:GetAttribute("InUltimate") and foe.Character.HumanoidRootPart.Anchored
 	local twice = ask()
 	Env.run(Ultimates.length(ult) + 0.3)
@@ -134,7 +137,7 @@ for tier, limit in limits do
 	local parts, rays, name, heavy = 0, 0, "", ""
 	for _, id in ids do
 		local warned = #log.warnings
-		Ultimate.prepare(id)
+		Ultimate.prepare((id:gsub("II$", "")))
 		play(id)
 		Env.run(Ultimates.length(Ultimates.List[id]) + 0.5, nil, function()
 			if Env.rays > rays then rays, heavy = Env.rays, id end

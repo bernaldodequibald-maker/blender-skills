@@ -1,5 +1,5 @@
 --!strict
--- Registro de ultis: una por skin, con el mismo id. Añade un ModuleScript hijo y listo.
+-- Registro de ultis: dos por skin. La primera lleva el id de la skin; la segunda, el id más "II".
 
 local Assets = require(script.Parent.Assets)
 local Types = require(script.Parent.Types)
@@ -82,6 +82,12 @@ end
 
 function Ultimates.get(id: any): Types.Ultimate
 	return (type(id) == "string" and Ultimates.List[id]) or Ultimates.List.Acero
+end
+
+-- slot llega del cliente: cualquier cosa que no sea 2 es la primera.
+function Ultimates.forSkin(skinId: any, slot: any): Types.Ultimate
+	local second = if slot == 2 and type(skinId) == "string" then Ultimates.List[skinId .. "II"] else nil
+	return second or Ultimates.get(skinId)
 end
 
 return Ultimates

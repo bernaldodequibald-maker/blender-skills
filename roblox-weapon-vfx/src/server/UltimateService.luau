@@ -105,7 +105,7 @@ local function standing(b: Body): boolean
 end
 
 -- Devuelve true si la ulti arrancó.
-function UltimateService.try(player: Player): boolean
+function UltimateService.try(player: Player, slot: any): boolean
 	local me = body(player.Character)
 	local charge = player:GetAttribute("UltCharge")
 	if not me or busy(me.model) or type(charge) ~= "number" or charge < Ultimates.MaxCharge then
@@ -119,7 +119,7 @@ function UltimateService.try(player: Player): boolean
 		return false -- al aire no se gasta
 	end
 	local _, skinId = Broadcaster.equipped(player)
-	local ult = Ultimates.get(skinId)
+	local ult = Ultimates.forSkin(skinId, slot)
 	player:SetAttribute("UltCharge", 0)
 
 	local from, to = me.root.Position, foe.root.Position
@@ -167,8 +167,8 @@ function UltimateService.start()
 		UltimateService.addCharge(attacker, damage * Ultimates.ChargePerDamage)
 		UltimateService.addCharge(Players:GetPlayerFromCharacter(victim), damage * Ultimates.ChargePerDamage / 2)
 	end
-	Broadcaster.UltimateRequest.OnServerEvent:Connect(function(player: Player)
-		UltimateService.try(player)
+	Broadcaster.UltimateRequest.OnServerEvent:Connect(function(player: Player, slot: any)
+		UltimateService.try(player, slot)
 	end)
 end
 

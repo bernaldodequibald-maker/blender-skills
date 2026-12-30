@@ -44,9 +44,9 @@ if equip then
 		equip:FireServer(player:GetAttribute("WeaponId"), id)
 	end)
 	local ult = ReplicatedStorage:WaitForChild("CombatVFXRemotes"):WaitForChild("DevUltimate", 5) :: RemoteEvent?
-	row({ "ULTI" }, 132, function()
+	row({ "ULTI 1", "ULTI 2" }, 132, function(name)
 		if ult then
-			ult:FireServer()
+			ult:FireServer(if name == "ULTI 2" then 2 else 1)
 		end
 	end)
 	gui.Parent = player:WaitForChild("PlayerGui")

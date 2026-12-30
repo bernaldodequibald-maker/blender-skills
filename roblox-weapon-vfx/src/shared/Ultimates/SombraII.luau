@@ -1,0 +1,140 @@
+--!strict
+-- CAÍDA DEL DIOS (Sombra, segunda). Referencia: video 3, 5:13-5:27. La patea hasta el
+-- cielo, rebota entre rocas flotantes dejando filos negros y rojos, y baja como un meteoro.
+
+local Beats = require(script.Parent.Parent.Beats)
+local C = require(script.Parent.Parent.Curves)
+local Kit = require(script.Parent.Parent.UltKit)
+local num, col, hex, range = C.num, C.col, C.hex, C.range
+local V = Vector3.new
+
+local WHITE, BLACK, INK = hex("#ffffff"), hex("#000000"), hex("#0a0510")
+local RED, BLOOD = hex("#ff2430"), hex("#8c0713")
+local MATTE = Enum.Material.SmoothPlastic
+local SKY = V(0, 48, -14)
+local RIP, LEAP, START, STARE, DIVE, FALL = 0.75, 1.35, 1.9, 4.45, 5.05, 5.6
+
+local function gore(size: number): { any }
+	return Beats.join(Beats.burst(BLACK, BLOOD, size * 1.25), Beats.burst(RED, BLOOD, size), {
+		{ kind = "Mesh", shape = "TornRing", rot = V(80, 0, 0), dur = 0.3, spin = 140, scale = { 1, size * 0.5 }, color = { BLACK, RED }, material = MATTE, trans = { 0, 1 } },
+		{ kind = "Emit", texture = "TX_Tear", count = 10, props = { Lifetime = range(0.25, 0.5), Speed = range(20, 50), Drag = 4, SpreadAngle = Vector2.new(180, 180), Rotation = range(-180, 180), Size = num(3, 5, 1), Transparency = num(0, 0.2, 1), Color = col(RED, INK) } },
+		Kit.lamp("impact", RED, { 8, 0 }, { 26, 32 }, 0.35),
+		{ kind = "Sound", sound = "SFX_Hit_Heavy", pitch = 0.8, volume = 1 },
+		{ kind = "Sound", sound = "SFX_Sombra_Tear", pitch = 1.2, volume = 0.7 },
+	})
+end
+
+local me, foe = Kit.actor(), Kit.actor(true)
+local beats = {}
+Kit.go(me, 0, V(0, 0, 0), Kit.IDLE)
+-- Se escurre a un lado y aparece detrás.
+Kit.go(me, 0.25, V(0, 0, 0), Kit.with(Kit.READY, { HD = V(20, 0, 25) }), "Out")
+Kit.go(me, 0.4, V(9, 0, -6), Kit.fly(V(0, 0, 0), V(1, 0, 0)), "In", V(20, 0, -7))
+Kit.go(me, 0.55, V(1, 0, -13), Kit.READY, "InOut", V(0, 0, -6))
+Kit.go(me, RIP, V(0, 0.4, -8.4), Kit.KICK, "In", V(0, 0, -6))
+Kit.go(me, 1.05, V(0, 0, -8.6), Kit.with(Kit.KICK, { RL = V(120, 0, 4) }), "Out")
+Kit.go(me, LEAP, V(0, 0, -9), Kit.with(Kit.READY, { HD = V(60, 0, 0) }))
+Kit.go(foe, 0, V(0, 0, -6), Kit.IDLE)
+Kit.go(foe, 0.5, V(0, 0, -6), Kit.with(Kit.IDLE, { HD = V(0, 60, 0), RT = V(0, 20, 0) }))
+Kit.go(foe, RIP, V(0, 0, -6), Kit.HURT, "Linear")
+Kit.go(foe, START, SKY, Kit.with(Kit.FLOAT, { RT = V(-420, 0, 60) }), "Out")
+
+-- Rebotes de roca en roca, siempre atravesándola.
+local STOPS = { V(-20, 6, 8), V(18, -5, -12), V(-15, 12, -14), V(20, 9, 10), V(-4, -12, 18), V(8, 16, -18), V(-22, -3, -4), V(21, 2, 3), V(-10, 14, 14), V(6, -10, -20), V(0, 12, 12) }
+local hops, hits = {}, { { at = RIP, damage = 5 } }
+local t = START
+for i, stop in STOPS do
+	t += (STARE - START) / #STOPS * (1.3 - 0.6 * i / #STOPS)
+	table.insert(hops, { t, SKY + stop })
+	Kit.go(foe, t - 0.02, SKY + stop * -0.18, Kit.with(Kit.FLOAT, { RT = V(-420 - 100 * i, 130 * i, 60) }), "Out")
+	table.insert(hits, { at = t - 0.08, damage = 1 })
+end
+for _, beat in Kit.rush(me, hops, function(from, to, i)
+	return { pos = "victim", camera = { shake = 0.55, roughness = 15, hitstop = 0.025 }, layers = Beats.join(gore(9 + i * 0.5), Kit.line(from, to, { RED, BLOOD }, 1.5, 0.45, BLACK), Kit.line(from + V(0, 1.5, 0), to + V(0, -1.5, 0), RED, 0.5, 0.35), {
+		Kit.ghost(INK, 0.4),
+		{ kind = "Emit", frame = "attacker", texture = "TX_Dust_4x4", count = 5, props = { Lifetime = range(0.4, 0.7), Speed = range(6, 14), Drag = 3, SpreadAngle = Vector2.new(180, 180), Rotation = range(-180, 180), Size = num(3, 7, 8), Transparency = num(0.2, 0.5, 1), Color = col(hex("#7d747c"), hex("#2b262c")) } },
+	}) }
+end) do
+	table.insert(beats, beat)
+end
+Kit.go(me, STARE + 0.15, SKY + V(0, 13, 5), Kit.with(Kit.FLOAT, { RA = V(-40, 0, 80), LA = V(-40, 0, -80), HD = V(-20, 0, 0), RT = V(0, 0, 0) }), "Out", SKY + V(0, 0, -9))
+Kit.go(me, DIVE, SKY + V(0, 14, 5), Kit.with(Kit.FLOAT, { RA = V(-60, 0, 90), LA = V(-60, 0, -90), HD = V(-25, 0, 0), RT = V(-6, 0, 0) }), "Linear")
+Kit.go(me, FALL, V(0, 0.3, -9), Kit.with(Kit.KICK, { RT = V(20, 0, 0) }), "In")
+Kit.go(me, FALL + 0.2, V(0, 0, -7), Kit.CROUCH, "Out")
+Kit.go(me, 7.3, V(0, 0, -7), Kit.with(Kit.CROUCH, { HD = V(-20, 0, 0) }), "Linear")
+Kit.home(me, 8)
+Kit.go(foe, DIVE, SKY, Kit.with(Kit.FLOAT, { RT = V(-1620, 1440, 0) }), "Out")
+Kit.go(foe, FALL, V(0, 0, -11), Kit.with(Kit.FLAT, { RT = V(-1712, 1440, 0) }), "In")
+Kit.go(foe, 7.3, V(0, 0, -11), Kit.with(Kit.FLAT, { RT = V(-1712, 1440, 0) }), "Linear")
+Kit.home(foe, 8.1, Kit.with(Kit.IDLE, { RT = V(-1800, 1440, 0) }))
+table.insert(hits, { at = FALL + 0.03, damage = 32 })
+
+for _, beat in {
+	{ at = 0.25, pos = "attacker", layers = Beats.join(Kit.line(V(0, 0, 0), V(9, 0, -6), RED, 1.4, 0.35, BLACK), Kit.line(V(9, 0, -6), V(1, 0, -13), RED, 1.4, 0.4, BLACK), { Kit.ghost(INK, 0.5), { kind = "Sound", sound = "SFX_Swing_Heavy", pitch = 1.2, volume = 0.9 } }) },
+	{ at = 0.42, pos = "attacker", layers = { Kit.ghost(BLOOD, 0.4) } },
+	{ at = RIP, camera = { shake = 0.9, roughness = 13, hitstop = 0.09, fov = 10 }, layers = Beats.join(gore(18), Beats.shock(RED, hex("#5a4a50")), Beats.rubble(1), {
+		{ kind = "Spikes", count = 12, radius = 4.5, size = 7, lean = 30, hold = 0.8, color = { BLACK, BLOOD }, material = MATTE, trans = 0 },
+	}) },
+	{ at = RIP + 0.05, layers = { Kit.wake("victim", "TX_Tear", { RED, INK }, 34, 1, 5) } },
+	{ at = LEAP, pos = "attacker", camera = { shake = 0.8, roughness = 11 }, layers = Beats.join(Beats.shock(RED, hex("#5a4a50")), Beats.smoke(hex("#6b5a62"), hex("#231c22")), { { kind = "Crater", count = 12, radius = 5, size = 2.2, hold = 2 }, Kit.ghost(INK) }) },
+	-- Las rocas del cielo.
+	{ at = LEAP + 0.1, pos = SKY, layers = {
+		{ kind = "Orbit", frame = "impact", count = 14, floor = true, size = 5, radius = { 30, 24, 22, 22, 22 }, rise = { -42, -26, -22, -22, -21 }, spread = 12, turns = 0.18, dur = DIVE - LEAP, fling = 40 },
+		{ kind = "Orbit", tier = 2, frame = "impact", count = 26, floor = true, size = 1.8, radius = { 24, 20, 20 }, rise = { -40, -12, -10 }, spread = 24, turns = 0.6, dur = DIVE - LEAP, fling = 70 },
+		{ kind = "Light", offset = V(0, 6, 14), color = hex("#ffd9d9"), brightness = { 0, 5, 5, 5 }, range = { 50, 50 }, dur = DIVE - LEAP },
+	} },
+	{ at = STARE, pos = "attacker", layers = {
+		Kit.gather("attacker", RED, BLOOD, 60, 0.55),
+		{ kind = "Bolt", frame = "attacker", count = 6, inner = 1.5, length = 9, width = 0.35, dur = 0.65, color = { RED, WHITE }, trans = { 0, 0 } },
+		{ kind = "Sound", sound = "SFX_Sombra_Implode", pitch = 1, volume = 1 },
+	} },
+	{ at = DIVE, pos = "attacker", camera = { shake = 0.7, roughness = 14, fov = 14 }, layers = Beats.join(Beats.burst(RED, BLOOD, 24), Kit.line(SKY + V(0, 20, 8), V(0, -3, -10), { RED, BLOOD }, 2.2, 0.75, BLACK), {
+		Kit.wake("attacker", "TX_Fire_4x4", { hex("#ffd0c0"), RED, BLOOD }, 60, 0.55, 6), Kit.ghost(INK, 0.5),
+		{ kind = "Sound", sound = "SFX_Swing_Heavy", pitch = 0.6, volume = 1 },
+	}) },
+	{ at = FALL, pos = V(0, -1, -11), camera = { shake = 1, roughness = 8, fov = 18, hitstop = 0.1 }, layers = Beats.join(gore(30), Beats.shock(WHITE, hex("#4a3a42")), Beats.rubble(1.3), Beats.smoke(hex("#4d3f48"), hex("#130c12")), {
+		Kit.dome("ground", { WHITE, WHITE, RED }, { 2, 16, 21 }, 0.65, { 0, 0.35, 1 }),
+		-- Corona de astillas blancas alrededor del cráter.
+		{ kind = "Spikes", count = 26, radius = 12, size = 8, lean = 36, hold = 0.35, material = Enum.Material.Neon, color = WHITE, trans = 0 },
+		{ kind = "Spikes", at = 0.05, count = 16, radius = 6, size = 9, lean = 22, hold = 1, color = { BLACK, BLOOD }, material = MATTE, trans = 0 },
+		{ kind = "Mesh", shape = "ThinRing", frame = "ground", offset = V(0, 6, 0), dur = 0.7, scale = { 6, 34 }, color = { WHITE, RED }, trans = { 0, 1 } },
+		{ kind = "Cracks", at = 0.03, branches = 11, nodes = 6, length = 30, width = 1.1, dur = 2.6, color = { WHITE, RED, BLOOD }, trans = { 0, 0, 0.1, 1 } },
+		{ kind = "Decal", texture = "TX_Decal_Scorch", scale = { 24, 40 }, color = INK, dur = 3 },
+		{ kind = "Sound", sound = "SFX_Hit_Heavy", pitch = 0.35, volume = 1 },
+	}) },
+	{ at = FALL + 0.6, pos = V(0, 0, -9), layers = { Kit.aura("TX_Wisp", RED, INK, 34, 1.3, 4), Kit.lamp("attacker", RED, { 4, 3, 0 }, { 24, 24 }, 1.7) } },
+} :: { any } do
+	table.insert(beats, beat)
+end
+
+return {
+	id = "SombraII",
+	displayName = "Caída del Dios",
+	dur = 8.2,
+	hits = hits,
+	attacker = me.keys,
+	victim = foe.keys,
+	shots = {
+		{ at = 0, from = V(-9, 1.4, 4), to = V(-10, 0.6, 1), look = V(1, 0.4, -6), fov = 66, fovTo = 60 },
+		{ at = RIP - 0.05, from = V(-7, -2, -12), to = V(-9, -1.6, -16), look = V(0, 1, -7), lookTo = "victim", fov = 70, fovTo = 78, roll = 6 },
+		{ at = LEAP - 0.05, from = V(5, -1, 10), to = V(8, 2, 16), rel = "attacker", look = "attacker", fov = 76, fovTo = 80 },
+		{ at = START + 0.1, from = V(30, 4, 26), to = V(-6, 10, 36), rel = SKY, look = "both", fov = 66, fovTo = 60, ease = "Linear" },
+		{ at = 3.2, from = V(6, 3, 12), to = V(-6, 4, 13), rel = "attacker", look = "both", fov = 78, fovTo = 72, ease = "Linear" },
+		{ at = STARE, from = V(1.6, -1, -7), to = V(0.8, -0.8, -5), rel = "attacker", look = "attacker", lift = V(0, 0.8, 0), fov = 54, fovTo = 44, roll = -8 },
+		{ at = DIVE, from = V(7, 4, 12), to = V(10, 9, 16), rel = "attacker", look = "attacker", lift = V(0, -3, 0), fov = 78, fovTo = 86, ease = "Linear" },
+		{ at = FALL, from = V(3, 1, 22), to = V(5, 4, 30), look = V(0, 4, -11), fov = 80, fovTo = 72, ease = "Out" },
+		{ at = 7.2, from = V(5, 3, 11), look = V(0, 1, -4), fov = 66 },
+	},
+	screen = {
+		{ kind = "Dim", at = 0.15, dur = 1.2, amount = { 0, 0.4 } },
+		{ kind = "Void", at = RIP + 0.02, dur = 0.1, color = RED, dist = 2, attacker = BLACK, victim = BLACK },
+		{ kind = "Lines", at = RIP + 0.02, dur = 0.1, color = BLACK },
+		{ kind = "Dim", at = LEAP, dur = STARE - LEAP, amount = 0.4 },
+		{ kind = "Void", at = STARE, dur = DIVE - STARE, color = { hex("#2a0206"), hex("#6e0710") }, dist = 60 },
+		{ kind = "Dim", at = STARE, dur = DIVE - STARE, amount = 0.6 },
+		{ kind = "Lines", at = DIVE + 0.1, dur = FALL - DIVE - 0.1, color = RED, trans = { 0.6, 0.2 } },
+		{ kind = "Void", at = FALL, dur = 0.1, color = BLACK, dist = 2, attacker = WHITE, victim = RED },
+		{ kind = "Dim", at = FALL + 0.1, dur = 1.8, amount = { 0.6, 0.4, 0.25, 0 } },
+	},
+	beats = beats,
+}

@@ -31,8 +31,22 @@ Para tu juego, inserta los cuatro `.rbxm` de `dist/` donde indica su nombre
 | Cristal | Rebote Prismático | aro de cristales, siete rebotes en el cielo y caída clavada |
 | OroReal | Juicio Estoico | salta fuera de cuadro, cae con columnas de luz, aros en tensión y estallido |
 
-**G** (o arriba en la cruceta, o el botón ULTI en táctil) con la carga llena. El panel de
-Studio tiene un botón ULTI que la llena y la lanza. Pegar y recibir golpes sube el atributo `UltCharge`
+### Segunda ulti: mucho movimiento
+
+![Las 6 ultis de movimiento](docs/ultis2.png)
+
+| Skin | Ulti | Qué pasa |
+|---|---|---|
+| Acero | Cortes Infinitos | la lanza al cielo, salta detrás y la cruza 22 veces vista desde arriba; caída en columna |
+| Magma | Último Aliento | brasa en el pecho, la arrolla 32 studs en carrera, zigzag aéreo y atardecer en siluetas |
+| Sombra | Caída del Dios | aparece a su espalda, patada al cielo, 11 rebotes entre rocas y baja como un meteoro |
+| Escarcha | Corte Relámpago | ocho cruces a ras de suelo, el mundo se queda en tinta y los cortes estallan a la vez |
+| Cristal | Galaxia Fracturada | carrera por el cielo, salto, 14 golpes entre estrellas, el aire se agrieta y túnel |
+| OroReal | Patada Relámpago | zigzag de rayos, patada al cielo, silencio, caída en diagonal, combo aéreo y remate |
+
+**G** lanza la primera y **H** la segunda (arriba y abajo en la cruceta, botones ULTI y ULTI 2
+en táctil) con la carga llena; comparten carga. El panel de Studio tiene un botón para cada una que
+la llena y la lanza. Pegar y recibir golpes sube el atributo `UltCharge`
 (0-100) del Player: úsalo para tu barra. No hace falta ninguna animación subida: las poses
 son código y sirven para R6 y R15.
 
@@ -40,19 +54,21 @@ son código y sirven para R6 y R15.
   visión, sujeta a los dos y aplica el daño a su hora. Al aire no gasta carga.
 - Durante la ulti ambos llevan el atributo `InUltimate`: son inmunes al combo. Haz que tus
   otros sistemas de daño y movimiento lo respeten.
-- El vuelo es solo visual: los `HumanoidRootPart` no se mueven, así nadie atraviesa el mapa.
+- El vuelo es solo visual: los `HumanoidRootPart` no se mueven, así nadie queda atascado en el mapa.
+  La imagen sí puede cruzar una pared cercana: las de movimiento recorren hasta 100 studs.
 
-Cada ulti es un ModuleScript de datos en `CombatVFX/Ultimates`:
+Cada ulti es un ModuleScript de datos en `CombatVFX/Ultimates` (`Magma` es la primera, `MagmaII` la segunda):
 
 | Campo | Qué es |
 |---|---|
-| `attacker`, `victim` | poses `{ t, pose, ease }`. Grados por articulación (`RA` 90 = brazo al frente, 180 = arriba), `RT` giro del cuerpo, `PS` desplazamiento en studs |
+| `attacker`, `victim` | poses `{ t, pose, ease }`. Grados por articulación (`RA` 90 = brazo al frente, 180 = arriba), `RT` giro del cuerpo, `YW` hacia dónde mira, `PS` desplazamiento en studs |
 | `shots` | planos de cámara: `at`, `from`/`to`, `look`/`lookTo`, `fov`, `roll` |
 | `screen` | `Void` (telón y siluetas), `Lines`, `Fill`, `Dim`, `Grade`, `Card` |
 | `beats` | capas de VFX, las mismas de las skins, más `Orbit`, `Ridge` y `Bolt` |
 | `hits` | daño y momento. Solo el último puede matar |
 
-`UltKit` trae poses base y efectos comunes. `Ultimates.Range` y `ChargePerDamage` regulan
+`UltKit` trae poses base y efectos comunes. Para moverse: `Kit.go` lleva a un actor a un punto,
+`Kit.rush` encadena cargas con recta y silueta, `Kit.run` es la zancada y `Kit.line` la recta de luz. `Ultimates.Range` y `ChargePerDamage` regulan
 el alcance y la carga.
 
 ## Estructura
@@ -63,7 +79,7 @@ ReplicatedStorage
 │  ├─ Weapons          tiempos, arcos, hitbox y daño de cada golpe
 │  ├─ Skins            registro + una skin por ModuleScript hijo
 │  │  └─ Acero, Cristal, Escarcha, Sombra, Magma, OroReal
-│  ├─ Ultimates        una ulti por skin; UltKit = poses y capas comunes
+│  ├─ Ultimates        dos ultis por skin; UltKit = poses y capas comunes
 │  ├─ Assets           ÚNICO sitio donde pegas IDs (texturas, sonidos, animaciones)
 │  ├─ Beats            soltada, viento, humo y escombro comunes a los remates
 │  ├─ Curves, Types

@@ -133,7 +133,8 @@ function UltLayers.Ridge(ctx: Context.Context, layer: Types.Layer)
 end
 
 -- Rayos quebrados: polilínea de Neon que se vuelve a sortear cada `every` segundos.
--- count, length, nodes, width, color, dur, every, jag, to (Vector3 en el marco: extremo fijo)
+-- count, length, nodes, width, color, dur, every, jag, to (Vector3 en el marco: extremo fijo),
+-- front (studs hacia la cámara: para que un núcleo oscuro no quede dentro del claro)
 function UltLayers.Bolt(ctx: Context.Context, layer: Types.Layer)
 	local base = Context.frame(ctx, layer, "impact")
 	if not base then
@@ -178,8 +179,8 @@ function UltLayers.Bolt(ctx: Context.Context, layer: Types.Layer)
 					local side = delta:Cross(toCamera)
 					side = if side.Magnitude < 1e-3 then Vector3.xAxis else side.Unit
 					local axis = if delta.Magnitude < 1e-3 then Vector3.yAxis else delta.Unit
-					local w = width * (1.15 - n / nodes)
-					Shapes.place(shape, CFrame.fromMatrix(previous + delta / 2, side, axis), Vector3.new(w, delta.Magnitude + w, w * 0.4) / 2)
+					local w = if nodes == 1 then width else width * (1.15 - n / nodes)
+					Shapes.place(shape, CFrame.fromMatrix(previous + delta / 2 - toCamera * (layer.front or 0), side, axis), Vector3.new(w, delta.Magnitude + w, w * 0.4) / 2)
 					previous = point
 				end
 			end

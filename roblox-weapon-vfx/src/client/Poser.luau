@@ -101,7 +101,8 @@ function Poser.apply(rig: Rig, pose: Pose)
 		local move = CFrame.Angles(r.X * DEG, r.Y * DEG, r.Z * DEG)
 		local shift = pose.PS :: Vector3?
 		if channel == "RT" and shift then
-			move = CFrame.new(shift) * move
+			-- YW gira el cuerpo entero antes de inclinarlo: sirve para correr en cualquier dirección.
+			move = CFrame.new(shift) * CFrame.Angles(0, (pose.YW or Vector3.zero).Y * DEG, 0) * move
 		end
 		-- El Transform vive en los ejes de C0 (en R6 están girados): se cambia de base.
 		joint.object.Transform = joint.turn:Inverse() * move * joint.turn

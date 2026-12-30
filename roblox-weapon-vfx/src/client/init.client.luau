@@ -81,14 +81,18 @@ ContextActionService:BindAction("CombatVFX_Attack", function(_, state: Enum.User
 end, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonX)
 ContextActionService:SetTitle("CombatVFX_Attack", "M1")
 
--- G (o arriba en la cruceta). El servidor decide si hay carga y a quién alcanza.
-ContextActionService:BindAction("CombatVFX_Ultimate", function(_, state: Enum.UserInputState)
-	if state == Enum.UserInputState.Begin and (player:GetAttribute("UltCharge") or 0) :: number >= Ultimates.MaxCharge then
-		UltimateRequest:FireServer()
-	end
-	return Enum.ContextActionResult.Pass
-end, true, Enum.KeyCode.G, Enum.KeyCode.DPadUp)
-ContextActionService:SetTitle("CombatVFX_Ultimate", "ULTI")
+-- G y H (o arriba y abajo en la cruceta). El servidor decide si hay carga y a quién alcanza.
+local function bindUltimate(name: string, slot: number, title: string, ...: Enum.KeyCode)
+	ContextActionService:BindAction(name, function(_, state: Enum.UserInputState)
+		if state == Enum.UserInputState.Begin and (player:GetAttribute("UltCharge") or 0) :: number >= Ultimates.MaxCharge then
+			UltimateRequest:FireServer(slot)
+		end
+		return Enum.ContextActionResult.Pass
+	end, true, ...)
+	ContextActionService:SetTitle(name, title)
+end
+bindUltimate("CombatVFX_Ultimate", 1, "ULTI", Enum.KeyCode.G, Enum.KeyCode.DPadUp)
+bindUltimate("CombatVFX_Ultimate2", 2, "ULTI 2", Enum.KeyCode.H, Enum.KeyCode.DPadDown)
 
 UltimateFX.OnClientEvent:Connect(function(attacker: Model?, victim: Model?, ultId: string, stage: CFrame, startedAt: number)
 	if attacker and victim then

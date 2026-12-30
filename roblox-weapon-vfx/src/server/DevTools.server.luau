@@ -27,9 +27,9 @@ end)
 local fillUlt = Instance.new("RemoteEvent")
 fillUlt.Name = "DevUltimate"
 fillUlt.Parent = equip.Parent
-fillUlt.OnServerEvent:Connect(function(player: Player)
+fillUlt.OnServerEvent:Connect(function(player: Player, slot: any)
 	player:SetAttribute("UltCharge", Ultimates.MaxCharge)
-	UltimateService.try(player)
+	UltimateService.try(player, slot)
 end)
 
 local function spawnDummy(position: Vector3)
