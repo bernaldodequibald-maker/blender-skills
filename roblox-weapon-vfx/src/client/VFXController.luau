@@ -20,6 +20,7 @@ local Weapons = require(Shared:WaitForChild("Weapons"))
 local CameraFX = require(script.Parent.CameraFX)
 local Hitstop = require(script.Parent.Hitstop)
 local Layers = require(script.Parent.Layers)
+local MotionController = require(script.Parent.MotionController)
 local Quality = require(script.Parent.Quality)
 local ShapeMath = require(script.Parent.ShapeMath)
 local Shapes = require(script.Parent.Shapes)
@@ -86,7 +87,9 @@ function VFXController.swing(info: Types.SwingInfo)
 	if info.step == 1 then
 		fighter.state.suspended = {} -- lo viejo caduca solo
 	end
-	local tl = Timeline.new(math.clamp(info.elapsed or 0, 0, MAX_LATE))
+	local late = math.clamp(info.elapsed or 0, 0, MAX_LATE)
+	MotionController.swing(info.character, info.weaponId, info.step, late)
+	local tl = Timeline.new(late)
 	fighter.tl = tl
 	local ctx = newContext(info, tl, isMine(info.character))
 	if not ctx then
@@ -125,8 +128,10 @@ local function playCamera(info: Types.HitInfo, ctx: Layers.Context, spec: Types.
 	ctx.tl:at(ctx.tl.clock + 0.017, function()
 		ctx.tl:freeze(stop)
 		Hitstop.apply(attacker, stop)
+		MotionController.freeze(attacker, stop)
 		for _, model in info.victims do
 			Hitstop.apply(model, stop)
+			MotionController.freeze(model, stop)
 		end
 	end)
 
@@ -157,6 +162,12 @@ function VFXController.hit(info: Types.HitInfo)
 	local current = fighter.tl
 	local tl = if fighter.seq == info.seq and current then current else Timeline.new(0)
 	fighter.landed = fighter.landed or fighter.seq == info.seq
+
+	if first then
+		for i, victim in info.victims do
+			MotionController.react(victim, info.character, info.weaponId, info.step, i)
+		end
+	end
 
 	local skin = Skins.get(info.skinId)
 	local targets = math.min(#info.positions, MAX_VICTIMS[Quality.level()])
@@ -197,6 +208,7 @@ function VFXController.hit(info: Types.HitInfo)
 end
 
 function VFXController.cancel(character: Model)
+	MotionController.stop(character)
 	local fighter = fighters[character]
 	if fighter and fighter.tl then
 		fighter.tl:cancel()

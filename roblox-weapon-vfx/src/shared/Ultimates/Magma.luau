@@ -37,22 +37,28 @@ return {
 	hits = { { at = 1.75, damage = 6 }, { at = 2.3, damage = 6 }, { at = 2.85, damage = 6 }, { at = SUN + 0.05, damage = 30 } },
 	attacker = {
 		{ t = 0, pose = Kit.IDLE },
-		-- Alza el arma; el fuego sube por ella.
-		{ t = 0.35, pose = Kit.with(Kit.IDLE, { RA = V(-30, 0, 20), HD = V(-10, 0, 0) }) },
-		{ t = 0.7, pose = Kit.with(Kit.IDLE, { RA = V(100, 0, 0), LA = V(-20, 0, -25), RE = V(10, 0, 0), LE = V(62, 0, 0), RK = V(-26, 0, 0), HD = V(18, 0, 0), RT = V(6, 0, 0), RL = V(14, 0, 12), LL = V(-14, 0, -12) }), ease = "Out" },
-		{ t = 1.4, pose = Kit.with(Kit.IDLE, { RA = V(106, 0, 4), LA = V(-24, 0, -30), HD = V(20, 0, 0), RT = V(8, 0, 0), RL = V(16, 0, 14), LL = V(-16, 0, -14) }), ease = "Linear" },
-		{ t = 1.62, pose = Kit.with(Kit.CROUCH, { RA = V(80, 0, 80), LA = V(60, 0, -60), RT = V(-10, -50, 0) }) },
-		{ t = 2.05, pose = Kit.with(Kit.CROUCH, { RA = V(88, 0, 80), LA = V(20, 0, -80), RT = V(-10, 340, 0), PS = V(0, -0.5, -1) }), ease = "InOut" },
-		{ t = 2.2, pose = Kit.with(Kit.CROUCH, { RA = V(88, 0, 85), LA = V(20, 0, -80), RT = V(-10, 350, 0), PS = V(0, -0.3, -1) }), ease = "Linear" },
-		{ t = 2.6, pose = Kit.with(Kit.FLOAT, { RA = V(70, 0, 80), LA = V(20, 0, -80), RT = V(-8, 720, 0), HD = V(0, 0, 0), PS = V(0, 1.4, -1.5) }), ease = "InOut" },
-		{ t = 2.75, pose = Kit.with(Kit.FLOAT, { RA = V(70, 0, 85), LA = V(20, 0, -80), RT = V(-8, 735, 0), HD = V(0, 0, 0), PS = V(0, 1.6, -1.5) }), ease = "Linear" },
-		{ t = 3.2, pose = Kit.with(Kit.IDLE, { RA = V(150, 0, 20), LA = V(20, 0, -70), RT = V(6, 1080, 0), PS = V(0, 0, -1.5) }), ease = "InOut" },
-		-- Se recoge con el arma al cinto.
-		{ t = 3.55, pose = Kit.with(Kit.CROUCH, { RA = V(35, 0, -40), LA = V(50, 0, 30), RE = V(72, 0, 0), LE = V(84, 0, 0), WS = V(-20, 20, 0), RT = V(-34, 1045, 0), HD = V(-10, 20, 0), PS = V(0, -1.2, -1.5) }), ease = "Out" },
-		{ t = SUN - 0.06, pose = Kit.with(Kit.CROUCH, { RA = V(28, 0, -48), LA = V(46, 0, 34), RE = V(84, 0, 0), LE = V(92, 0, 0), WS = V(-26, 26, 0), RT = V(-40, 1035, 0), HD = V(-10, 25, 0), PS = V(0, -1.35, -1.5) }), ease = "Linear" },
-		{ t = SUN + 0.08, pose = Kit.with(Kit.IDLE, { RA = V(120, 0, 60), LA = V(-30, 0, -70), RT = V(4, 1150, 0), RL = V(26, 0, 16), LL = V(-26, 0, -16), PS = V(0, -0.4, -1.5) }), ease = "Out" },
-		{ t = 7, pose = Kit.with(Kit.IDLE, { RA = V(110, 0, 66), LA = V(-34, 0, -60), RT = V(2, 1156, 0), RL = V(28, 0, 16), LL = V(-28, 0, -16), PS = V(0, -0.4, -1.5) }), ease = "Linear" },
-		{ t = 7.8, pose = Kit.with(Kit.IDLE, { RT = V(0, 1080, 0) }) },
+		-- Alza el arma desde el suelo; el fuego sube por ella.
+		{ t = 0.36, pose = Kit.with(Kit.SUMO, { RA = V(-40, 0, 34), RE = V(30, 0, 0), LA = V(60, 0, -20), WS = V(-34, -24, 0), HD = V(30, 24, 0) }), ease = "Out" },
+		{ t = 0.68, pose = Kit.with(Kit.ROAR, { RA = V(176, 0, 8), RE = V(4, 0, 0), RW = V(-70, 0, 0), LA = V(-40, 0, -56), WS = V(26, 14, 0), HD = V(40, 0, 0) }), ease = "In" },
+		{ t = 1.36, pose = Kit.with(Kit.ROAR, { RA = V(180, 0, 10), RE = V(8, 0, 0), RW = V(-74, 0, 0), LA = V(-46, 0, -60), WS = V(34, 14, 0), HD = V(44, 0, 0) }), ease = "Linear" },
+		-- Tres molinetes que suben; entre uno y otro, se frena y carga.
+		{ t = 1.6, pose = Kit.with(Kit.WIND, { RT = V(-20, -70, 0) }), ease = "Out" },
+		{ t = 1.98, pose = Kit.with(Kit.CUT, { RA = V(74, 0, 92), LA = V(30, 0, -88), LE = V(16, 0, 0), RT = V(-12, 330, 0), WS = V(-16, 20, 0), PS = V(0, 0, -1.2) }), ease = "InOut" },
+		{ t = 2.16, pose = Kit.with(Kit.CUT, { RA = V(74, 0, 92), LA = V(30, 0, -88), LE = V(16, 0, 0), RT = V(-10, 350, 0), WS = V(-20, -50, 0), PS = V(0, 0, -1.2) }), ease = "Out" },
+		{ t = 2.52, pose = Kit.with(Kit.CUT, { RA = V(74, 0, 92), LA = V(30, 0, -88), LE = V(16, 0, 0), RT = V(-8, 700, 14), WS = V(-10, 30, 0), RL = V(96, 0, 10), RK = V(-110, 0, 0), PS = V(0, 2.4, -1.5) }), ease = "InOut" },
+		{ t = 2.7, pose = Kit.with(Kit.CUT, { RA = V(74, 0, 92), LA = V(30, 0, -88), LE = V(16, 0, 0), RT = V(-8, 720, -14), WS = V(-20, -50, 0), RL = V(96, 0, 10), RK = V(-110, 0, 0), PS = V(0, 3, -1.5) }), ease = "Out" },
+		{ t = 3.1, pose = Kit.with(Kit.LAND, { RT = V(-20, 1090, 0), PS = V(0, 0, -1.5) }), ease = "In" },
+		-- Se recoge hasta el suelo con el arma detrás.
+		{ t = 3.5, pose = Kit.with(Kit.WIND, { RT = V(-34, 1010, 0), WS = V(-34, -40, 0), PS = V(0, 0, -0.9) }), ease = "InOut" },
+		{ t = SUN - 0.08, pose = Kit.with(Kit.WIND, { RT = V(-44, 996, 0), WS = V(-44, -60, 0), RA = V(-92, 0, 50), RE = V(84, 0, 0), HD = V(30, 80, 0), PS = V(0, 0, -0.5) }), ease = "Linear" },
+		{ t = SUN + 0.06, pose = Kit.with(Kit.THROUGH, { RA = V(140, 0, -20), RT = V(10, 1120, 0), WS = V(22, 50, 0), HD = V(30, -40, 0), PS = V(0, 0.8, -2.4) }), ease = "In" },
+		{ t = SUN + 0.5, pose = Kit.with(Kit.SPREAD, { RA = V(120, 0, 80), LA = V(-20, 0, -80), RT = V(12, 1450, 0), WS = V(26, 0, 0), PS = V(0, 4, -1.6) }), ease = "Out" },
+		-- Cae derrapando y clava la hoja para frenarse.
+		{ t = SUN + 1, pose = Kit.with(Kit.LAND, { RT = V(-24, 1440, 0), PS = V(0, 0, 0.4) }), ease = "In" },
+		{ t = SUN + 1.9, pose = Kit.with(Kit.LAND, { RT = V(-20, 1440, 0), RA = V(46, 0, 20), RE = V(30, 0, 0), RW = V(-50, 0, 0), LA = V(-20, 0, -30), LE = V(60, 0, 0), PS = V(0, 0, 0.9) }), ease = "Out" },
+		{ t = 6.8, pose = Kit.with(Kit.LAND, { RT = V(-16, 1440, 0), RA = V(48, 0, 20), RE = V(34, 0, 0), RW = V(-50, 0, 0), LA = V(-20, 0, -30), LE = V(64, 0, 0), PS = V(0, 0, 0.9) }), ease = "Linear" },
+		{ t = 7.3, pose = Kit.with(Kit.ROAR, { RT = V(6, 1440, 0), RA = V(-40, 0, 60), PS = V(0, 0, 0.4) }), ease = "InOut" },
+		{ t = 7.8, pose = Kit.with(Kit.IDLE, { RT = V(0, 1440, 0) }) },
 	},
 	victim = {
 		{ t = 0, pose = Kit.IDLE },

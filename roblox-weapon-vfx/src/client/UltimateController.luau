@@ -16,6 +16,7 @@ local Ultimates = require(Shared:WaitForChild("Ultimates"))
 
 local CameraFX = require(script.Parent.CameraFX)
 local Layers = require(script.Parent.Layers)
+local MotionController = require(script.Parent.MotionController)
 local Poser = require(script.Parent.Poser)
 local Quality = require(script.Parent.Quality)
 local ScreenFX = require(script.Parent.ScreenFX)
@@ -26,7 +27,7 @@ local World = require(script.Parent.World)
 
 local UltimateController = {}
 
-type Actor = { model: Model, root: BasePart, rig: Poser.Rig, keys: { Types.PoseKey }, pose: Poser.Pose }
+type Actor = { model: Model, root: BasePart, rig: Poser.Rig, keys: { Types.PoseKey }, pose: Poser.Pose, motion: Poser.Motion }
 type Scene = {
 	spec: Types.Ultimate,
 	tl: Timeline.Timeline,
@@ -36,6 +37,7 @@ type Scene = {
 	mine: boolean,
 }
 
+local rng = Random.new()
 local scenes: { [Model]: Scene } = {}
 local camera: { scene: Scene, kind: Enum.CameraType, fov: number }? = nil
 
@@ -45,7 +47,7 @@ local function actor(model: Model, keys: { Types.PoseKey }): Actor?
 		return nil
 	end
 	local resolved = Poser.resolve(keys)
-	return { model = model, root = root, rig = Poser.rig(model), keys = resolved, pose = resolved[1].pose }
+	return { model = model, root = root, rig = Poser.rig(model), keys = resolved, pose = resolved[1].pose, motion = Poser.motion() }
 end
 
 -- Dónde se VE el torso (el root real está quieto y anclado).
@@ -193,9 +195,15 @@ end)
 -- PreSimulation corre después del Animator: lo que se escribe aquí es lo que se ve.
 RunService.PreSimulation:Connect(function()
 	for _, scene in scenes do
-		for _, a in { scene.attacker, scene.victim } do
-			a.pose = Poser.sample(a.keys, scene.tl.clock)
-			Poser.apply(a.rig, a.pose)
+		for i, a in { scene.attacker, scene.victim } do
+			a.pose = Poser.live(a.motion, a.keys, scene.tl.clock)
+			local shown = a.pose
+			if scene.tl.frozen > 0 then -- hitstop: todo quieto, pero la víctima vibra
+				local shake = if i == 2 then 0.16 else 0.03
+				shown = table.clone(shown)
+				shown.PS += rng:NextUnitVector() * shake
+			end
+			Poser.apply(a.rig, shown, nil, nil, a.motion.smear)
 		end
 	end
 end)
@@ -221,6 +229,8 @@ end
 function UltimateController.play(info: Types.UltInfo)
 	local spec = Ultimates.get(info.skinId)
 	UltimateController.cancel(info.attacker)
+	MotionController.stop(info.attacker, true)
+	MotionController.stop(info.victim, true)
 	local attacker, victim = actor(info.attacker, spec.attacker), actor(info.victim, spec.victim)
 	if not attacker or not victim then
 		return

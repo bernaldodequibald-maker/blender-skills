@@ -1,4 +1,5 @@
--- Ultis: reglas del servidor y limpieza del cliente. Uso: lune run tests/ultis [R15]
+-- Ultis: reglas del servidor y limpieza del cliente. Uso: lune run tests/ultis [R6|R15] [1|2]
+-- Con 1 o 2 el cliente prueba solo esa mitad: así check.sh las reparte.
 local process = require("@lune/process")
 local Env = require("./env")
 local Vector3, CFrame, Enum = Env.roblox.Vector3, Env.roblox.CFrame, Env.roblox.Enum
@@ -101,6 +102,12 @@ check("si cae el atacante, se corta y suelta a la víctima", count("UltimateStop
 heal()
 
 print("Ultis: cliente")
+local half = tonumber(process.args[2])
+if half then
+	local mine = {}
+	for i, id in ids do if i % 2 == half - 1 then table.insert(mine, id) end end
+	ids = mine
+end
 Env.require(Env.client)
 local Ultimate = Env.require(Env.client.UltimateController)
 local Timeline = Env.require(Env.client.Timeline)

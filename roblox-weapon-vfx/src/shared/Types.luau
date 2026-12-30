@@ -106,6 +106,7 @@ export type PoseKey = {
 	-- X+ levanta un brazo o pierna hacia delante. PS desplaza el cuerpo, en studs.
 	pose: { [string]: Vector3 },
 	ease: string?, -- "InOut" (por defecto) | "Out" | "In" | "Linear" | "Hold"
+	cut: boolean?, -- lo marca Poser.resolve: salto de plano
 }
 
 export type Shot = {

@@ -103,6 +103,20 @@ Kit.CUT = pose({ RA = V(70, 0, 88), RE = V(12, 0, 0), RW = V(-62, 0, 0), LA = V(
 Kit.SPREAD = pose({ RA = V(6, 0, 86), RE = V(14, 0, 0), RW = V(10, 0, 0), LA = V(6, 0, -86), LE = V(14, 0, 0), RL = V(4, 0, 6), RK = V(-14, 0, 0), RF = V(-34, 0, 0), LL = V(26, 0, -6), LK = V(-58, 0, 0), LF = V(-34, 0, 0), WS = V(8, 0, 0), HD = V(-14, 0, 0) })
 -- Encogido contra una pared o una roca, listo para saltar.
 Kit.CLING = pose({ RA = V(40, 0, 40), RE = V(30, 0, 0), LA = V(-30, 0, -46), LE = V(50, 0, 0), RL = V(112, 0, 16), RK = V(-128, 0, 0), RF = V(18, 0, 0), LL = V(84, 0, -18), LK = V(-124, 0, 0), LF = V(18, 0, 0), WS = V(-26, 0, 0), HD = V(38, 0, 0), RT = V(-24, 0, 0) })
+-- Exageradas, para cargar y rematar. SUMO: sentadilla ancha que reúne fuerza.
+Kit.SUMO = pose({ RA = V(24, 0, 62), RE = V(92, 0, 0), RW = V(-10, 0, 0), LA = V(24, 0, -62), LE = V(92, 0, 0), RL = V(58, 0, 46), RK = V(-96, 0, 0), RF = V(30, 0, 0), LL = V(58, 0, -46), LK = V(-96, 0, 0), LF = V(30, 0, 0), WS = V(-22, 0, 0), HD = V(26, 0, 0), RT = V(-8, 0, 0) })
+-- El pecho se abre y los brazos se van atrás: grito.
+Kit.ROAR = pose({ RA = V(-52, 0, 48), RE = V(38, 0, 0), RW = V(20, 0, 0), LA = V(-52, 0, -48), LE = V(38, 0, 0), RL = V(26, 0, 26), RK = V(-40, 0, 0), LL = V(-24, 0, -26), LK = V(-26, 0, 0), WS = V(32, 0, 0), HD = V(38, 0, 0), RT = V(10, 0, 0) })
+-- Hecho una bola, para girar en el aire.
+Kit.TUCK = pose({ RA = V(74, 0, -14), RE = V(96, 0, 0), LA = V(74, 0, 14), LE = V(96, 0, 0), RL = V(118, 0, 6), RK = V(-132, 0, 0), LL = V(112, 0, -6), LK = V(-128, 0, 0), WS = V(-44, 0, 0), HD = V(-30, 0, 0) })
+-- Arma cargada hasta detrás de la espalda, todo el cuerpo retorcido.
+Kit.WIND = pose({ RA = V(-72, 0, 48), RE = V(62, 0, 0), RW = V(30, 0, 0), LA = V(92, 0, 22), LE = V(58, 0, 0), RL = V(-22, 0, 26), RK = V(-72, 0, 0), RF = V(26, 0, 0), LL = V(78, 0, -14), LK = V(-86, 0, 0), LF = V(12, 0, 0), WS = V(-20, -58, 0), RT = V(-14, -34, 0), HD = V(18, 74, 0) })
+-- Arma arriba, espalda en arco: antes de clavarla.
+Kit.HEAVE = pose({ RA = V(198, 0, 12), RE = V(66, 0, 0), RW = V(20, 0, 0), LA = V(194, 0, -12), LE = V(70, 0, 0), RL = V(-34, 0, 12), RK = V(-88, 0, 0), RF = V(-30, 0, 0), LL = V(22, 0, -12), LK = V(-104, 0, 0), LF = V(-30, 0, 0), WS = V(34, 0, 0), HD = V(-14, 0, 0), RT = V(-4, 0, 0) })
+-- Aterriza a tres apoyos: mano y rodilla en el suelo, el arma abierta detrás.
+Kit.LAND = pose({ RA = V(-58, 0, 66), RE = V(12, 0, 0), RW = V(-20, 0, 0), LA = V(76, 0, -8), LE = V(4, 0, 0), RL = V(104, 0, 22), RK = V(-122, 0, 0), RF = V(14, 0, 0), LL = V(8, 0, -28), LK = V(-68, 0, 0), LF = V(-24, 0, 0), WS = V(-34, 12, 0), HD = V(44, 0, 0), RT = V(-26, 0, 0) })
+-- Final del tajo: zancada larguísima, el arma ya pasó al otro lado.
+Kit.THROUGH = pose({ RA = V(74, 0, -62), RE = V(8, 0, 0), RW = V(-66, 0, 0), LA = V(-64, 0, -58), LE = V(34, 0, 0), RL = V(76, 0, 10), RK = V(-86, 0, 0), RF = V(10, 0, 0), LL = V(-62, 0, -14), LK = V(-8, 0, 0), LF = V(-30, 0, 0), WS = V(-26, 52, 0), RT = V(-20, 22, 0), HD = V(34, -62, 0) })
 
 export type Move = { keys: { any }, spot: Vector3, yaw: number, victim: boolean }
 

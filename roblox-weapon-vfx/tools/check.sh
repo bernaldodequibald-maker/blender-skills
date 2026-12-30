@@ -7,13 +7,14 @@ map="$(mktemp)"
 rojo sourcemap default.project.json -o "$map" >/dev/null
 luau-lsp analyze --definitions="$GLOBAL_TYPES" --sourcemap="$map" src
 echo "tipos: OK"
-# Las baterías no comparten nada: van a la vez. Las ultis se prueban en R6 y en R15.
-log="$(mktemp)"
-lune run tests/ultis >"$log" 2>&1 & ultis=$!
-lune run tests/ultis R15 >"$log.r15" 2>&1 & r15=$!
+# Las baterías no comparten nada: van a la vez. Las ultis, en R6 y en R15, por mitades.
+log="$(mktemp -d)"
+pids=()
+for rig in R6 R15; do for half in 1 2; do
+  lune run tests/ultis "$rig" "$half" >"$log/$rig.$half" 2>&1 & pids+=($!)
+done; done
 code=0
 lune run tests/run || code=1
-wait "$ultis" || code=1
-wait "$r15" || code=1
-cat "$log" "$log.r15"
+for pid in "${pids[@]}"; do wait "$pid" || code=1; done
+cat "$log"/*
 exit "$code"

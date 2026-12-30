@@ -1,5 +1,6 @@
 -- lune run tests/film <carpeta> <Skin> [Arma]  : combo completo a 30 fps para tools/preview/film.js
 -- lune run tests/film <carpeta> <Skin> ULTI    : su ulti, con poses, cámara y pantalla
+--   Con un cuarto argumento CUERPO: de cerca, de lado y sin efectos, para revisar poses.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -8,6 +9,7 @@ local V3, CF = Env.roblox.Vector3, Env.roblox.CFrame
 
 local out, skinId, weaponId = process.args[1], process.args[2], process.args[3] or "Espada"
 local isUlt = weaponId == "ULTI"
+local bare = process.args[4] == "CUERPO"
 Env.rig = "R15"
 local me = Env.newPlayer("Yo", V3.new(0, 3, 0))
 local foe = Env.newPlayer("Rival", V3.new(0, 3, if isUlt then -6 else -5))
@@ -16,8 +18,8 @@ if isUlt then -- el servidor los deja cara a cara
 	foe.Character.HumanoidRootPart.CFrame = CF.new(0, 3, -6, -1, 0, 0, 0, 1, 0, 0, 0, -1)
 end
 do -- a mano: el lookAt de Lune no coincide con el de Roblox
-	local eye = V3.new(9, 9.5, 19)
-	local back = (eye - V3.new(0, 4.5, -4)).Unit
+	local eye = if bare then V3.new(8.5, 5, 3.5) else V3.new(9, 9.5, 19)
+	local back = (eye - (if bare then V3.new(0, 3.2, -2.2) else V3.new(0, 4.5, -4))).Unit
 	local right = V3.yAxis:Cross(back).Unit
 	Env.camera.CFrame = CF.fromMatrix(eye, right, back:Cross(right), back)
 end
@@ -117,6 +119,17 @@ local function snap()
 	local grade = Lighting:FindFirstChild("CombatVFX_Grade")
 	if grade and grade.Enabled then
 		shot.grade = { b = grade.Brightness, c = grade.Contrast, s = grade.Saturation, tint = rgb(grade.TintColor) }
+	end
+	if bare then
+		shot.parts, shot.beams, shot.emits, shot.lights, shot.fills, shot.gui, shot.grade = {}, {}, {}, {}, {}, nil, nil
+		shot.sun = 1
+		if isUlt then -- sigue al atacante de lado
+			local at = me.Character:FindFirstChild("UpperTorso").Position
+			local eye = V3.new(at.X + 8, math.max(at.Y + 1.5, 2), at.Z + 3)
+			local back = (eye - at - V3.new(0, 0, -1.5)).Unit
+			local right = V3.yAxis:Cross(back).Unit
+			shot.cam, shot.fov = comps(CF.fromMatrix(eye, right, back:Cross(right), back)), 70
+		end
 	end
 	table.insert(frames, shot)
 end

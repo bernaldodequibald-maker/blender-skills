@@ -291,6 +291,7 @@ function Env.character(name, position)
 		m.Part0, m.Part1 = model:FindFirstChild(j[2]), model:FindFirstChild(j[3])
 		m.Parent = m.Part0
 	end
+	model:FindFirstChild("HumanoidRootPart").AssemblyLinearVelocity = Vector3.zero -- sin esto Lune falla al leerla
 	local humanoid = Instance.new("Humanoid")
 	humanoid.Health = 100
 	humanoid.RigType = Enum.HumanoidRigType[Env.rig]

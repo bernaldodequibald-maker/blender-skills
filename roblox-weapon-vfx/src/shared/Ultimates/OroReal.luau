@@ -25,17 +25,27 @@ return {
 	hits = { { at = LAND, damage = 10 }, { at = BOOM, damage = 38 } },
 	attacker = {
 		{ t = 0, pose = Kit.IDLE },
-		{ t = 0.3, pose = Kit.with(Kit.CROUCH, { RA = V(-50, 0, 20), LA = V(-50, 0, -20), RT = V(-40, 0, 0), PS = V(0, -1.4, 0) }), ease = "Out" },
-		{ t = JUMP, pose = Kit.with(Kit.CROUCH, { RA = V(-55, 0, 20), LA = V(-55, 0, -20), RT = V(-42, 0, 0), PS = V(0, -1.5, 0) }), ease = "Linear" },
-		{ t = JUMP + 0.45, pose = Kit.with(Kit.FLOAT, { RA = V(170, 0, 10), LA = V(-20, 0, -40), RT = V(0, 180, 0), HD = V(0, 0, 0), PS = V(0, 70, 0) }), ease = "Linear" },
-		{ t = 1.45, pose = Kit.with(Kit.FLOAT, { RA = V(170, 0, 10), LA = V(150, 0, -10), RT = V(-20, 360, 0), HD = V(-10, 0, 0), PS = V(0, 74, -2.6) }), ease = "Out" },
-		{ t = LAND, pose = Kit.with(Kit.CROUCH, { RA = V(50, 0, -8), LA = V(-60, 0, -40), RE = V(8, 0, 0), LE = V(30, 0, 0), WS = V(-26, 14, 0), RT = V(-36, 360, 0), HD = V(20, 0, 0), PS = V(0, -1.3, -2.6) }), ease = "In" },
-		{ t = 2.2, pose = Kit.with(Kit.CROUCH, { RA = V(56, 0, -8), LA = V(-55, 0, -40), RT = V(-30, 360, 0), HD = V(16, 0, 0), PS = V(0, -1.2, -2.6) }) },
-		-- Se yergue despacio, un brazo al frente.
-		{ t = BOOM - 0.12, pose = Kit.with(Kit.IDLE, { RA = V(92, 0, 0), LA = V(-12, 0, -14), RE = V(8, 0, 0), RW = V(30, 0, 0), LE = V(64, 0, 0), RT = V(0, 350, 0), HD = V(0, 10, 0), PS = V(0, 0, -1.8) }) },
-		{ t = BOOM, pose = Kit.with(Kit.IDLE, { RA = V(100, 0, 50), LA = V(-12, 0, -30), RE = V(4, 0, 0), RW = V(20, 0, 0), LE = V(76, 0, 0), WS = V(4, -26, 0), RT = V(4, 390, 0), HD = V(0, -20, 0), PS = V(0, 0, -1.8) }), ease = "In" },
-		{ t = 6.2, pose = Kit.with(Kit.IDLE, { RA = V(24, 0, 20), LA = V(-10, 0, -16), RT = V(0, 375, 0), HD = V(-6, 0, 0), PS = V(0, 0, -1.4) }) },
-		{ t = 7.1, pose = Kit.with(Kit.IDLE, { RT = V(0, 360, 0) }) },
+		{ t = 0.26, pose = Kit.with(Kit.SUMO, { RA = V(-70, 0, 34), LA = V(-70, 0, -34), RE = V(14, 0, 0), LE = V(14, 0, 0), WS = V(-44, 0, 0), HD = V(64, 0, 0) }), ease = "Out" },
+		{ t = JUMP, pose = Kit.with(Kit.SUMO, { RA = V(-84, 0, 36), LA = V(-84, 0, -36), RE = V(18, 0, 0), LE = V(18, 0, 0), WS = V(-52, 0, 0), HD = V(70, 0, 0) }), ease = "Linear" },
+		-- Despega estirado como una lanza.
+		{ t = JUMP + 0.09, pose = Kit.with(Kit.UPPER, { RL = V(-20, 0, 4), LL = V(-14, 0, -4), LK = V(-10, 0, 0), LF = V(-40, 0, 0), RF = V(-40, 0, 0), RA = V(178, 0, 6), LA = V(-30, 0, -16), HD = V(40, 0, 0), PS = V(0, 12, 0) }), ease = "In" },
+		{ t = JUMP + 0.45, pose = Kit.with(Kit.UPPER, { RL = V(-20, 0, 4), LL = V(60, 0, -4), RT = V(0, 220, 0), PS = V(0, 70, 0) }), ease = "Linear" },
+		-- Voltereta en lo más alto y cae en picado.
+		{ t = 1.12, pose = Kit.with(Kit.TUCK, { RT = V(-300, 360, 0), PS = V(0, 76, -1) }), ease = "Out" },
+		{ t = 1.45, pose = Kit.with(Kit.HEAVE, { RT = V(-340, 360, 0), PS = V(0, 74, -2.6) }), ease = "Linear" },
+		{ t = LAND, pose = Kit.with(Kit.LAND, { RA = V(62, 0, -4), RE = V(4, 0, 0), LA = V(-60, 0, -60), LE = V(20, 0, 0), WS = V(-50, 20, 0), RT = V(-392, 360, 0), PS = V(0, 0, -2.6) }), ease = "In" },
+		{ t = 2.3, pose = Kit.with(Kit.LAND, { RA = V(60, 0, -4), RE = V(14, 0, 0), LA = V(-56, 0, -56), LE = V(26, 0, 0), WS = V(-44, 18, 0), RT = V(-388, 360, 0), PS = V(0, 0, -2.6) }), ease = "Linear" },
+		-- Se yergue y carga la palma entera.
+		{ t = 2.75, pose = Kit.with(Kit.STAND, { RT = V(-360, 350, 0), WS = V(14, 0, 0), HD = V(16, 0, 0), RA = V(-20, 0, 34), LA = V(-20, 0, -34), PS = V(0, 0, -1.8) }), ease = "InOut" },
+		{ t = BOOM - 0.1, pose = Kit.with(Kit.WIND, { RT = V(-376, 330, 0), RE = V(110, 0, 0), PS = V(0, 0, -0.8) }), ease = "Out" },
+		{ t = BOOM, pose = Kit.with(Kit.PUNCH, { RT = V(-382, 380, 0), WS = V(-16, 54, 0), RW = V(60, 0, 0), PS = V(0, 0, -2.8) }), ease = "In" },
+		{ t = BOOM + 0.3, pose = Kit.with(Kit.PUNCH, { RT = V(-384, 388, 0), WS = V(-18, 60, 0), RW = V(66, 0, 0), PS = V(0, 0, -3) }), ease = "Linear" },
+		-- El retroceso lo arrastra hacia atrás.
+		{ t = BOOM + 0.75, pose = Kit.with(Kit.ROAR, { RT = V(-344, 360, 0), RA = V(110, 0, 60), RE = V(16, 0, 0), PS = V(0, 0, 0.6) }), ease = "Out" },
+		{ t = BOOM + 1.2, pose = Kit.with(Kit.LAND, { RT = V(-382, 360, 0), PS = V(0, 0, 1.8) }), ease = "InOut" },
+		{ t = 5.6, pose = Kit.with(Kit.LAND, { RT = V(-378, 360, 0), PS = V(0, 0, 1.8) }), ease = "Linear" },
+		{ t = 6.3, pose = Kit.with(Kit.STAND, { RT = V(-360, 360, 0), WS = V(10, 0, 0), HD = V(-8, 22, 0), RA = V(-14, 0, 34), PS = V(0, 0, 1) }), ease = "InOut" },
+		{ t = 7.1, pose = Kit.with(Kit.IDLE, { RT = V(-360, 360, 0) }) },
 	},
 	victim = {
 		{ t = 0, pose = Kit.IDLE },

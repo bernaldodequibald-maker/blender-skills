@@ -38,18 +38,28 @@ return {
 	hits = { { at = 2.6, damage = 7 }, { at = 3, damage = 7 }, { at = FALL, damage = 34 } },
 	attacker = {
 		{ t = 0, pose = Kit.IDLE },
-		{ t = 0.4, pose = Kit.with(Kit.CROUCH, { RA = V(70, 0, -18), LA = V(70, 0, 18), RE = V(50, 0, 0), LE = V(50, 0, 0), RT = V(-10, 0, 0), HD = V(-6, 0, 0) }), ease = "Out" },
-		{ t = FLASH - 0.05, pose = Kit.with(Kit.CROUCH, { RA = V(80, 0, -10), LA = V(80, 0, 10), RE = V(78, 0, 0), LE = V(78, 0, 0), WS = V(-26, 0, 0), RT = V(-16, 0, 0), PS = V(0, -1.1, 0.4) }), ease = "Linear" },
-		{ t = FLASH + 0.1, pose = Kit.with(Kit.IDLE, { RA = V(60, 0, 75), LA = V(60, 0, -75), RT = V(16, 0, 0), HD = V(20, 0, 0), PS = V(0, 0.4, 0) }), ease = "Out" },
-		{ t = 2.45, pose = Kit.with(Kit.IDLE, { RA = V(-50, 0, 30), LA = V(60, 0, 0), RE = V(104, 0, 0), LE = V(50, 0, 0), WS = V(-8, -32, 0), RK = V(-40, 0, 0), LK = V(-44, 0, 0), RT = V(0, -45, 0), HD = V(0, 40, 0) }) },
-		{ t = 2.58, pose = Kit.with(Kit.IDLE, { RA = V(92, 0, -6), LA = V(-40, 0, -20), RE = V(2, 0, 0), RW = V(-10, 0, 0), LE = V(104, 0, 0), WS = V(-8, 32, 0), LL = V(34, 0, -6), LK = V(-48, 0, 0), RL = V(-26, 0, 8), RT = V(-8, 35, 0), HD = V(0, -30, 0) }), ease = "In" },
-		{ t = 2.85, pose = Kit.with(Kit.IDLE, { RA = V(80, 0, 0), LA = V(-60, 0, -24), RE = V(20, 0, 0), LE = V(100, 0, 0), WS = V(-8, 26, 0), RT = V(-4, 45, 0), HD = V(0, -38, 0) }) },
-		{ t = 2.98, pose = Kit.with(Kit.IDLE, { LA = V(92, 0, 6), RA = V(-40, 0, 20), LE = V(2, 0, 0), RE = V(104, 0, 0), WS = V(-8, -32, 0), RL = V(34, 0, 6), RK = V(-48, 0, 0), LL = V(-26, 0, -8), RT = V(-8, -35, 0), HD = V(0, 30, 0) }), ease = "In" },
-		{ t = RED, pose = Kit.with(Kit.IDLE, { RA = V(150, 0, 25), LA = V(-20, 0, -40), RT = V(6, -20, 0), HD = V(10, 10, 0) }) },
-		{ t = DOME + 0.1, pose = Kit.with(Kit.IDLE, { RA = V(95, 0, 0), LA = V(-30, 0, -50), RE = V(4, 0, 0), RW = V(40, 0, 0), LE = V(48, 0, 0), RK = V(-34, 0, 0), RT = V(-10, 25, 0), HD = V(4, -20, 0), RL = V(24, 0, 10), LL = V(-24, 0, -10) }), ease = "Out" },
-		{ t = FALL - 0.15, pose = Kit.with(Kit.IDLE, { RA = V(102, 0, 4), LA = V(-34, 0, -54), RE = V(2, 0, 0), RW = V(46, 0, 0), LE = V(56, 0, 0), RK = V(-40, 0, 0), RT = V(-14, 28, 0), HD = V(8, -22, 0), RL = V(26, 0, 10), LL = V(-26, 0, -10) }), ease = "Linear" },
-		{ t = FALL, pose = Kit.with(Kit.IDLE, { RA = V(60, 0, -20), LA = V(-10, 0, -40), RE = V(84, 0, 0), RW = V(-20, 0, 0), WS = V(-14, 20, 0), RT = V(-18, 40, 0) }), ease = "In" }, -- cierra el puño
-		{ t = 7, pose = Kit.with(Kit.IDLE, { RA = V(40, 0, -10), LA = V(-6, 0, -20), RT = V(-6, 20, 0) }) },
+		-- Aplasta la energía entre las palmas; tiembla al contenerla.
+		{ t = 0.3, pose = Kit.with(Kit.SUMO, { RA = V(64, 0, 30), LA = V(64, 0, -30), RE = V(40, 0, 0), LE = V(40, 0, 0) }), ease = "Out" },
+		{ t = 1.0, pose = Kit.with(Kit.SUMO, { RA = V(78, 0, 0), LA = V(78, 0, 0), RE = V(52, 0, 0), LE = V(52, 0, 0), WS = V(-30, -10, 0) }), ease = "InOut" },
+		{ t = 1.5, pose = Kit.with(Kit.SUMO, { RA = V(82, 0, -12), LA = V(82, 0, 12), RE = V(66, 0, 0), LE = V(66, 0, 0), WS = V(-38, 10, 0), HD = V(34, -8, 0) }) },
+		{ t = FLASH - 0.06, pose = Kit.with(Kit.SUMO, { RA = V(84, 0, -20), LA = V(84, 0, 20), RE = V(88, 0, 0), LE = V(88, 0, 0), WS = V(-50, 0, 0), HD = V(30, 0, 0), PS = V(0, 0, 0.6) }), ease = "Linear" },
+		{ t = FLASH + 0.08, pose = Kit.with(Kit.ROAR, { RA = V(62, 0, 86), LA = V(62, 0, -86), RE = V(4, 0, 0), LE = V(4, 0, 0), WS = V(38, 0, 0), PS = V(0, 0, 0) }), ease = "Out" },
+		-- Dos golpes al aire con el cuerpo entero detrás.
+		{ t = 2.4, pose = Kit.with(Kit.COCK, { RT = V(-14, -30, 0), WS = V(-14, -58, 0), PS = V(0, 0, 0.8) }), ease = "InOut" },
+		{ t = 2.58, pose = Kit.with(Kit.PUNCH, { RT = V(-24, 22, 0), WS = V(-20, 52, 0), PS = V(0, 0, -2) }), ease = "In" },
+		{ t = 2.78, pose = Kit.with(Kit.PUNCH, { RT = V(-26, 30, 0), WS = V(-20, 60, 0), PS = V(0, 0, -2.3) }), ease = "Out" },
+		{ t = 2.98, pose = Kit.with(Kit.HOOK, { RT = V(-24, -22, 0), WS = V(-20, -52, 0), PS = V(0, 0, -3) }), ease = "In" },
+		{ t = 3.12, pose = Kit.with(Kit.HOOK, { RT = V(-26, -30, 0), WS = V(-20, -60, 0), PS = V(0, 0, -3.2) }), ease = "Out" },
+		{ t = RED, pose = Kit.with(Kit.HEAVE, { LA = V(-30, 0, -50), LE = V(40, 0, 0), RT = V(-12, -20, 0), PS = V(0, 0.8, -2) }), ease = "InOut" },
+		-- Abre la mano: el domo.
+		{ t = DOME + 0.08, pose = Kit.with(Kit.PUNCH, { RA = V(98, 0, 10), RW = V(50, 0, 0), LA = V(-50, 0, -60), LE = V(30, 0, 0), RT = V(-18, 16, 0), PS = V(0, 0, -2.2) }), ease = "In" },
+		{ t = 4.5, pose = Kit.with(Kit.PUNCH, { RA = V(104, 0, 10), RW = V(56, 0, 0), LA = V(-54, 0, -64), LE = V(34, 0, 0), RT = V(-14, 10, 0), PS = V(0, 0, -1.8) }), ease = "InOut" },
+		-- Levanta el domo con las dos manos y lo revienta contra el suelo.
+		{ t = FALL - 0.55, pose = Kit.with(Kit.PUNCH, { RA = V(112, 0, 14), RW = V(60, 0, 0), LA = V(60, 0, 20), LE = V(40, 0, 0), RT = V(-10, 6, 0), PS = V(0, 0, -1.6) }), ease = "InOut" },
+		{ t = FALL - 0.14, pose = Kit.with(Kit.HEAVE, { RT = V(-6, 0, 0), PS = V(0, 1.8, -1.4) }), ease = "Out" },
+		{ t = FALL, pose = Kit.with(Kit.LAND, { RA = V(70, 0, 6), RE = V(30, 0, 0), LA = V(70, 0, -6), LE = V(30, 0, 0), WS = V(-50, 0, 0), PS = V(0, 0, -2) }), ease = "In" },
+		{ t = 6.75, pose = Kit.with(Kit.LAND, { RA = V(66, 0, 8), RE = V(36, 0, 0), LA = V(66, 0, -8), LE = V(36, 0, 0), WS = V(-44, 0, 0), PS = V(0, 0, -1.8) }), ease = "Linear" },
+		{ t = 7.2, pose = Kit.with(Kit.STAND, { WS = V(14, 10, 0), HD = V(12, 20, 0), RA = V(-16, 0, 40), LA = V(-16, 0, -40), PS = V(0, 0, -0.8) }), ease = "InOut" },
 		{ t = 7.7, pose = Kit.IDLE },
 	},
 	victim = {

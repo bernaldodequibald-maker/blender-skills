@@ -39,19 +39,31 @@ return {
 	hits = { { at = GRAB, damage = 5 }, { at = 4, damage = 5 }, { at = 4.9, damage = 5 }, { at = 5.8, damage = 5 }, { at = SLAM + 0.05, damage = 28 } },
 	attacker = {
 		{ t = 0, pose = Kit.IDLE },
-		{ t = 0.4, pose = Kit.with(Kit.IDLE, { RA = V(-20, 0, 15), LA = V(20, 0, -10), RT = V(0, -20, 0) }) },
-		{ t = GRAB, pose = Kit.with(Kit.IDLE, { RA = V(20, 0, 10), LA = V(95, 0, 0), LE = V(4, 0, 0), RE = V(70, 0, 0), WS = V(-8, -20, 0), LL = V(34, 0, -8), LK = V(-46, 0, 0), RL = V(-28, 0, 8), RT = V(-6, -30, 0), HD = V(0, 26, 0) }), ease = "Out" },
-		{ t = 1.2, pose = Kit.with(Kit.IDLE, { RA = V(15, 0, 14), LA = V(120, 0, 0), RT = V(4, -20, 0), HD = V(14, 18, 0) }) },
-		-- Cruza los brazos y los abre de golpe.
-		{ t = 1.7, pose = Kit.with(Kit.CROUCH, { RA = V(80, 0, -45), LA = V(80, 0, 45), RE = V(76, 0, 0), LE = V(76, 0, 0), WS = V(-20, 0, 0), RT = V(-14, 0, 0), HD = V(-14, 0, 0) }) },
-		{ t = NIGHT, pose = Kit.with(Kit.CROUCH, { RA = V(84, 0, -50), LA = V(84, 0, 50), RE = V(88, 0, 0), LE = V(88, 0, 0), WS = V(-28, 0, 0), RT = V(-20, 0, 0), HD = V(-18, 0, 0) }), ease = "Linear" },
-		{ t = NIGHT + 0.14, pose = Kit.with(Kit.IDLE, { RA = V(20, 0, 95), LA = V(20, 0, -95), RE = V(10, 0, 0), LE = V(10, 0, 0), WS = V(20, 0, 0), RT = V(14, 0, 0), HD = V(26, 0, 0), PS = V(0, 0.8, 0) }), ease = "Out" },
-		{ t = STORM - 0.2, pose = Kit.with(Kit.FLOAT, { RA = V(10, 0, 120), LA = V(10, 0, -120), RT = V(6, 0, 0), HD = V(20, 0, 0), PS = V(0, 3, 0) }) },
-		{ t = STORM + 0.1, pose = Kit.with(Kit.FLOAT, { RA = V(160, 0, 20), LA = V(160, 0, -20), RT = V(6, 0, 0), HD = V(24, 0, 0), PS = V(0, 5, 3) }), ease = "Out" },
-		{ t = SLAM - 0.3, pose = Kit.with(Kit.FLOAT, { RA = V(172, 0, 30), LA = V(172, 0, -30), RE = V(48, 0, 0), LE = V(48, 0, 0), WS = V(20, 0, 0), RT = V(12, 0, 0), HD = V(28, 0, 0), PS = V(0, 7, 4) }), ease = "Linear" },
-		{ t = SLAM, pose = Kit.with(Kit.FLOAT, { RA = V(40, 0, 10), LA = V(40, 0, -10), RE = V(8, 0, 0), LE = V(8, 0, 0), WS = V(-40, 0, 0), RT = V(-30, 0, 0), HD = V(-20, 0, 0), PS = V(0, 6.4, 3.4) }), ease = "In" },
-		{ t = SLAM + 0.9, pose = Kit.with(Kit.CROUCH, { PS = V(0, -0.9, 1) }), ease = "In" },
-		{ t = 8.8, pose = Kit.IDLE },
+		-- Carga la zurda y se lanza a por el cuello.
+		{ t = 0.34, pose = Kit.with(Kit.COCK, { LA = V(-50, 0, -30), LE = V(100, 0, 0), RA = V(60, 0, 4), WS = V(-14, 50, 0), RT = V(-16, 30, 0), HD = V(16, -60, 0), PS = V(0, 0, 1) }), ease = "Out" },
+		{ t = GRAB, pose = Kit.with(Kit.HOOK, { LA = V(104, 0, -14), RT = V(-18, -14, 0), PS = V(0, 0, -2.6) }), ease = "In" },
+		-- Lo alza con un brazo.
+		{ t = 0.95, pose = Kit.with(Kit.HOOK, { LA = V(146, 0, -6), LE = V(10, 0, 0), RT = V(8, -10, 0), WS = V(14, -26, 0), HD = V(30, 24, 0), RA = V(-40, 0, 40), RE = V(50, 0, 0), PS = V(0, 0, -2.6) }), ease = "Out" },
+		{ t = 1.35, pose = Kit.with(Kit.HOOK, { LA = V(150, 0, -8), LE = V(14, 0, 0), RT = V(10, -10, 0), WS = V(18, -30, 0), HD = V(32, 26, 0), RA = V(-44, 0, 44), RE = V(56, 0, 0), PS = V(0, 0, -2.4) }), ease = "Linear" },
+		-- Se encoge abrazado y se abre de golpe.
+		{ t = 1.68, pose = Kit.with(Kit.TUCK, { RA = V(84, 0, -56), LA = V(84, 0, 56), RT = V(-10, 0, 0), PS = V(0, 0, -0.6) }), ease = "Out" },
+		{ t = NIGHT, pose = Kit.with(Kit.TUCK, { RA = V(88, 0, -62), LA = V(88, 0, 62), RT = V(-18, 0, 0), WS = V(-52, 0, 0), PS = V(0, 0, -0.4) }), ease = "Linear" },
+		{ t = NIGHT + 0.12, pose = Kit.with(Kit.ROAR, { RA = V(16, 0, 104), LA = V(16, 0, -104), RE = V(6, 0, 0), LE = V(6, 0, 0), WS = V(40, 0, 0), HD = V(46, 0, 0), PS = V(0, 1.4, 0) }), ease = "Out" },
+		{ t = 2.6, pose = Kit.with(Kit.SPREAD, { RA = V(-20, 0, 70), LA = V(-20, 0, -70), WS = V(20, 0, 0), HD = V(30, 0, 0), PS = V(0, 2.4, 0) }), ease = "InOut" },
+		{ t = STORM - 0.22, pose = Kit.with(Kit.TUCK, { RT = V(-6, -90, 0), PS = V(0, 2.6, 0.6) }), ease = "InOut" },
+		-- Gira hacia arriba y remueve la tormenta con los brazos.
+		{ t = STORM + 0.12, pose = Kit.with(Kit.SPREAD, { RA = V(164, 0, 24), LA = V(164, 0, -24), WS = V(26, 0, 0), HD = V(34, 0, 0), RT = V(6, 360, 0), PS = V(0, 5, 3) }), ease = "Out" },
+		{ t = 3.9, pose = Kit.with(Kit.SPREAD, { RA = V(150, 0, 86), LA = V(40, 0, 40), LE = V(40, 0, 0), WS = V(14, -44, 14), RT = V(4, 330, 12), HD = V(30, 40, 0), PS = V(1.4, 5.8, 3) }) },
+		{ t = 4.5, pose = Kit.with(Kit.SPREAD, { RA = V(40, 0, -40), RE = V(40, 0, 0), LA = V(150, 0, -86), WS = V(14, 44, -14), RT = V(4, 390, -12), HD = V(30, -40, 0), PS = V(-1.4, 6.4, 3.4) }) },
+		{ t = 5.1, pose = Kit.with(Kit.SPREAD, { RA = V(150, 0, 86), LA = V(40, 0, 40), LE = V(40, 0, 0), WS = V(14, -44, 14), RT = V(4, 330, 12), HD = V(34, 40, 0), PS = V(1.4, 7, 3.8) }) },
+		{ t = 5.7, pose = Kit.with(Kit.SPREAD, { RA = V(40, 0, -40), RE = V(40, 0, 0), LA = V(150, 0, -86), WS = V(14, 44, -14), RT = V(4, 390, -12), HD = V(34, -40, 0), PS = V(-1, 7.6, 4) }) },
+		-- Junta los puños arriba y baja con todo.
+		{ t = SLAM - 0.6, pose = Kit.with(Kit.HEAVE, { RT = V(-2, 360, 0), PS = V(0, 9, 4) }), ease = "InOut" },
+		{ t = SLAM - 0.26, pose = Kit.with(Kit.HEAVE, { RT = V(10, 360, 0), WS = V(36, 0, 0), PS = V(0, 10, 4.4) }), ease = "Linear" },
+		{ t = SLAM, pose = Kit.with(Kit.LAND, { RA = V(58, 0, 4), RE = V(4, 0, 0), LA = V(58, 0, -4), LE = V(4, 0, 0), WS = V(-54, 0, 0), RT = V(-34, 360, 0), PS = V(0, 0, 1) }), ease = "In" },
+		{ t = SLAM + 0.9, pose = Kit.with(Kit.LAND, { RA = V(56, 0, 6), RE = V(10, 0, 0), LA = V(56, 0, -6), LE = V(10, 0, 0), WS = V(-48, 0, 0), RT = V(-30, 360, 0), PS = V(0, 0, 1) }), ease = "Linear" },
+		{ t = 8.3, pose = Kit.with(Kit.STAND, { RT = V(0, 360, 0), WS = V(10, 0, 0), HD = V(14, 0, 0), PS = V(0, 0, 0.6) }), ease = "InOut" },
+		{ t = 8.8, pose = Kit.with(Kit.IDLE, { RT = V(0, 360, 0) }) },
 	},
 	victim = {
 		{ t = 0, pose = Kit.IDLE },

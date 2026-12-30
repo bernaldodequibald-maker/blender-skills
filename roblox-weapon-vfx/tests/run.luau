@@ -154,5 +154,66 @@ check("congela el VFX", alphaSeen == frozenAt)
 Env.run(0.2)
 check("y lo reanuda", alphaSeen > frozenAt and alphaSeen < 0.5, alphaSeen)
 
+print("Movimiento")
+do
+	local Motion = Env.require(Env.client.MotionController)
+	local Poser = Env.require(Env.client.Poser)
+	local Moves = Env.require(Env.client.Moves)
+	local Assets = Env.require(Env.shared.Assets)
+	local Weapons = Env.require(Env.shared.Weapons)
+	local mover = Env.newPlayer("Baila", Env.roblox.Vector3.new(0, 3, 0)).Character
+	local target = Env.newPlayer("Saco", Env.roblox.Vector3.new(0, 3, -5)).Character
+	local root = mover.HumanoidRootPart
+	local waist = root:FindFirstChild("RootJoint")
+	local function moved(joint) return joint.Transform.Position.Magnitude > 0.01 or (joint.Transform.LookVector - Env.roblox.Vector3.new(0, 0, -1)).Magnitude > 0.01 end
+	Env.run(3)
+	local still = Motion.count() == 0
+	for id, weapon in Weapons.List do
+		for index, step in weapon.steps do
+			local clip = Moves.swing(id, index)
+			local last, ordered = -1, true
+			for _, key in clip.keys do ordered = ordered and key.t > last; last = key.t end
+			check(`{id} {index}: cubre el golpe entero y en orden`, ordered and clip.dur >= step.windup + step.active)
+		end
+	end
+	Motion.swing(mover, "Espada", 1, 0)
+	Env.run(0.12)
+	check("el cuerpo se mueve con el golpe", still and moved(waist))
+	Motion.freeze(mover, 0.2)
+	local arm = mover:FindFirstChild("Right Shoulder", true)
+	Env.run(1 / 60)
+	local held = arm.Transform
+	Env.run(0.1)
+	check("el hitstop congela la pose", (arm.Transform.LookVector - held.LookVector).Magnitude < 1e-3)
+	Motion.react(target, mover, "Hacha", 4, 1)
+	Env.run(0.2)
+	check("la víctima reacciona", moved(target.HumanoidRootPart:FindFirstChild("RootJoint")))
+	Env.run(4)
+	check("al acabar suelta las articulaciones", Motion.count() == 0 and not moved(waist) and not moved(target.HumanoidRootPart:FindFirstChild("RootJoint")))
+	Motion.swing(mover, "Espada", 1, 0)
+	Env.run(0.1)
+	Motion.stop(mover, true)
+	check("una ulti lo corta al instante", Motion.count() == 0 and not moved(waist))
+	local list = Assets.Animations.Espada
+	local old = list[1]
+	list[1] = "123"
+	Motion.swing(mover, "Espada", 1, 0)
+	check("con tu animación subida se aparta", Motion.count() == 0)
+	list[1] = old
+
+	-- La pose viva no se dispara ni a pocos cuadros por segundo.
+	local keys = Poser.resolve(Moves.swing("Hacha", 4).keys)
+	for _, fps in { 15, 30, 240 } do
+		local motion, worst = Poser.motion(), 0
+		for i = 0, math.floor(1.2 * fps) do
+			local pose = Poser.live(motion, keys, i / fps)
+			for channel, value in pose do
+				if channel ~= "YW" then worst = math.max(worst, value.Magnitude) end
+			end
+		end
+		check(`estable a {fps} fps`, worst == worst and worst < 420, worst)
+	end
+end
+
 print(if failed == 0 then "\nTodo en verde" else `\n{failed} fallos`)
 process.exit(if failed == 0 then 0 else 1)

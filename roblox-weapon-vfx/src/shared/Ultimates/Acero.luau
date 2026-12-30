@@ -19,14 +19,27 @@ return {
 	hits = { { at = CUT + 0.12, damage = 45 } },
 	attacker = {
 		{ t = 0, pose = Kit.IDLE },
-		{ t = 0.35, pose = Kit.with(Kit.IDLE, { RA = V(0, 0, 10), HD = V(-14, 0, 0) }) },
-		{ t = 1, pose = Kit.with(Kit.IDLE, { RA = V(-10, 0, 22), HD = V(-10, 0, 0), RL = V(14, 0, 10), LL = V(-14, 0, -10) }) },
-		-- Se enrosca: cadera atrás, arma lejos.
-		{ t = 1.7, pose = Kit.with(Kit.CROUCH, { RA = V(-70, 0, 40), LA = V(75, 0, 10), RE = V(40, 0, 0), LE = V(74, 0, 0), WS = V(-14, -34, 0), RT = V(-20, -65, 0), HD = V(0, 55, 0), PS = V(0, -0.7, 0.4) }) },
-		{ t = CUT - 0.1, pose = Kit.with(Kit.CROUCH, { RA = V(-85, 0, 45), LA = V(80, 0, 14), RE = V(52, 0, 0), LE = V(88, 0, 0), WS = V(-20, -44, 0), RT = V(-26, -80, 0), HD = V(0, 65, 0), PS = V(0, -0.9, 0.6) }), ease = "Linear" },
-		{ t = CUT + 0.05, pose = Kit.with(Kit.CROUCH, { RA = V(95, 0, -45), LA = V(-50, 0, -40), RE = V(6, 0, 0), RW = V(-40, 0, 0), LE = V(56, 0, 0), WS = V(-14, 34, 0), RT = V(-24, 70, 0), HD = V(0, -50, 0), PS = V(0, -0.8, -1.6) }), ease = "In" },
-		{ t = 5, pose = Kit.with(Kit.CROUCH, { RA = V(80, 0, -52), LA = V(-56, 0, -44), RE = V(16, 0, 0), RW = V(-50, 0, 0), LE = V(64, 0, 0), WS = V(-12, 38, 0), RT = V(-20, 78, 0), HD = V(0, -56, 0), PS = V(0, -0.8, -1.7) }), ease = "Out" },
-		{ t = 6.1, pose = Kit.IDLE },
+		-- Se echa la espada al hombro y lo mira de lado.
+		{ t = 0.32, pose = Kit.with(Kit.STAND, { RA = V(150, 0, 30), RE = V(118, 0, 0), RW = V(-10, 0, 0), HD = V(-10, 22, -8), WS = V(4, -14, 0), LA = V(-10, 0, -20) }), ease = "Out" },
+		{ t = 0.78, pose = Kit.with(Kit.STAND, { RA = V(154, 0, 34), RE = V(122, 0, 0), HD = V(-14, 26, -12), WS = V(6, -20, 0), LA = V(-12, 0, -24) }), ease = "Linear" },
+		-- Salta y pisa: el suelo responde.
+		{ t = 1.0, pose = Kit.with(Kit.ROAR, { RA = V(-30, 0, 70), PS = V(0, 1.6, 0), RL = V(92, 0, 14), RK = V(-104, 0, 0) }), ease = "Out" },
+		{ t = 1.16, pose = Kit.with(Kit.SUMO, { RA = V(-46, 0, 58), RE = V(20, 0, 0), LA = V(70, 0, -30) }), ease = "In" },
+		{ t = 1.5, pose = Kit.with(Kit.SUMO, { RA = V(-50, 0, 60), RE = V(24, 0, 0), LA = V(74, 0, -26), WS = V(-28, -10, 0) }), ease = "Linear" },
+		-- Se enrosca: cadera atrás, arma escondida.
+		{ t = 1.85, pose = Kit.with(Kit.WIND, { RT = V(-20, -58, 0), PS = V(0, 0, 0.8) }), ease = "Out" },
+		{ t = CUT - 0.1, pose = Kit.with(Kit.WIND, { RT = V(-30, -74, 0), WS = V(-30, -66, 0), RA = V(-88, 0, 52), RE = V(78, 0, 0), HD = V(22, 82, 0), PS = V(0, 0, 1.3) }), ease = "Linear" },
+		{ t = CUT + 0.05, pose = Kit.with(Kit.THROUGH, { RT = V(-24, 60, 0), PS = V(0, 0, -2.6) }), ease = "In" },
+		{ t = CUT + 0.2, pose = Kit.with(Kit.THROUGH, { RT = V(-26, 92, 0), WS = V(-24, 64, 0), PS = V(0, 0, -2.9) }), ease = "Out" },
+		-- La inercia del arma le hace dar otra vuelta y derrapar.
+		{ t = CUT + 0.62, pose = Kit.with(Kit.CUT, { RT = V(-22, 400, 0), RA = V(60, 0, 96), PS = V(0, 0, -1.2) }), ease = "InOut" },
+		{ t = CUT + 1, pose = Kit.with(Kit.LAND, { RT = V(-22, 372, 0), PS = V(0, 0, 0.6) }), ease = "Out" },
+		{ t = CUT + 1.7, pose = Kit.with(Kit.LAND, { RT = V(-26, 368, 0), PS = V(0, 0, 0.8) }), ease = "Linear" },
+		-- Se yergue y sacude la hoja.
+		{ t = CUT + 2.1, pose = Kit.with(Kit.STAND, { RT = V(0, 360, 0), RA = V(112, 0, 74), RE = V(20, 0, 0), RW = V(-40, 0, 0), LA = V(-14, 0, -30), HD = V(4, -20, 0), PS = V(0, 0, 0.8) }), ease = "InOut" },
+		{ t = CUT + 2.26, pose = Kit.with(Kit.STAND, { RT = V(-6, 352, 0), WS = V(-10, -18, 0), RA = V(-26, 0, 62), RE = V(2, 0, 0), RW = V(-50, 0, 0), LA = V(20, 0, -34), HD = V(8, 24, 0), PS = V(0, 0, 0.8) }), ease = "In" },
+		{ t = 5.3, pose = Kit.with(Kit.STAND, { RT = V(-2, 356, 0), RA = V(-20, 0, 54), RW = V(-44, 0, 0), PS = V(0, 0, 0.6) }), ease = "Linear" },
+		{ t = 6.1, pose = Kit.with(Kit.IDLE, { RT = V(0, 360, 0) }) },
 	},
 	victim = {
 		{ t = 0, pose = Kit.IDLE },

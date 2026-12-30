@@ -21,11 +21,13 @@ else
 	table.insert(names, "run") table.insert(names, "fly")
 	table.sort(names)
 end
+local AIR = { FLOAT = true, SPREAD = true, CLING = true, fly = true, KICK = true, HURT = true }
 local frames = {}
 for _, name in names do
 	local pose = if name == "run" then Kit.run(0) elseif name == "fly" then Kit.fly(V3.zero, V3.new(0, 1, -3)) else Kit[name]
 	local rigs = {}
 	for i, player in { me, foe } do
+		pose.GR = V3.new(if (pose.PS or V3.zero).Y <= 0.3 and not AIR[name] then 1 else 0, 0, 0)
 		Poser.apply(Poser.rig(player.Character), pose)
 		Env.solve(player.Character)
 		rigs[i] = {}
