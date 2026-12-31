@@ -158,7 +158,7 @@ end
 -- las dos puntas y se consume desde la cola. Halo + núcleo + hebras sueltas de pincel.
 -- to (en el marco), width (grueso máximo), arc (panza en studs), color (núcleo), tail
 -- (halo), hairs (hebras), dur, sweep (parte de la vida que tarda en cruzar), stay (0-1:
--- cuánto de la cola aguanta), follow
+-- cuánto de la cola aguanta), follow, matte (sin brillo: tinta sobre fondo claro)
 -- Perfil del trazo: { posición, grueso }. La cabeza pesa más que la cola.
 local BODY = { { 0, 0 }, { 0.3, 0.72 }, { 0.68, 1 }, { 1, 0 } }
 local HAIR = { { 0, 0 }, { 0.6, 1 }, { 1, 0 } }
@@ -249,7 +249,7 @@ function RibbonLayers.Slash(ctx: Context.Context, layer: Types.Layer)
 					beam.Width0, beam.Width1 = w * k0[2], w * k1[2]
 					local isCore = beam.ZOffset > 0
 					beam.Color = ColorSequence.new(if isCore then core else halo)
-					beam.LightEmission = if isCore and layer.ink then 0 else 1
+					beam.LightEmission = if (isCore and layer.ink) or layer.matte then 0 else 1
 					beam.Brightness = if isCore then 2.2 else 1.8
 					beam.Transparency = NumberSequence.new(if isCore then 0 else 0.35 + 0.45 * rest)
 				end

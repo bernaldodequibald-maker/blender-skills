@@ -41,13 +41,13 @@ local rng = Random.new()
 local scenes: { [Model]: Scene } = {}
 local camera: { scene: Scene, kind: Enum.CameraType, fov: number }? = nil
 
-local function actor(model: Model, keys: { Types.PoseKey }): Actor?
+local function actor(model: Model, keys: { Types.PoseKey }, snap: number?): Actor?
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") then
 		return nil
 	end
-	local resolved = Poser.resolve(keys)
-	return { model = model, root = root, rig = Poser.rig(model), keys = resolved, pose = resolved[1].pose, motion = Poser.motion() }
+	local resolved = Poser.resolve(keys, snap)
+	return { model = model, root = root, rig = Poser.rig(model), keys = resolved, pose = resolved[1].pose, motion = Poser.motion(snap) }
 end
 
 -- Dónde se VE el torso (el root real está quieto y anclado).
@@ -231,7 +231,7 @@ function UltimateController.play(info: Types.UltInfo)
 	UltimateController.cancel(info.attacker)
 	MotionController.stop(info.attacker, true)
 	MotionController.stop(info.victim, true)
-	local attacker, victim = actor(info.attacker, spec.attacker), actor(info.victim, spec.victim)
+	local attacker, victim = actor(info.attacker, spec.attacker, spec.snap), actor(info.victim, spec.victim, spec.snap)
 	if not attacker or not victim then
 		return
 	end
@@ -290,6 +290,8 @@ function UltimateController.prepare(skinId: string, fighterId: string?)
 				if layer.kind == "Flurry" then
 					Shapes.prepare(name or "Brush", "SwordArc", 1)
 					Shapes.prepare(name or "Brush", "SwordArc", 2)
+				elseif layer.kind == "Wings" then
+					Shapes.prepare("Feather", nil, 1)
 				elseif layer.kind == "Mesh" and ShapeMath.exists(name) then
 					Shapes.prepare(name, "SwordArc", 1)
 				end

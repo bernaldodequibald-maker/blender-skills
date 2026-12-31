@@ -81,10 +81,15 @@ pantalla y efectos) en `src/shared/Fighters/Ibis.luau`.
 | Tecla | Habilidad | Qué hace | Daño | Recarga |
 |---|---|---|---|---|
 | 1 | Paso de Junco | tres esquivas a ras de suelo, barrido y doble palma | 18 | 8 s |
-| 2 | Mil Plumas | ocho patadas sobre un pie, giro y hachazo de talón | 22 | 12 s |
+| 2 | Mil Plumas | doce patadas sobre un pie, giro y hachazo de talón | 22 | 12 s |
 | 3 | Espejo de Tinta | desvía el puño, lo lanza por encima y cae con la rodilla | 20 | 14 s |
 | 4 | Caída de Garza | lo sube al cielo, lo remata arriba y baja en barrena | 23 | 16 s |
-| 5 | Cielo de Tinta | doce cruces en el aire, silencio y una sola palma | 42 | barra llena |
+| 5 | Cielo de Tinta | catorce cruces en el aire, silencio y una sola palma | 42 | barra llena |
+
+Las escenas se escriben con tiempos cómodos y `finish(...)` las comprime: cambia sus pares
+`{ escrito, final }` para acelerar o frenar un tramo. `snap` tensa los muelles del cuerpo.
+Dos texturas son suyas: `TX_Ink_4x4` (manchas) y `TX_Crane_4x4` (la grulla de los remates; sin ID no sale).
+Alas, espirales y charcos son mallas y no necesitan subir nada.
 
 Actívalo **desde el servidor**: `player:SetAttribute("Fighter", "Ibis")`. El servidor valida objetivo,
 recarga y barra; `Skill1ReadyAt`..`Skill5ReadyAt` (hora del servidor) sirven para tu interfaz.

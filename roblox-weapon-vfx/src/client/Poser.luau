@@ -96,7 +96,8 @@ end
 --   * un canal que falta hereda el valor anterior;
 --   * GR = pegado al suelo (se deduce de la altura si no se indica);
 --   * anticipación: antes de un gesto rápido el cuerpo se va un poco al lado contrario.
-function Poser.resolve(keys: { Types.PoseKey }): { Types.PoseKey }
+function Poser.resolve(keys: { Types.PoseKey }, snap: number?): { Types.PoseKey }
+	local quick = snap or 1
 	local out: { Types.PoseKey } = {}
 	local last: Pose = { PS = Vector3.zero, RT = Vector3.zero, WS = Vector3.zero, HD = Vector3.zero, RA = Vector3.zero, LA = Vector3.zero, RL = Vector3.zero, LL = Vector3.zero }
 	for _, key in keys do -- todo canal existe desde el principio
@@ -120,7 +121,7 @@ function Poser.resolve(keys: { Types.PoseKey }): { Types.PoseKey }
 		local a, b = out[i - 1], out[i]
 		local far = ((b.pose.PS or Vector3.zero) - (a.pose.PS or Vector3.zero)).Magnitude
 		b.cut = b.t - a.t <= 0.03 and far > 8 -- corte de cámara: nada de inercia
-		if b.cut or i == 2 or b.t - a.t > 0.24 or a.t - out[i - 2].t < 0.16 then
+		if b.cut or i == 2 or b.t - a.t > 0.24 or a.t - out[i - 2].t < 0.16 / quick then
 			continue
 		end
 		local wound = table.clone(a.pose)
@@ -128,7 +129,7 @@ function Poser.resolve(keys: { Types.PoseKey }): { Types.PoseKey }
 			if not SPIN[channel] then
 				local d = (b.pose[channel] or Vector3.zero) - value
 				local limit = if channel == "RT" then 70 else 150
-				wound[channel] = value - Vector3.new(math.clamp(d.X, -limit, limit), math.clamp(d.Y, -limit, limit), math.clamp(d.Z, -limit, limit)) * ANTICIPATION
+				wound[channel] = value - Vector3.new(math.clamp(d.X, -limit, limit), math.clamp(d.Y, -limit, limit), math.clamp(d.Z, -limit, limit)) * ANTICIPATION * quick
 			end
 		end
 		a.pose = wound
@@ -188,10 +189,10 @@ local SPRING: { [string]: { number } } = {
 }
 local EAGER = 1.7
 
-export type Motion = { at: number?, goal: Pose, now: Pose, speed: Pose, smear: { [string]: number } }
+export type Motion = { at: number?, goal: Pose, now: Pose, speed: Pose, smear: { [string]: number }, snap: number }
 
-function Poser.motion(): Motion
-	return { at = nil, goal = {}, now = {}, speed = {}, smear = {} }
+function Poser.motion(snap: number?): Motion
+	return { at = nil, goal = {}, now = {}, speed = {}, smear = {}, snap = snap or 1 }
 end
 
 local function crossed(keys: { Types.PoseKey }, from: number, to: number): boolean
@@ -230,7 +231,7 @@ function Poser.live(motion: Motion, keys: { Types.PoseKey }, t: number): Pose
 			now[channel] = target
 			continue
 		end
-		local w = 2 * math.pi * spring[1]
+		local w = 2 * math.pi * spring[1] * motion.snap
 		local k1, k2, k3 = 2 * spring[2] / w, 1 / (w * w), EAGER * spring[2] / w
 		k2 = math.max(k2, h * h / 2 + h * k1 / 2, h * k1)
 		local from = motion.goal[channel] or target
@@ -256,7 +257,7 @@ function Poser.live(motion: Motion, keys: { Types.PoseKey }, t: number): Pose
 		local rate = ((goal[limb] - (motion.goal[limb] or goal[limb])).Magnitude + (goal[joint] - (motion.goal[joint] or goal[joint])).Magnitude) / math.max(dt, 1 / 240)
 		local wanted = math.clamp((rate - 700) / 2200, 0, 1)
 		local held = motion.smear[limb] or 0
-		motion.smear[limb] = if wanted > held then wanted else math.max(wanted, held - dt * 7)
+		motion.smear[limb] = if wanted * motion.snap > held then wanted * motion.snap else math.max(wanted, held - dt * 7)
 	end
 	motion.goal, motion.now = goal, now
 	return now

@@ -28,6 +28,8 @@ Assets.Textures = {
 	TX_Smoke_4x4 = { id = "", fallback = SMOKE, flipbook = true },
 	TX_Slash_4x4 = { id = "", flipbook = true }, -- sin id la ráfaga usa solo mallas
 	TX_Burst_4x4 = { id = "", flipbook = true },
+	TX_Ink_4x4 = { id = "", fallback = SMOKE, flipbook = true }, -- mancha de tinta (Ibis)
+	TX_Crane_4x4 = { id = "", flipbook = true }, -- grulla de los remates; sin id quedan las alas de malla
 	TX_ShockRing = { id = "" }, -- sin id la soltada usa una malla (ver Beats.release)
 	TX_WindArc = { id = "" },
 	TX_Fog_4x4 = { id = "", fallback = SMOKE, flipbook = true },

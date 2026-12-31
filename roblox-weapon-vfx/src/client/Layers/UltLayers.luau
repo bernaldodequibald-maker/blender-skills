@@ -1,5 +1,6 @@
 --!strict
 -- Orbit: rocas o cristales que se levantan, giran alrededor de un punto y salen lanzados.
+-- Wings: abanicos de plumas que se abren a la espalda.
 -- Ridge: el suelo se parte en V hacia delante y deja dos paredes de losas.
 
 local Workspace = game:GetService("Workspace")
@@ -194,6 +195,72 @@ function UltLayers.Bolt(ctx: Context.Context, layer: Types.Layer)
 	end, function()
 		for _, shape in parts do
 			Shapes.give(shape)
+		end
+	end)
+end
+
+-- Alas de plumas pegadas a la espalda (o a `frame`, si se indica). Cada pluma es una hoja
+-- de tinta sobre otra de color.
+-- count (por ala), length, open (curva 0..1: plegadas -> abanico), sweep (curva, grados
+-- hacia delante), color, edge, trans, dur
+function UltLayers.Wings(ctx: Context.Context, layer: Types.Layer)
+	local character = ctx.character
+	local found = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	local torso = if found and found:IsA("BasePart") then found else ctx.root
+	local fixed = if layer.frame then Context.frame(ctx, layer, "stage") else nil
+	local count = math.max(math.ceil((layer.count or 7) * Quality.PoolScale[ctx.tier]), 3)
+	type Quill = { ink: Shapes.Shape, rim: Shapes.Shape?, side: number, u: number }
+	local quills: { Quill } = {}
+	for side = -1, 1, 2 do
+		for i = 1, count do
+			local ink = Shapes.take("Feather", nil, 1, 120)
+			if ink then
+				ink.part.Material = Enum.Material.Neon
+				local rim = Shapes.take("Feather", nil, 1, 120)
+				if rim then
+					rim.part.Material = Enum.Material.Neon
+				end
+				table.insert(quills, { ink = ink, rim = rim, side = side, u = (i - 1) / (count - 1) })
+			end
+		end
+	end
+	local length: number = layer.length or 5
+	ctx.tl:clip(layer.dur or 0.6, function(alpha)
+		local base = fixed or torso.CFrame * CFrame.new(0, 0.5, 0.6)
+		local open = Context.number(layer.open or { 0, 1, 1, 0.9 }, alpha, 1)
+		local eye = Workspace.CurrentCamera.CFrame.Position
+		local sweep = math.rad(Context.number(layer.sweep or { -30, 25, 10 }, alpha, 0))
+		local trans = Context.number(layer.trans or { 0, 0, 0, 1 }, alpha, 0)
+		for _, q in quills do
+			-- u = 0 pluma de abajo, 1 la de la punta del ala. Cerradas cuelgan juntas.
+			local angle = math.rad(-80 + (30 + 118 * q.u) * open)
+			local out = CFrame.Angles(0, -sweep * q.side * (0.4 + q.u), 0) * Vector3.new(math.cos(angle) * q.side, math.sin(angle), 0.18)
+			local dir = base:VectorToWorldSpace(out).Unit
+			local flat = base.LookVector:Cross(dir).Unit
+			local s = length * (0.55 + 0.45 * math.sin(math.pi * (0.2 + 0.62 * q.u))) * (0.35 + 0.65 * open)
+			-- Raíces repartidas sobre el brazo del ala, no todas en un punto.
+			local root = base.Position + base:VectorToWorldSpace(Vector3.new(q.side * (0.3 + q.u * length * 0.24 * open), q.u * length * 0.16 * open, 0))
+			local frame = CFrame.fromMatrix(root, flat * q.side, flat:Cross(dir) * q.side, -dir)
+			-- Lo que queda pegado a la cámara se aparta: nunca tapa el golpe.
+			local near = (root + dir * s * 0.5 - eye).Magnitude
+			local hide = math.max(trans, 1 - math.clamp((near - s * 0.55 - 2) / 4, 0, 1))
+			Shapes.place(q.ink, frame, Vector3.new(s * 1.2, s * 0.8, s))
+			q.ink.part.Color = Context.color(layer.color, alpha)
+			q.ink.part.Transparency = hide
+			if q.rim then
+				-- Más ancha y más fina: asoma como un filo de color por las dos caras.
+				Shapes.place(q.rim, frame, Vector3.new(s * 1.55, s * 0.25, s * 1.05))
+				q.rim.part.Color = Context.color(layer.edge or layer.color, alpha)
+				q.rim.part.Transparency = hide
+			end
+		end
+		return nil
+	end, function()
+		for _, q in quills do
+			Shapes.give(q.ink)
+			if q.rim then
+				Shapes.give(q.rim)
+			end
 		end
 	end)
 end

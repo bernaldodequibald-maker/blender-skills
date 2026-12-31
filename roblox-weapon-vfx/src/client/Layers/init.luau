@@ -38,6 +38,7 @@ local Handlers: { [string]: (Context.Context, Types.Layer) -> () } = {
 	Orbit = UltLayers.Orbit,
 	Ridge = UltLayers.Ridge,
 	Bolt = UltLayers.Bolt,
+	Wings = UltLayers.Wings,
 }
 
 local Layers = {}

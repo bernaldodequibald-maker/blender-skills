@@ -264,6 +264,53 @@ local Generic: { [string]: (Geometry, Random?) -> () } = {
 			return Vector3.new(2 * u - 1, 0, v)
 		end)
 	end,
+	-- Pluma: de la raíz (origen) a -Z, largo 1, con el borde de atrás mellado.
+	Feather = function(g, _)
+		addRibbon(g, { u0 = 0, u1 = 1, n = 26, edge = function(u: number): (number, number, number, number)
+			local s = swell(u ^ 0.75) ^ 0.7
+			local nick = if u > 0.35 and (u * 3.7) % 1 > 0.86 then 0.6 else 1
+			return -0.05 * s, 0.115 * s * nick, 0, 0.014 * s
+		end }, function(u: number, v: number): Vector3
+			return Vector3.new(v + 0.1 * u * u, 0, -u)
+		end)
+	end,
+	-- Mancha de tinta plana: brazos con gota y salpicaduras sueltas. Radio 1.
+	Splat = function(g, random)
+		local rng = random or Random.new(1)
+		local n, arms = 110, 11
+		local reach: { number }, wide: { number } = {}, {}
+		for i = 1, arms do
+			reach[i], wide[i] = rng:NextNumber(0.5, 1), rng:NextNumber(0.05, 0.13)
+		end
+		closed(function(u: number): (number, number)
+			local r = 0.4 + 0.035 * math.sin(u * 2 * math.pi * 5) + 0.03 * math.sin(u * 2 * math.pi * 3 + 1)
+			for i = 1, arms do
+				local d = math.abs(((u - i / arms + 0.5) % 1 - 0.5) * 2 * math.pi)
+				r = math.max(r, 0.36 + (reach[i] - 0.36) * math.exp(-(d / wide[i]) ^ 2))
+			end
+			return 0.001, r
+		end, n, 0.02)(g)
+		for _ = 1, 9 do
+			local center = around(rng:NextNumber(0, 2 * math.pi)) * rng:NextNumber(0.66, 1.05)
+			local size = rng:NextNumber(0.02, 0.06)
+			addRibbon(g, { u0 = 0, u1 = 1, n = 8, edge = function(): (number, number, number, number)
+				return 0.001, size, 0, 0.02
+			end }, function(u: number, r: number): Vector3
+				return center + around(2 * math.pi * u) * r
+			end)
+		end
+	end,
+	-- Espiral que se abre: del origen a +Y (alto 1, radio 1 arriba), dos vueltas y media.
+	Helix = function(g, _)
+		for strand = 0, 1 do
+			addRibbon(g, { u0 = 0, u1 = 1, n = 60, edge = function(u: number): (number, number, number, number)
+				local s = swell(u) ^ 0.8
+				return -0.09 * s, 0.09 * s, 0, 0.02 * s
+			end }, function(u: number, v: number): Vector3
+				return around((u * 2.5 + strand / 2) * 2 * math.pi) * (0.2 + 0.7 * u + v * 0.7) + Vector3.new(0, u + v * 0.7, 0)
+			end)
+		end
+	end,
 	-- Cristal de 5 caras con punta descentrada. Base en el origen, altura 1.
 	Spike = function(g, random)
 		local rng = random or Random.new(1)

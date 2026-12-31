@@ -345,6 +345,79 @@ def burst_sheet(name):
     sheet_from(name, frames)
 
 
+def small(q):
+    return np.asarray(Image.fromarray((np.clip(q, 0, 1) * 255).astype(np.uint8)).resize((256, 256), Image.LANCZOS)) / 255
+
+
+def ink_sheet(name):
+    """Mancha de tinta: revienta en brazos con gota en la punta y se abre en agujeros."""
+    n = 512
+    x, y = grid(n)
+    wob = noise(n, 4, 4, 141) - 0.5
+    x, y = x + wob * 0.05, y + (noise(n, 4, 4, 142) - 0.5) * 0.05
+    r = np.hypot(x, y)
+    rng = np.random.default_rng(143)
+    arms = [(rng.uniform(0, 2 * np.pi), 0.34 + 0.6 * rng.random() ** 1.7, rng.uniform(0.03, 0.13), rng.uniform(0.008, 0.04)) for _ in range(30)]
+    drops = [(rng.uniform(0, 2 * np.pi), rng.uniform(0.45, 0.92), rng.uniform(0.008, 0.028)) for _ in range(46)]
+    grain = noise(n, 7, 5, 144)
+    frames = []
+    for i in range(16):
+        t = i / 15
+        k = 1 - (1 - np.clip(t * 2.4 + 0.22, 0, 1)) ** 3
+        f = 0.06 + 0.2 * k + wob * 0.6 - np.hypot(x * 0.86 + y * 0.3, y * 1.12)
+        for ang, length, width, bead in arms:
+            tip = length * k
+            p, q = x * np.cos(ang) + y * np.sin(ang), np.abs(-x * np.sin(ang) + y * np.cos(ang))
+            s = np.clip(p / tip, 0, 1)
+            thin = width * (1.9 * (1 - s) ** 2 + 0.35) * (1 - 0.55 * t)
+            f = np.maximum(f, np.where((p > 0) & (p < tip), thin - q, -1))
+            f = np.maximum(f, bead * (1 - 0.4 * t) - np.hypot(p - tip, q))
+        for ang, far, size in drops:
+            d = far * (0.35 + 0.65 * k)
+            f = np.maximum(f, size * (1 - 0.5 * t) - np.hypot(x - np.cos(ang) * d, y - np.sin(ang) * d))
+        gone = 1.15 * np.clip((t - 0.2) / 0.8, 0, 1) ** 0.9
+        al = edge(f, 0.007) * edge(grain + 0.5 * r + 0.1 - gone, 0.03)
+        frames.append((small(al), small(0.55 + 0.45 * edge(0.02 - f, 0.012))))
+    sheet_from(name, frames)
+
+
+def crane_sheet(name):
+    """Grulla de tinta de frente: alas arriba, aletazo y se deshace."""
+    n = 512
+    x, y = grid(n)
+    grain, wob = noise(n, 9, 5, 151), noise(n, 5, 4, 152) - 0.5
+    frames = []
+    for i in range(16):
+        t = i / 15
+        beat = 1 - (1 - np.clip((i - 2) / 7, 0, 1)) ** 3
+        lift = np.radians(62 - 74 * beat)
+        dx, dy = x + wob * (0.02 + 0.12 * t * t), y + wob * 0.04
+        f = 1 - np.hypot(dx / 0.1, (dy + 0.12) / 0.24)
+        f = f * 0.1
+        f = np.maximum(f, stroke(dx, dy, [(0, 0.04), (0.045, 0.2), (-0.03, 0.34), (0.01, 0.46), (0.05, 0.47)], [0.09, 0.05, 0.036, 0.034, 0.06]))
+        f = np.maximum(f, stroke(dx, dy, [(0.05, 0.47), (0.2, 0.42)], [0.045, 0.002]))
+        for s in (-0.03, 0.03):
+            f = np.maximum(f, stroke(dx, dy, [(s, -0.3), (s * 1.8, -0.62), (s * 1.2, -0.92)], [0.026, 0.016, 0.004]))
+        for side in (-1, 1):
+            elbow = np.array([0.07 + 0.3 * np.cos(lift), 0.02 + 0.3 * np.sin(lift)])
+            tipa = lift * 0.75 - 0.1
+            wrist = elbow + 0.22 * np.array([np.cos(tipa), np.sin(tipa)])
+            arm = [np.array([0.05, 0.0]), elbow, wrist]
+            f = np.maximum(f, stroke(dx * side, dy, arm, [0.12, 0.1, 0.05]))
+            for q in range(13):
+                u = q / 12
+                at = arm[0] + (elbow - arm[0]) * u * 2 if u < 0.5 else elbow + (wrist - elbow) * (u - 0.5) * 2
+                ang = -1.75 + (tipa + 1.72) * u ** 1.5
+                length = 0.2 + 0.24 * u ** 0.8
+                end = at + length * np.array([np.cos(ang), np.sin(ang)])
+                bend = (at + end) / 2 + 0.03 * np.array([-np.sin(ang), np.cos(ang)])
+                f = np.maximum(f, stroke(dx * side, dy, [at, bend, end], [0.05, 0.062, 0.004]))
+        gone = 1.2 * np.clip((t - 0.5) / 0.5, 0, 1)
+        al = edge(f, 0.006) * edge(grain + 0.14 - gone, 0.04)
+        frames.append((small(al), small(0.6 + 0.4 * edge(0.012 - f, 0.01))))
+    sheet_from(name, frames)
+
+
 def shock_ring(n):
     """Anillo de choque humeante: borde interior definido, exterior deshilachado."""
     x, y = grid(n)
@@ -427,7 +500,7 @@ SINGLES = {"TX_Impact_Spiky": impact_spiky, "TX_Flare4": flare4, "TX_Glow": glow
            "TX_Tear": tear, "TX_Ember": ember, "TX_Square": square, "TX_Streak": streak, "TX_ShockRing": shock_ring, "TX_WindArc": wind_arc, "TX_SpeedLines": speed_lines,
            "TX_Decal_Frost": decal_frost, "TX_Decal_Scorch": decal_scorch, "TX_Decal_Cut": decal_cut}
 SHEETS = {"TX_Fog_4x4": fog_sheet, "TX_Dust_4x4": dust_sheet, "TX_Fire_4x4": fire_sheet, "TX_Smoke_4x4": smoke_sheet,
-          "TX_Slash_4x4": slash_sheet, "TX_Burst_4x4": burst_sheet}
+          "TX_Slash_4x4": slash_sheet, "TX_Burst_4x4": burst_sheet, "TX_Ink_4x4": ink_sheet, "TX_Crane_4x4": crane_sheet}
 
 
 def make(name):

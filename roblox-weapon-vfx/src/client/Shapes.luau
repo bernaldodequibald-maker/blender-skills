@@ -73,7 +73,7 @@ end
 
 local function keyFor(name: string, profile: string?, variant: number): (string, string?, number)
 	local styled = ShapeMath.isStyle(name)
-	local v = if styled or name == "Spike" or name == "TornRing" then (variant - 1) % VARIANTS + 1 else 1
+	local v = if styled or name == "Spike" or name == "TornRing" or name == "Splat" then (variant - 1) % VARIANTS + 1 else 1
 	local p = if styled then profile else nil
 	return `{name}|{p or ""}|{v}`, p, v
 end
