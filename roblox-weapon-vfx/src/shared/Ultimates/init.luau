@@ -1,5 +1,6 @@
 --!strict
--- Registro de ultis: dos por skin. La primera lleva el id de la skin; la segunda, el id más "II".
+-- Registro de escenas: dos ultis por skin (id de la skin, e id más "II") y las habilidades de
+-- cada luchador de Fighters, que tienen su propia tabla en Ultimates.Fighters.
 
 local Assets = require(script.Parent.Assets)
 local Types = require(script.Parent.Types)
@@ -65,6 +66,36 @@ for _, module in script:GetChildren() do
 	end
 end
 
+-- Luchadores: sus habilidades son escenas con recarga. Se piden por número de tecla.
+Ultimates.Skills = {} :: { [string]: Types.Ultimate }
+Ultimates.Fighters = {} :: { [string]: { id: string, displayName: string, skills: { Types.Ultimate } } }
+for _, module in script.Parent.Fighters:GetChildren() do
+	if module:IsA("ModuleScript") then
+		local ok, fighter = pcall(require, module)
+		local problems = if ok then {} else { tostring(fighter) }
+		if ok then
+			for _, skill in fighter.skills do
+				for _, problem in Ultimates.validate(skill) do
+					table.insert(problems, `{skill.id}: {problem}`)
+				end
+			end
+		end
+		if #problems == 0 then
+			Ultimates.Fighters[fighter.id] = fighter
+			for _, skill in fighter.skills do
+				Ultimates.Skills[skill.id] = skill
+			end
+		else
+			warn(`[CombatVFX] luchador {module.Name} ignorado:\n - ` .. table.concat(problems, "\n - "))
+		end
+	end
+end
+
+function Ultimates.skill(fighterId: any, index: any): Types.Ultimate?
+	local fighter = if type(fighterId) == "string" then Ultimates.Fighters[fighterId] else nil
+	return if fighter and type(index) == "number" then fighter.skills[index] else nil
+end
+
 -- Pasa del reloj de la escena al real: cada hitstop anterior lo retrasa.
 function Ultimates.when(ult: Types.Ultimate, t: number): number
 	local total = t
@@ -81,7 +112,7 @@ function Ultimates.length(ult: Types.Ultimate): number
 end
 
 function Ultimates.get(id: any): Types.Ultimate
-	return (type(id) == "string" and Ultimates.List[id]) or Ultimates.List.Acero
+	return (type(id) == "string" and (Ultimates.List[id] or Ultimates.Skills[id])) or Ultimates.List.Acero
 end
 
 -- slot llega del cliente: cualquier cosa que no sea 2 es la primera.

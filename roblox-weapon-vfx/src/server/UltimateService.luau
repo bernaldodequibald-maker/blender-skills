@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
+local Types = require(Shared:WaitForChild("Types"))
 local Ultimates = require(Shared:WaitForChild("Ultimates"))
 local Broadcaster = require(script.Parent.VFXBroadcaster)
 local CombatService = require(script.Parent.CombatService)
@@ -104,11 +105,15 @@ local function standing(b: Body): boolean
 	return b.model:IsDescendantOf(Workspace) and b.root.Parent ~= nil and b.humanoid.Health > 0
 end
 
--- Devuelve true si la ulti arrancó.
-function UltimateService.try(player: Player, slot: any): boolean
-	local me = body(player.Character)
+local function charged(player: Player): boolean
 	local charge = player:GetAttribute("UltCharge")
-	if not me or busy(me.model) or type(charge) ~= "number" or charge < Ultimates.MaxCharge then
+	return type(charge) == "number" and charge >= Ultimates.MaxCharge
+end
+
+-- Devuelve true si la escena arrancó: atacante en el suelo, libre y con alguien delante.
+local function begin(player: Player, ult: Types.Ultimate): boolean
+	local me = body(player.Character)
+	if not me or busy(me.model) then
 		return false
 	end
 	if me.humanoid.FloorMaterial == Enum.Material.Air then
@@ -118,9 +123,6 @@ function UltimateService.try(player: Player, slot: any): boolean
 	if not foe then
 		return false -- al aire no se gasta
 	end
-	local _, skinId = Broadcaster.equipped(player)
-	local ult = Ultimates.forSkin(skinId, slot)
-	player:SetAttribute("UltCharge", 0)
 
 	local from, to = me.root.Position, foe.root.Position
 	local flat = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
@@ -162,6 +164,38 @@ function UltimateService.try(player: Player, slot: any): boolean
 	return true
 end
 
+function UltimateService.try(player: Player, slot: any): boolean
+	local _, skinId = Broadcaster.equipped(player)
+	if not charged(player) or not begin(player, Ultimates.forSkin(skinId, slot)) then
+		return false
+	end
+	player:SetAttribute("UltCharge", 0)
+	return true
+end
+
+-- Habilidades del luchador (atributo Fighter, que solo escribe el servidor).
+local readyAt: { [Player]: { [string]: number } } = setmetatable({}, { __mode = "k" }) :: any
+
+function UltimateService.skill(player: Player, index: any): boolean
+	local skill = Ultimates.skill(player:GetAttribute("Fighter"), index)
+	if not skill then
+		return false
+	end
+	local ready = readyAt[player] or {}
+	readyAt[player] = ready
+	if (skill.charged and not charged(player)) or os.clock() < (ready[skill.id] or 0) or not begin(player, skill) then
+		return false
+	end
+	if skill.charged then
+		player:SetAttribute("UltCharge", 0)
+	end
+	-- La recarga cuenta desde que termina la escena. El atributo es para tu interfaz.
+	local wait = Ultimates.length(skill) + (skill.cooldown or 0)
+	ready[skill.id] = os.clock() + wait
+	player:SetAttribute(`Skill{index}ReadyAt`, Workspace:GetServerTimeNow() + wait)
+	return true
+end
+
 function UltimateService.start()
 	CombatService.OnDamage = function(attacker: Player, victim: Model, damage: number)
 		UltimateService.addCharge(attacker, damage * Ultimates.ChargePerDamage)
@@ -169,6 +203,9 @@ function UltimateService.start()
 	end
 	Broadcaster.UltimateRequest.OnServerEvent:Connect(function(player: Player, slot: any)
 		UltimateService.try(player, slot)
+	end)
+	Broadcaster.SkillRequest.OnServerEvent:Connect(function(player: Player, index: any)
+		UltimateService.skill(player, index)
 	end)
 end
 

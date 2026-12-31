@@ -82,6 +82,38 @@ for _, id in ids do
 		and not me.Character.HumanoidRootPart.Anchored and not foe.Character.HumanoidRootPart.Anchored and me:GetAttribute("UltCharge") == 0)
 end
 
+-- Habilidades del luchador: mismas garantías, más recarga y barra.
+local skills = Env.game:GetService("ReplicatedStorage"):FindFirstChild("CombatVFXRemotes").SkillRequest
+local function use(index)
+	local before = count("UltimateFX")
+	skills.OnServerEvent:Fire(me, index)
+	return count("UltimateFX") > before
+end
+check("sin luchador no hay habilidades", not use(1))
+me:SetAttribute("Fighter", "Ibis")
+check("un número inventado no hace nada", not use(9) and not use("1") and not use(nil) and not use(1.5) and not use({}))
+check("la quinta pide la barra llena", not use(5))
+for index, skill in Ultimates.Fighters.Ibis.skills do
+	heal()
+	me:SetAttribute("UltCharge", 100)
+	local before, wanted, total = #log.damage, 0, 0
+	local ok, twice = use(index), use(index)
+	Env.run(Ultimates.length(skill) + 0.3)
+	for i = before + 1, #log.damage do total += log.damage[i] end
+	for _, hit in skill.hits do wanted += hit.damage end
+	local spent = me:GetAttribute("UltCharge") == (if skill.charged then 0 else 100)
+	check(`{skill.id}: {wanted} de daño en {#skill.hits} golpes`, ok and not twice and spent and total == wanted, total)
+	check(`{skill.id}: suelta a los dos`, me.Character:GetAttribute("InUltimate") == nil and not foe.Character.HumanoidRootPart.Anchored)
+	if skill.cooldown then
+		local early = use(index)
+		Env.run(skill.cooldown)
+		heal()
+		check(`{skill.id}: respeta {skill.cooldown} s de recarga`, not early and use(index))
+		Env.run(Ultimates.length(skill) + 0.3)
+	end
+end
+me:SetAttribute("Fighter", nil)
+
 local gold = Ultimates.List.Cristal
 his.Health = 3
 me:SetAttribute("SkinId", "Cristal")
@@ -102,6 +134,8 @@ check("si cae el atacante, se corta y suelta a la víctima", count("UltimateStop
 heal()
 
 print("Ultis: cliente")
+for id in Ultimates.Skills do table.insert(ids, id) end
+table.sort(ids)
 local half = tonumber(process.args[2])
 if half then
 	local mine = {}
@@ -143,7 +177,7 @@ if Env.rig == "R15" then -- codos y rodillas tienen que doblar de verdad en toda
 	for _, id in ids do
 		local bend = {}
 		play(id)
-		Env.run(Ultimates.length(Ultimates.List[id]), nil, function()
+		Env.run(Ultimates.length(Ultimates.get(id)), nil, function()
 			for _, joint in { "RightElbow", "LeftElbow", "RightKnee", "LeftKnee" } do
 				local m = hero:FindFirstChild(joint, true)
 				local _, _, _, _, _, _, _, up, _, _, front = m.Transform:GetComponents()
@@ -164,9 +198,9 @@ for tier, limit in limits do
 	local parts, rays, name, heavy = 0, 0, "", ""
 	for _, id in ids do
 		local warned = #log.warnings
-		Ultimate.prepare((id:gsub("II$", "")))
+		Ultimate.prepare((id:gsub("II$", "")), "Ibis")
 		play(id)
-		Env.run(Ultimates.length(Ultimates.List[id]) + 0.5, nil, function()
+		Env.run(Ultimates.length(Ultimates.get(id)) + 0.5, nil, function()
 			if Env.rays > rays then rays, heavy = Env.rays, id end
 			Env.rays = 0
 			local n = 0

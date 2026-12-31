@@ -274,12 +274,17 @@ function UltimateController.cancel(attacker: Model)
 	end
 end
 
-function UltimateController.prepare(skinId: string)
+function UltimateController.prepare(skinId: string, fighterId: string?)
 	Shapes.prepare("Spike", nil, 1)
 	Shapes.prepare("Spike", nil, 2)
 	Shapes.prepare("Needle", nil, 1)
-	for slot = 1, 2 do
-		for _, beat in Ultimates.forSkin(skinId, slot).beats do
+	local scenes = { Ultimates.forSkin(skinId, 1), Ultimates.forSkin(skinId, 2) }
+	local fighter = if fighterId then Ultimates.Fighters[fighterId] else nil
+	for _, skill in if fighter then fighter.skills else {} do
+		table.insert(scenes, skill)
+	end
+	for _, spec in scenes do
+		for _, beat in spec.beats do
 			for _, layer in beat.layers do
 				local name = layer.shape
 				if layer.kind == "Flurry" then

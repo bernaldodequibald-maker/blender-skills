@@ -49,6 +49,12 @@ if equip then
 			ult:FireServer(if name == "ULTI 2" then 2 else 1)
 		end
 	end)
+	local skill = ReplicatedStorage:WaitForChild("CombatVFXRemotes"):WaitForChild("DevSkill", 5) :: RemoteEvent?
+	row({ "IBIS 1", "IBIS 2", "IBIS 3", "IBIS 4", "IBIS 5" }, 168, function(name)
+		if skill then
+			skill:FireServer(tonumber(name:sub(-1)))
+		end
+	end)
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
 

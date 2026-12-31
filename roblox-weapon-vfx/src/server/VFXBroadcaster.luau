@@ -30,6 +30,7 @@ end
 
 Broadcaster.SwingRequest = remote("RemoteEvent", "SwingRequest") :: RemoteEvent
 Broadcaster.UltimateRequest = remote("RemoteEvent", "UltimateRequest") :: RemoteEvent
+Broadcaster.SkillRequest = remote("RemoteEvent", "SkillRequest") :: RemoteEvent
 local UltimateFX = remote("RemoteEvent", "UltimateFX") :: RemoteEvent
 local UltimateStop = remote("RemoteEvent", "UltimateStop") :: RemoteEvent
 Broadcaster.SwingRejected = remote("RemoteEvent", "SwingRejected") :: RemoteEvent

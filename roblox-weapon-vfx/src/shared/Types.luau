@@ -146,6 +146,8 @@ export type Ultimate = {
 	shots: { Shot },
 	screen: { Layer }, -- ver client/ScreenFX
 	beats: { UltBeat },
+	cooldown: number?, -- segundos; solo habilidades de luchador
+	charged: boolean?, -- gasta la barra de ulti
 }
 
 export type UltInfo = {

@@ -20,6 +20,7 @@ local SwingRequest = Remotes:WaitForChild("SwingRequest") :: RemoteEvent
 local SwingRejected = Remotes:WaitForChild("SwingRejected") :: RemoteEvent
 local SwingFX = Remotes:WaitForChild("SwingFX") :: UnreliableRemoteEvent
 local UltimateRequest = Remotes:WaitForChild("UltimateRequest") :: RemoteEvent
+local SkillRequest = Remotes:WaitForChild("SkillRequest") :: RemoteEvent
 local UltimateFX = Remotes:WaitForChild("UltimateFX") :: RemoteEvent
 local UltimateStop = Remotes:WaitForChild("UltimateStop") :: RemoteEvent
 local HitFX = Remotes:WaitForChild("HitFX") :: UnreliableRemoteEvent
@@ -94,6 +95,19 @@ end
 bindUltimate("CombatVFX_Ultimate", 1, "ULTI", Enum.KeyCode.G, Enum.KeyCode.DPadUp)
 bindUltimate("CombatVFX_Ultimate2", 2, "ULTI 2", Enum.KeyCode.H, Enum.KeyCode.DPadDown)
 
+-- 1 a 5: habilidades del luchador, si el jugador tiene uno. El servidor vigila la recarga.
+for index, key in { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five } do
+	ContextActionService:BindAction(`CombatVFX_Skill{index}`, function(_, state: Enum.UserInputState)
+		if not Ultimates.skill(player:GetAttribute("Fighter"), index) then
+			return Enum.ContextActionResult.Pass
+		end
+		if state == Enum.UserInputState.Begin then
+			SkillRequest:FireServer(index)
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, key)
+end
+
 UltimateFX.OnClientEvent:Connect(function(attacker: Model?, victim: Model?, ultId: string, stage: CFrame, startedAt: number)
 	if attacker and victim then
 		VFXController.cancel(attacker)
@@ -161,10 +175,11 @@ end)
 local function prepareFor(other: Player)
 	local function refresh()
 		VFXController.prepare(tostring(other:GetAttribute("WeaponId") or ""), tostring(other:GetAttribute("SkinId") or ""))
-		UltimateController.prepare(tostring(other:GetAttribute("SkinId") or ""))
+		UltimateController.prepare(tostring(other:GetAttribute("SkinId") or ""), other:GetAttribute("Fighter") :: string?)
 	end
 	other:GetAttributeChangedSignal("WeaponId"):Connect(refresh)
 	other:GetAttributeChangedSignal("SkinId"):Connect(refresh)
+	other:GetAttributeChangedSignal("Fighter"):Connect(refresh)
 	refresh()
 end
 Players.PlayerAdded:Connect(prepareFor)

@@ -73,6 +73,24 @@ Cada ulti es un ModuleScript de datos en `CombatVFX/Ultimates` (`Magma` es la pr
 `Kit.rush` encadena cargas con recta y silueta, `Kit.run` es la zancada y `Kit.line` la recta de luz. `Ultimates.Range` y `ChargePerDamage` regulan
 el alcance y la carga.
 
+## Ibis, luchador a mano vacía
+
+Personaje original con cuatro habilidades y una ulti. Cada una es una escena completa (cuerpo, cámara,
+pantalla y efectos) en `src/shared/Fighters/Ibis.luau`.
+
+| Tecla | Habilidad | Qué hace | Daño | Recarga |
+|---|---|---|---|---|
+| 1 | Paso de Junco | tres esquivas a ras de suelo, barrido y doble palma | 18 | 8 s |
+| 2 | Mil Plumas | ocho patadas sobre un pie, giro y hachazo de talón | 22 | 12 s |
+| 3 | Espejo de Tinta | desvía el puño, lo lanza por encima y cae con la rodilla | 20 | 14 s |
+| 4 | Caída de Garza | lo sube al cielo, lo remata arriba y baja en barrena | 23 | 16 s |
+| 5 | Cielo de Tinta | doce cruces en el aire, silencio y una sola palma | 42 | barra llena |
+
+Actívalo **desde el servidor**: `player:SetAttribute("Fighter", "Ibis")`. El servidor valida objetivo,
+recarga y barra; `Skill1ReadyAt`..`Skill5ReadyAt` (hora del servidor) sirven para tu interfaz.
+Las cinco necesitan un rival delante, a menos de 14 studs. La 3 es una escena: no espera a que te ataquen.
+Para otro luchador, copia el archivo en `Fighters` con otro `id`.
+
 ## Estructura
 
 ```
@@ -82,6 +100,7 @@ ReplicatedStorage
 │  ├─ Skins            registro + una skin por ModuleScript hijo
 │  │  └─ Acero, Cristal, Escarcha, Sombra, Magma, OroReal
 │  ├─ Ultimates        dos ultis por skin; UltKit = poses y capas comunes
+│  ├─ Fighters         luchadores con habilidades propias (Ibis)
 │  ├─ Assets           ÚNICO sitio donde pegas IDs (texturas, sonidos, animaciones)
 │  ├─ Beats            soltada, viento, humo y escombro comunes a los remates
 │  ├─ Curves, Types
