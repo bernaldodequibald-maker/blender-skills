@@ -119,7 +119,7 @@ StarterPlayerScripts
 └─ CombatVFXClient (LocalScript)   entrada + predicción visual
    ├─ VFXController    orquesta las 5 capas
    ├─ UltimateController, Poser, ScreenFX   cámara, poses y pantalla de las ultis
-   ├─ Moves, MotionController   el cuerpo en los golpes normales (apagado)
+   ├─ Moves, MotionController   el cuerpo en los golpes normales
    ├─ Timeline         reloj congelable por golpe
    ├─ Layers           Mesh, Flurry, Shards, Detonate, Emit, Beam, Trail, Ghost, Crater, Cracks,
    │                   Cuts, Spikes, Debris, Decal, Light, Sound, Orbit, Ridge, Bolt
@@ -145,9 +145,11 @@ El movimiento de las ultis es código, sin animaciones subidas. `Poser` añade s
 - **pies en el suelo:** la altura se calcula cada cuadro para que ni floten ni se hundan;
 - **estirón** de brazos y piernas a mucha velocidad, **respiración** en las pausas y **rebote** al caer tendido.
 
-**Golpes normales.** `Moves` calcula los 16 golpes a partir de `Weapons` (la mano sigue el mismo arco que el VFX) y las
-reacciones de la víctima. `STYLE` decide cuánto gira, avanza y encoge el codo cada arma. Al caminar mandan
-las piernas de tu animación. Para que sea más o menos exagerado, toca `STYLE` y `SPRING`.
+**Golpes normales.** `Moves` calcula los 16 golpes a partir de `Weapons`. No guarda ángulos de brazos y piernas, sino a dónde van
+las manos y los pies; `Poser` dobla codos y rodillas para que lleguen (en R6 apunta el miembro entero). Los pies están plantados y solo
+cambian de sitio dando un paso, la mano sigue el arco del VFX y cada golpe sale de la postura que tenga el cuerpo. `STYLE` ajusta cada
+arma: `turn` (giro del tronco), `sink` (cuánto se agacha), `reach` y `grip` (dos manos). Con `MotionController.enabled = false` se apaga.
+`lune run tests/natural [R6|R15]` falla si algo salta entre dos cuadros o si un pie patina.
 
 Para revisar poses de cerca y sin efectos: `lune run tests/film <carpeta> Acero Hacha CUERPO`
 (o `<Skin> ULTI CUERPO`) y luego `tools/preview/film.js`.

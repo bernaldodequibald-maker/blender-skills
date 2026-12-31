@@ -174,9 +174,11 @@ do
 	for id, weapon in Weapons.List do
 		for index, step in weapon.steps do
 			local clip = Moves.swing(id, index)
-			local last, ordered = -1, true
-			for _, key in clip.keys do ordered = ordered and key.t > last; last = key.t end
-			check(`{id} {index}: cubre el golpe entero y en orden`, ordered and clip.dur >= step.windup + step.active)
+			local sane = true
+			for i = 0, 60 do
+				for _, value in clip.at(clip.dur * i / 60) do sane = sane and value.Magnitude < 200 end -- NaN también falla
+			end
+			check(`{id} {index}: cubre el golpe entero sin valores raros`, sane and clip.dur >= step.windup + step.active + step.recover)
 		end
 	end
 	Motion.enabled = false
@@ -210,7 +212,10 @@ do
 	list[1] = old
 
 	-- La pose viva no se dispara ni a pocos cuadros por segundo.
-	local keys = Poser.resolve(Moves.swing("Hacha", 4).keys)
+	local keys = Poser.resolve({
+		{ t = 0, pose = { RE = Env.roblox.Vector3.zero, LE = Env.roblox.Vector3.zero, RL = Env.roblox.Vector3.zero, LL = Env.roblox.Vector3.zero, RK = Env.roblox.Vector3.zero, LK = Env.roblox.Vector3.zero, WS = Env.roblox.Vector3.zero, LA = Env.roblox.Vector3.zero, HD = Env.roblox.Vector3.zero, PS = Env.roblox.Vector3.zero, RA = Env.roblox.Vector3.new(30, 0, 14), RT = Env.roblox.Vector3.new(0, 0, 0) } }, { t = 0.12, pose = { RA = Env.roblox.Vector3.new(200, 0, 20), RT = Env.roblox.Vector3.new(20, -40, 0) }, ease = "Out" },
+		{ t = 0.2, pose = { RA = Env.roblox.Vector3.new(20, 0, -40), RT = Env.roblox.Vector3.new(-30, 50, 0) }, ease = "In" }, { t = 0.9, pose = { RA = Env.roblox.Vector3.new(30, 0, 14), RT = Env.roblox.Vector3.new(0, 0, 0) } },
+	})
 	for _, fps in { 15, 30, 240 } do
 		local motion, worst = Poser.motion(), 0
 		for i = 0, math.floor(1.2 * fps) do

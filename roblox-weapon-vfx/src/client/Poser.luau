@@ -34,7 +34,8 @@ local DEG = math.pi / 180
 
 export type Pose = { [string]: Vector3 }
 type Joint = { object: any, turn: CFrame, pivot: Vector3, c0: CFrame, c1: CFrame, part: BasePart?, last: CFrame?, rest: CFrame }
-export type Rig = { joints: { [string]: Joint }, floor: number }
+export type Moves = { [string]: CFrame }
+export type Rig = { joints: { [string]: Joint }, floor: number, moves: Moves, wrist: CFrame?, wristAt: number }
 
 function Poser.rig(model: Model): Rig
 	local joints: { [string]: Joint } = {}
@@ -61,7 +62,7 @@ function Poser.rig(model: Model): Rig
 	if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 and root and root:IsA("BasePart") then
 		floor = -(root.Size.Y / 2 + humanoid.HipHeight)
 	end
-	return { joints = joints, floor = floor }
+	return { joints = joints, floor = floor, moves = {}, wrist = nil, wristAt = 0 }
 end
 
 local SPIN = { PS = true, YW = true, GR = true } -- canales que no son articulaciones
@@ -301,10 +302,152 @@ local function lowest(rig: Rig, moves: { [string]: CFrame }): number
 	return if least == math.huge then rig.floor else least
 end
 
--- weight mezcla con lo que haya puesto el Animator; legs, lo mismo solo para las piernas.
-function Poser.apply(rig: Rig, pose: Pose, weight: number?, legs: number?, smear: { [string]: number }?)
+-- OBJETIVOS ----------------------------------------------------------------------------
+-- Manos y pies van a un punto y el codo o la rodilla se dobla lo que haga falta. En R6, sin
+-- codo ni rodilla, el miembro entero apunta ahí. Los canales están descritos en Moves.
+
+local WRIST = 150 * DEG
+local WRIST_SPEED = 2100 * DEG -- por segundo: una muñeca no da un vuelco en un cuadro
+
+local function place(parent: CFrame, joint: Joint, move: CFrame): CFrame
+	return parent * joint.c0 * (joint.turn:Inverse() * move * joint.turn) * joint.c1:Inverse()
+end
+
+local function basis(down: Vector3, back: Vector3): CFrame
+	local y = -down.Unit
+	local z = back - y * back:Dot(y)
+	z = if z.Magnitude > 1e-3 then z.Unit else Vector3.zAxis
+	return CFrame.fromMatrix(Vector3.zero, y:Cross(z), y, z)
+end
+
+-- `back`: hacia dónde mira la parte de atrás del miembro. bend: +1 codo, -1 rodilla.
+local function reach(parent: CFrame, upper: Joint, lower: Joint?, tip: Vector3, target: Vector3, back: Vector3, bend: number): (CFrame, CFrame)
+	local d = target - (parent * upper.c0).Position
+	d = if d.Magnitude > 0.05 then d else Vector3.new(0, -0.05, 0)
+	local rest, flex = tip - upper.c1.Position, CFrame.new()
+	if lower then
+		local a, b = lower.c0.Position - upper.c1.Position, tip - lower.c1.Position
+		local side = a.X + b.X -- lo que el hombro queda por dentro del brazo no cambia al doblar
+		local la, lb = math.sqrt(a.Y * a.Y + a.Z * a.Z), math.sqrt(b.Y * b.Y + b.Z * b.Z)
+		local long = math.sqrt(math.max(d.Magnitude ^ 2 - side * side, 0))
+		long = math.clamp(long, math.abs(la - lb) + 0.25, (la + lb) * 0.995)
+		local k = math.pi - math.acos(math.clamp((la * la + lb * lb - long * long) / (2 * la * lb), -1, 1))
+		flex = CFrame.Angles(k * bend, 0, 0)
+		rest = a + flex:VectorToWorldSpace(b)
+	end
+	local own = parent - parent.Position
+	if not lower and bend > 0 then -- brazo de R6: sin codo que orientar, el giro más corto
+		local from, to = rest.Unit, own:VectorToObjectSpace(d.Unit)
+		local pivot = from:Cross(to)
+		return if pivot.Magnitude > 1e-3 then CFrame.fromAxisAngle(pivot.Unit, math.acos(math.clamp(from:Dot(to), -1, 1))) else CFrame.new(), flex
+	end
+	local turn = basis(d, back) * basis(rest, Vector3.zAxis):Inverse()
+	return own:Inverse() * turn, flex
+end
+
+local function limit(move: CFrame, most: number): CFrame
+	local angle = math.acos(math.clamp((move.RightVector.X + move.UpVector.Y - move.LookVector.Z - 1) / 2, -1, 1))
+	return if angle > most then CFrame.new():Lerp(move, most / angle) else move
+end
+
+-- La articulación que lleva el arma: la muñeca o, en R6, el brazo entero.
+local function steady(rig: Rig, turn: CFrame): CFrame
+	local now = os.clock()
+	local before, dt = rig.wrist, now - rig.wristAt
+	if before and dt < 0.15 then
+		turn = before * limit(before:Inverse() * turn, WRIST_SPEED * dt)
+	end
+	rig.wrist, rig.wristAt = turn, now
+	return turn
+end
+
+local function solve(rig: Rig, pose: Pose, moves: Moves)
 	local joints = rig.joints
-	local moves: { [string]: CFrame } = {}
+	local hips = place(CFrame.new(), joints.RT, moves.RT)
+	local chest = hips
+	if joints.WS then
+		chest = place(hips, joints.WS, moves.WS)
+	end
+	local scale = -rig.floor / 3
+	for _, side in { "R", "L" } do
+		-- Pie
+		local hip: Joint?, knee: Joint?, ankle: Joint? = joints[side .. "L"], joints[side .. "K"], joints[side .. "F"]
+		local foot: Vector3? = pose["F" .. side]
+		if hip and foot then
+			local toe = pose["T" .. side] or Vector3.zero
+			local sole = CFrame.Angles(0, toe.Y * DEG, 0) * CFrame.Angles(toe.X * DEG, 0, 0)
+			local target = Vector3.new(foot.X * scale, rig.floor + foot.Y * scale, foot.Z * scale)
+			local tip: Vector3
+			if knee and ankle and ankle.part then
+				tip = ankle.c0.Position
+				target += Vector3.new(0, ankle.c1.Position.Y + ankle.part.Size.Y / 2, 0)
+			else
+				tip = hip.c1.Position - Vector3.new(0, if hip.part then hip.part.Size.Y else 2, 0)
+			end
+			local back = CFrame.Angles(0, toe.Y * 0.6 * DEG, 0):VectorToWorldSpace(Vector3.zAxis)
+			local thigh, shin = reach(hips, hip, knee, tip, target, back, -1)
+			moves[side .. "L"] = thigh
+			if knee and ankle then
+				moves[side .. "K"] = shin
+				local leg = place(place(hips, hip, thigh), knee, shin)
+				moves[side .. "F"] = limit((leg - leg.Position):Inverse() * sole, 70 * DEG)
+			end
+		end
+	end
+	local right, left = joints.RA, joints.LA
+	if not right or not left then
+		return
+	end
+	local middle = chest * ((right.c0.Position + left.c0.Position) / 2)
+	local hand: Vector3?, free: Vector3? = pose.HR, pose.HL
+	local held: Vector3? = if hand then middle + hand * scale else nil
+	for _, side in { "R", "L" } do
+		-- Mano
+		local out = if side == "R" then 1 else -1
+		local shoulder: Joint?, elbow: Joint?, wrist: Joint? = joints[side .. "A"], joints[side .. "E"], joints[side .. "W"]
+		local target = held
+		if side == "L" and free then
+			target = middle + chest:VectorToWorldSpace(free * scale)
+			local grip = pose.GL or Vector3.zero
+			if held and grip.X > 0 then
+				target = (target :: Vector3):Lerp(held + pose.HB.Unit * grip.Y * scale, grip.X)
+			end
+		end
+		if not target or not shoulder then
+			continue
+		end
+		local tip = if elbow and wrist then wrist.c0.Position else shoulder.c1.Position - Vector3.new(-0.5 * out, 1.5, 0) * scale
+		local low = chest:VectorToWorldSpace(Vector3.new(0.45 * out, -0.75, 0.6)) -- codo abajo, atrás y algo abierto
+		local arm, fore = reach(chest, shoulder, elbow, tip, target, low, 1)
+		if side == "R" and not elbow then
+			arm = steady(rig, arm)
+		end
+		moves[side .. "A"], moves[side .. "E"] = arm, fore
+		if elbow and wrist then
+			local turn = CFrame.new()
+			local along: Vector3? = pose.HB
+			if side == "R" and along then
+				-- La muñeca gira lo justo para que el arma (que sale hacia -Z de la mano) apunte ahí.
+				local forearm = place(place(chest, shoulder, arm), elbow, fore)
+				local blade = forearm:VectorToObjectSpace(along.Unit)
+				local pivot = (-Vector3.zAxis):Cross(blade)
+				if pivot.Magnitude > 1e-3 then
+					turn = CFrame.fromAxisAngle(pivot.Unit, math.min(math.acos(math.clamp(-blade.Z, -1, 1)), WRIST))
+				end
+			end
+			if side == "R" then
+				turn = steady(rig, turn)
+			end
+			moves[side .. "W"] = turn
+		end
+	end
+end
+
+-- weight mezcla con lo que haya puesto el Animator; legs, lo mismo solo para las piernas.
+-- from y fade funden desde las articulaciones de otra animación (rig.moves).
+function Poser.apply(rig: Rig, pose: Pose, weight: number?, legs: number?, smear: { [string]: number }?, from: Moves?, fade: number?)
+	local joints = rig.joints
+	local moves: Moves = {}
 	for channel, joint in joints do
 		local r = pose[channel] or Vector3.zero
 		local move = CFrame.Angles(r.X * DEG, r.Y * DEG, r.Z * DEG)
@@ -323,8 +466,18 @@ function Poser.apply(rig: Rig, pose: Pose, weight: number?, legs: number?, smear
 		end
 		moves[channel] = move
 	end
+	local planted = pose.FR ~= nil and joints.RT ~= nil
+	if planted then
+		solve(rig, pose, moves)
+	end
+	if from and fade and fade < 1 then -- viene de otra animación: funde articulación a articulación
+		for channel, move in moves do
+			moves[channel] = (from[channel] or move):Lerp(move, fade)
+		end
+	end
+	rig.moves = table.clone(moves)
 	-- El cuerpo sube o baja lo justo para que lo más bajo toque el suelo.
-	local grip = (pose.GR or Vector3.zero).X
+	local grip = if planted and joints.RK then 0 else (pose.GR or Vector3.zero).X -- con rodillas ya llegan solos
 	if grip > 0 and joints.RT then
 		local hips: CFrame = moves.RT
 		moves.RT = CFrame.new(0, (rig.floor - lowest(rig, moves)) * grip, 0) * hips

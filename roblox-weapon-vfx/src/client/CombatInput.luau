@@ -172,9 +172,21 @@ local function dash(character: Model, now: number)
 	push.PrimaryTangentAxis = Vector3.xAxis
 	push.SecondaryTangentAxis = Vector3.zAxis
 	push.ForceLimitsEnabled = false
-	push.PlaneVelocity = Vector2.new(direction.X, direction.Z) * DASH_SPEED
+	local way = Vector2.new(direction.X, direction.Z) * DASH_SPEED
+	push.PlaneVelocity = way
 	push.Parent = attachment
-	task.delay(DASH_TIME * 0.8, function()
+	-- Arranca fuerte y frena: a velocidad fija y con parada en seco parece un teletransporte.
+	local began = os.clock()
+	local easing: RBXScriptConnection
+	easing = RunService.PreSimulation:Connect(function()
+		if not attachment.Parent then
+			easing:Disconnect()
+			return
+		end
+		local alpha = math.clamp((os.clock() - began) / DASH_TIME, 0, 1)
+		push.PlaneVelocity = way * (1.35 - 1.1 * alpha)
+	end)
+	task.delay(DASH_TIME, function()
 		attachment:Destroy()
 	end)
 end
