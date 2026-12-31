@@ -217,6 +217,12 @@ una textura o una fase, la skin se rechaza al arrancar con un aviso que dice qu√
 - `missing = "TX_..."`: capa de repuesto que solo sale si esa textura a√∫n no tiene ID.
 - `frame`: `swing`, `impact`, `ground` o `root`.
 
+## Marcadores en tus animaciones
+
+`tools/combo_markers.luau` (barra de comandos de Studio) pone SFX, WindupEnd, HitboxOn, HitboxOff, CancelOpen y End en el
+KeyframeSequence seleccionado, con los tiempos de `Weapons`, y avisa de fallos (sin hold, brazo antes que cadera, Linear...).
+Prueba: `lune run tests/markers`.
+
 ## Usar tu propia hitbox
 
 Borra `CombatService` y su uso en `Main`, y desde tu sistema llama a:
