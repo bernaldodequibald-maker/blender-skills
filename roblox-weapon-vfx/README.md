@@ -220,7 +220,8 @@ una textura o una fase, la skin se rechaza al arrancar con un aviso que dice qu�
 ## Combo: tiempos y estados
 
 Todo sale de `Weapons` (`F` = un cuadro a 60 fps): `windup`, `active`, `recover`, `cancel` (desde cuándo se puede salir con dash o
-bloqueo), `stun`, `push` y `hitstop`. Si no pones `cancel`, `stun` o `push`, se deducen para que los cuatro golpes encadenen.
+bloqueo), `stun`, `push` y `hitstop`. Las cuatro armas comparten la tabla `RHYTHM`; si a un golpe le pones tiempos propios, `cancel` y `stun`
+se deducen para que siga encadenando.
 
 - **Servidor** (`CombatService`, `Status`): cadencia, daño, aturdimiento, derribo, dash y bloqueo. Adelanta la hitbox lo que mide de
   ping (0,1 s como mucho). Los tres atributos `Stunned`, `Blocking` y `Downed` los escribe él, y también `WalkSpeed` y los saltos

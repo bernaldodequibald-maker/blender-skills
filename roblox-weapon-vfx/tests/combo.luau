@@ -60,6 +60,19 @@ for id, weapon in Weapons.List do
 	end
 end
 
+do
+	local base, odd = Weapons.List.Espada, nil
+	for id, weapon in Weapons.List do
+		for i, s in weapon.steps do
+			for _, key in { "windup", "active", "recover", "cancel", "stun", "hitstop" } do
+				if s[key] ~= base.steps[i][key] then odd = `{id} {i} {key}` end
+			end
+		end
+		if weapon.comboReset ~= base.comboReset then odd = id end
+	end
+	check("todas las armas llevan el mismo ritmo", odd == nil, odd)
+end
+
 for _, net in { { 0.04, 0 }, { 0.12, 0.02 }, { 0.2, 0.03 } } do
 	print(`Ping {net[1] * 1000} ms`)
 	ping(net[1], net[2])
@@ -92,6 +105,19 @@ for _, net in { { 0.04, 0 }, { 0.12, 0.02 }, { 0.2, 0.03 } } do
 	check("el impacto se ve en los 2 primeros cuadros del tajo", late <= 2.5 * FRAME, `{math.round(late * 1000)} ms tarde`)
 	check("el remate la derriba", his:GetAttribute("Downed") ~= nil and his:GetAttribute("Stunned") == true)
 end
+
+print("Las demás armas, con 80 ms de ping")
+for _, id in { "Hacha", "Daga", "Lanza" } do
+	rest()
+	ping(0.08, 0.01)
+	me:SetAttribute("WeaponId", id)
+	local from, damaged = #log.sent, #log.damage
+	press("CombatVFX_Attack", BEGIN)
+	Env.run(2.05)
+	press("CombatVFX_Attack", END)
+	check(`{id}: los 4 golpes entran sin rechazos`, #log.damage - damaged == 4 and count("SwingRejected", from) == 0, #log.damage - damaged)
+end
+me:SetAttribute("WeaponId", "Espada")
 
 print("Remate y recuperación")
 rest()
