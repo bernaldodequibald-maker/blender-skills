@@ -153,6 +153,23 @@ cambian de sitio dando un paso, la mano sigue el arco del VFX y cada golpe sale 
 arma: `turn` (giro del tronco), `sink` (cuánto se agacha), `reach` y `grip` (dos manos). Con `MotionController.enabled = false` se apaga.
 `lune run tests/natural [R6|R15]` falla si algo salta entre dos cuadros o si un pie patina. `lune run tests/fluid [R6|R15]` mide lo mismo en las 12 ultis y las habilidades de Ibis.
 
+## Animaciones en Blender
+
+`tools/blender` lleva las 63 animaciones a Blender (16 golpes, 4 combos con su víctima, reacciones, guardia, dash, 12 ultis e Ibis) y de vuelta
+a Roblox, en R15 y en R6, a 60 fps y con los tiempos del juego como marcas. Necesita Blender 5 o `pip install bpy numpy`.
+
+```
+lune run tools/blender/export R15 mot.json                      # del juego
+python3 tools/blender/build.py mot.json CombatVFX_R15.blend     # escena editable, con el movimiento mejorado
+python3 tools/blender/to_roblox.py CombatVFX_R15.blend k.json   # también lo que retoques a mano
+lune run tools/blender/pack k.json Animaciones_R15.rbxm         # KeyframeSequence para subir
+```
+
+`polish.py` pone lo que las curvas del juego no tienen: peso tras el impacto, cabeza y brazo libre con masa, muñecas que llegan tarde,
+talón y punta en cada paso, respiración en las pausas y armas que no atraviesan el pecho. En los cuadros activos el arma vuelve a su arco.
+`python3 tools/blender/polish.py mot.json` lo mide y falla si un golpe se mueve de sitio, un pie patina o alguien se hunde.
+Es una versión aparte: el juego sigue usando `Moves` y `Poser` hasta que pegues los ID en `Assets.Animations` (solo golpes normales).
+
 Para revisar poses de cerca y sin efectos: `lune run tests/film <carpeta> Acero Hacha CUERPO`
 (o `<Skin> ULTI CUERPO`) y luego `tools/preview/film.js`.
 
