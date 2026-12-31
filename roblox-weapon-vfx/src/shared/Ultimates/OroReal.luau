@@ -28,8 +28,8 @@ return {
 		{ t = 0.26, pose = Kit.with(Kit.SUMO, { RA = V(-70, 0, 34), LA = V(-70, 0, -34), RE = V(14, 0, 0), LE = V(14, 0, 0), WS = V(-44, 0, 0), HD = V(64, 0, 0) }), ease = "Out" },
 		{ t = JUMP, pose = Kit.with(Kit.SUMO, { RA = V(-84, 0, 36), LA = V(-84, 0, -36), RE = V(18, 0, 0), LE = V(18, 0, 0), WS = V(-52, 0, 0), HD = V(70, 0, 0) }), ease = "Linear" },
 		-- Despega estirado como una lanza.
-		{ t = JUMP + 0.09, pose = Kit.with(Kit.UPPER, { RL = V(-20, 0, 4), LL = V(-14, 0, -4), LK = V(-10, 0, 0), LF = V(-40, 0, 0), RF = V(-40, 0, 0), RA = V(178, 0, 6), LA = V(-30, 0, -16), HD = V(40, 0, 0), PS = V(0, 12, 0) }), ease = "In" },
-		{ t = JUMP + 0.45, pose = Kit.with(Kit.UPPER, { RL = V(-20, 0, 4), LL = V(60, 0, -4), RT = V(0, 220, 0), PS = V(0, 70, 0) }), ease = "Linear" },
+		{ t = JUMP + 0.09, pose = Kit.with(Kit.UPPER, { RL = V(-20, 0, 4), LL = V(-14, 0, -4), LK = V(-10, 0, 0), LF = V(-40, 0, 0), RF = V(-40, 0, 0), RA = V(178, 0, 6), LA = V(-30, 0, -16), HD = V(40, 0, 0), PS = V(0, 3, 0) }), ease = "In" },
+		{ t = JUMP + 0.45, pose = Kit.with(Kit.UPPER, { RL = V(-20, 0, 4), LL = V(60, 0, -4), RT = V(0, 220, 0), PS = V(0, 58, 0) }), ease = "Linear" },
 		-- Voltereta en lo más alto y cae en picado.
 		{ t = 1.12, pose = Kit.with(Kit.TUCK, { RT = V(-300, 360, 0), PS = V(0, 76, -1) }), ease = "Out" },
 		{ t = 1.45, pose = Kit.with(Kit.HEAVE, { RT = V(-340, 360, 0), PS = V(0, 74, -2.6) }), ease = "Linear" },

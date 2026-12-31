@@ -93,6 +93,82 @@ local function bounce(keys: { Types.PoseKey }): { Types.PoseKey }
 	return out
 end
 
+-- Un cuerpo que cruza la escena en dos cuadros no se lee como una carga, sino como un
+-- teletransporte. Los tramos demasiado rápidos ganan tiempo a la pausa de antes y, si van
+-- encadenados, acortan un poco el recorrido. Los cortes de cámara no se tocan.
+local TOP_SPEED = 140 -- studs por segundo
+local function pace(keys: { Types.PoseKey })
+	local n = #keys
+	local function span(i: number): (number, number)
+		local a, b = keys[i - 1], keys[i]
+		return ((b.pose.PS or Vector3.zero) - (a.pose.PS or Vector3.zero)).Magnitude, b.t - a.t
+	end
+	local function fast(i: number): boolean
+		if i < 2 or i > n or keys[i].cut then
+			return false
+		end
+		local far, dt = span(i)
+		return far > TOP_SPEED * dt + 0.5
+	end
+	for i = 3, n do
+		if fast(i) and not keys[i - 1].cut and not fast(i - 1) then
+			local far, dt = span(i)
+			local a = keys[i - 1]
+			a.t -= math.min(far / TOP_SPEED - dt, (a.t - keys[i - 2].t) * 0.5)
+		end
+	end
+	-- Los puntos de paso se acercan entre sí; donde el cuerpo se para, no se toca.
+	local free: { boolean } = {}
+	for i = 2, n - 1 do
+		if not keys[i].cut and not keys[i + 1].cut then
+			local d1, t1 = span(i)
+			local d2, t2 = span(i + 1)
+			free[i] = math.min(d1 / t1, d2 / t2) > TOP_SPEED * 0.6
+		end
+	end
+	for _ = 1, 60 do
+		for i = 2, n do
+			if fast(i) and (free[i - 1] or free[i]) then
+				local far, dt = span(i)
+				local a, b = keys[i - 1].pose, keys[i].pose
+				local pull = (b.PS - a.PS) * (1 - TOP_SPEED * dt / far) / (if free[i - 1] and free[i] then 2 else 1)
+				if free[i - 1] then
+					a.PS += pull
+				end
+				if free[i] then
+					b.PS -= pull
+				end
+			end
+		end
+	end
+end
+
+-- Tres vueltas en 0,2 s no se ven girar: parpadean. Se quitan las vueltas enteras que no
+-- caben, que no cambian la pose de llegada.
+local TOP_SPIN = 2600 -- grados por segundo
+local function unwind(keys: { Types.PoseKey })
+	for _, channel in { "RT", "YW" } do
+		local extra = Vector3.zero
+		for i = 2, #keys do
+			local a, b = keys[i - 1], keys[i]
+			local pose = b.pose
+			pose[channel] = (pose[channel] or Vector3.zero) - extra
+			if not b.cut then
+				local d = pose[channel] - (a.pose[channel] or Vector3.zero)
+				local most = TOP_SPIN * (b.t - a.t) + 90
+				local function spare(angle: number): number
+					return if math.abs(angle) > most then math.sign(angle) * math.floor(math.max(math.abs(angle) - most, 0) / 360 + 0.999) * 360 else 0
+				end
+				local drop = Vector3.new(spare(d.X), spare(d.Y), spare(d.Z))
+				-- Un giro de menos de una vuelta es parte de la pose: se respeta.
+				drop = Vector3.new(if math.abs(d.X) < 360 then 0 else drop.X, if math.abs(d.Y) < 360 then 0 else drop.Y, if math.abs(d.Z) < 360 then 0 else drop.Z)
+				pose[channel] -= drop
+				extra += drop
+			end
+		end
+	end
+end
+
 -- Prepara los keyframes:
 --   * un canal que falta hereda el valor anterior;
 --   * GR = pegado al suelo (se deduce de la altura si no se indica);
@@ -135,6 +211,8 @@ function Poser.resolve(keys: { Types.PoseKey }, snap: number?): { Types.PoseKey 
 		end
 		a.pose = wound
 	end
+	unwind(out)
+	pace(out)
 	return out
 end
 
@@ -142,6 +220,7 @@ local EASE: { [string]: { any } } = {
 	Out = { Enum.EasingStyle.Quart, Enum.EasingDirection.Out },
 	In = { Enum.EasingStyle.Quad, Enum.EasingDirection.In },
 	InOut = { Enum.EasingStyle.Sine, Enum.EasingDirection.InOut },
+	Glide = { Enum.EasingStyle.Quad, Enum.EasingDirection.Out }, -- "Out" para la masa del cuerpo: sin el tirón del primer cuadro
 	Linear = { Enum.EasingStyle.Linear, Enum.EasingDirection.Out },
 	Back = { Enum.EasingStyle.Back, Enum.EasingDirection.Out }, -- se pasa y vuelve: golpes con peso
 }
@@ -154,13 +233,17 @@ function Poser.ease(name: string?, alpha: number): number
 	return TweenService:GetValue(math.clamp(alpha, 0, 1), e[1], e[2])
 end
 
+-- Canales que mueven el cuerpo entero: tienen inercia.
+local MASS: { [string]: boolean } = { PS = true, YW = true, RT = true }
+local SOFT = 0.07 -- segundos a cada lado
+
 local function valueAt(keys: { Types.PoseKey }, channel: string, t: number): Vector3
 	local a = keys[1]
 	for i = 2, #keys do
 		local b = keys[i]
 		if t < b.t then
 			local from, to = a.pose[channel] or Vector3.zero, b.pose[channel] or Vector3.zero
-			return if b.cut then from else from:Lerp(to, Poser.ease(b.ease, (t - a.t) / (b.t - a.t)))
+			return if b.cut then from else from:Lerp(to, Poser.ease(if b.ease == "Out" and MASS[channel] then "Glide" else b.ease, (t - a.t) / (b.t - a.t)))
 		end
 		a = b
 	end
@@ -176,6 +259,27 @@ function Poser.sample(keys: { Types.PoseKey }, t: number): Pose
 	for channel in keys[1].pose do
 		pose[channel] = valueAt(keys, channel, t + (LEAD[channel] or 0))
 	end
+	-- La masa del cuerpo no arranca ni se para en un cuadro: su recorrido se promedia en una
+	-- ventana corta, que no cruza los cortes de cámara.
+	local low, high = -math.huge, math.huge
+	for _, key in keys do
+		if key.cut then
+			if key.t <= t then
+				low = key.t
+			elseif high == math.huge then
+				high = key.t - 1e-4
+			end
+		end
+	end
+	for channel in MASS do
+		if pose[channel] then
+			local sum = Vector3.zero
+			for i = -3, 3 do
+				sum += valueAt(keys, channel, math.clamp(t + i * SOFT / 3 + (LEAD[channel] or 0), low, high)) * (4 - math.abs(i))
+			end
+			pose[channel] = sum / 16
+		end
+	end
 	return pose
 end
 
@@ -183,10 +287,10 @@ end
 -- Cada articulación persigue su objetivo como un muelle: no se retrasa al acelerar, se
 -- pasa al frenar y se asienta. { frecuencia Hz, amortiguación, exceso máximo en grados }
 local SPRING: { [string]: { number } } = {
-	RT = { 7, 0.6, 14 }, WS = { 6, 0.5, 20 }, HD = { 5, 0.42, 24 },
-	RA = { 5.5, 0.46, 32 }, LA = { 5, 0.42, 34 }, RE = { 5, 0.4, 30 }, LE = { 4.6, 0.38, 30 },
-	RW = { 4.2, 0.32, 40 }, LW = { 4.2, 0.32, 40 },
-	RL = { 7.5, 0.6, 16 }, LL = { 7.5, 0.6, 16 }, RK = { 7, 0.55, 18 }, LK = { 7, 0.55, 18 }, RF = { 5, 0.45, 20 }, LF = { 5, 0.45, 20 },
+	RT = { 7, 0.85, 10 }, WS = { 6, 0.75, 14 }, HD = { 5, 0.7, 16 },
+	RA = { 5.5, 0.7, 26 }, LA = { 5, 0.68, 28 }, RE = { 5, 0.66, 24 }, LE = { 4.6, 0.65, 24 },
+	RW = { 4.2, 0.6, 26 }, LW = { 4.2, 0.6, 26 },
+	RL = { 7.5, 0.85, 14 }, LL = { 7.5, 0.85, 14 }, RK = { 7, 0.8, 16 }, LK = { 7, 0.8, 16 }, RF = { 5, 0.7, 16 }, LF = { 5, 0.7, 16 },
 }
 local EAGER = 1.7
 
@@ -267,7 +371,7 @@ end
 -- APLICAR ------------------------------------------------------------------------------
 
 local LEGS = { RL = true, LL = true, RK = true, LK = true, RF = true, LF = true }
-local STRETCH: { [string]: { any } } = { RA = { "RA", 0.3 }, LA = { "LA", 0.3 }, RE = { "RA", 0.16 }, LE = { "LA", 0.16 }, RL = { "RL", 0.16 }, LL = { "LL", 0.16 } }
+local STRETCH: { [string]: { any } } = { RA = { "RA", 0.1 }, LA = { "LA", 0.1 }, RE = { "RA", 0.06 }, LE = { "LA", 0.06 }, RL = { "RL", 0.06 }, LL = { "LL", 0.06 } }
 
 local function bottom(cf: CFrame, size: Vector3): number
 	local _, y, _, _, _, _, a, b, c = cf:GetComponents()
@@ -443,9 +547,102 @@ local function solve(rig: Rig, pose: Pose, moves: Moves)
 	end
 end
 
+-- PASOS ----------------------------------------------------------------------------------
+-- Las poses de una ulti dicen dónde queda cada pie respecto al cuerpo; si el cuerpo se mueve
+-- o cambia de pose, el pie resbalaría. Aquí el que está apoyado se queda clavado en su sitio
+-- y, cuando se queda lejos de donde pide la pose, da un paso. De uno en uno si da tiempo.
+
+type Foot = { spot: Vector3, from: Vector3, step: number?, time: number, off: Vector3 }
+export type Feet = { at: number?, hips: Vector3, R: Foot?, L: Foot? }
+
+function Poser.feet(): Feet
+	return { at = nil, hips = Vector3.zero, R = nil, L = nil }
+end
+
+local LEASH, RUNNING = 0.55, 24 -- cuánto se deja atrás un pie; a partir de qué velocidad ya corre
+
+local function walk(rig: Rig, moves: Moves, feet: Feet, now: number, grounded: boolean, body: Vector3)
+	local joints = rig.joints
+	local dt = if feet.at then now - feet.at else 0
+	local jump = body - feet.hips
+	local velocity = if dt > 1e-4 then Vector3.new(jump.X, 0, jump.Z) / dt else Vector3.zero
+	if not feet.at or dt < 0 or jump.Magnitude > 8 then -- empieza, o corte de cámara
+		feet.R, feet.L, velocity = nil, nil, Vector3.zero
+	end
+	feet.at, feet.hips = now, body
+	local hips = place(CFrame.new(), joints.RT, moves.RT)
+	for _, side in { "R", "L" } do
+		local hip, knee, ankle = joints[side .. "L"], joints[side .. "K"], joints[side .. "F"]
+		if not hip then
+			continue
+		end
+		local thigh = place(hips, hip, moves[side .. "L"])
+		local last, tip = thigh, Vector3.new(0, hip.c1.Position.Y - 2, 0)
+		local wanted = last * tip
+		local sole = wanted.Y
+		if knee and ankle and ankle.part then
+			last = place(thigh, knee, moves[side .. "K"])
+			tip = ankle.c0.Position
+			wanted = last * tip
+			sole = bottom(place(last, ankle, moves[side .. "F"]), ankle.part.Size)
+		end
+		local foot: Foot = (feet :: any)[side] or { spot = wanted, from = wanted, step = nil, time = 0, off = Vector3.zero };
+		(feet :: any)[side] = foot
+		local other: Foot? = (feet :: any)[if side == "R" then "L" else "R"]
+		local shown = wanted
+		if grounded and sole < rig.floor + 0.4 and velocity.Magnitude < RUNNING then
+			if foot.step == nil and foot.off.Magnitude > 0.02 and foot.time <= 0 then
+				foot.spot = wanted + foot.off -- acaba de apoyar
+			end
+			foot.time = 1
+			local gap = Vector3.new(wanted.X - foot.spot.X, 0, wanted.Z - foot.spot.Z).Magnitude
+			local busy = other and other.step and other.step < 0.6
+			if not foot.step and gap > (if busy then LEASH * 2.4 else LEASH) then
+				foot.step, foot.from = 0, foot.spot
+			end
+			if foot.step then
+				foot.step += dt / math.clamp(0.17 - velocity.Magnitude * 0.004, 0.08, 0.17)
+				local s = math.min(foot.step, 1)
+				local ease = s * s * (3 - 2 * s)
+				local target = wanted + velocity * 0.05
+				local flat = foot.from:Lerp(target, ease)
+				local far = Vector3.new(target.X - foot.from.X, 0, target.Z - foot.from.Z).Magnitude
+				shown = Vector3.new(flat.X, wanted.Y + math.sin(s * math.pi) * math.min(0.14 + far * 0.16, 0.6), flat.Z)
+				foot.spot = Vector3.new(shown.X, wanted.Y, shown.Z)
+				if s >= 1 then
+					foot.step = nil
+				end
+			else
+				shown = Vector3.new(foot.spot.X, wanted.Y, foot.spot.Z)
+			end
+			foot.off = shown - wanted
+		else -- en el aire o corriendo manda la pose; lo que faltaba se funde
+			foot.step, foot.time = nil, 0
+			foot.off *= math.exp(-dt * 16)
+			shown = wanted + foot.off
+			foot.spot = shown
+		end
+		if (shown - wanted).Magnitude > 0.01 then
+			local keep = last - last.Position
+			local sole3 = if ankle then place(last, ankle, moves[side .. "F"]) else nil
+			local lift = 0
+			if not knee then -- pierna de una pieza (R6): se encoge dentro del tronco lo que le sobra
+				lift = math.clamp((tip - hip.c1.Position).Magnitude - (shown - (hips * hip.c0).Position).Magnitude, -0.35, 1.1)
+			end
+			local up, down = reach(hips, hip, knee, tip, shown, thigh:VectorToWorldSpace(Vector3.zAxis), -1)
+			moves[side .. "L"] = if lift == 0 then up else up * CFrame.new((hip.c1.Position - tip).Unit * lift)
+			if knee and ankle and sole3 then
+				moves[side .. "K"] = down
+				keep = place(place(hips, hip, up), knee, down)
+				moves[side .. "F"] = limit((keep - keep.Position):Inverse() * (sole3 - sole3.Position), 70 * DEG)
+			end
+		end
+	end
+end
+
 -- weight mezcla con lo que haya puesto el Animator; legs, lo mismo solo para las piernas.
 -- from y fade funden desde las articulaciones de otra animación (rig.moves).
-function Poser.apply(rig: Rig, pose: Pose, weight: number?, legs: number?, smear: { [string]: number }?, from: Moves?, fade: number?)
+function Poser.apply(rig: Rig, pose: Pose, weight: number?, legs: number?, smear: { [string]: number }?, from: Moves?, fade: number?, feet: Feet?, now: number?)
 	local joints = rig.joints
 	local moves: Moves = {}
 	for channel, joint in joints do
@@ -481,6 +678,9 @@ function Poser.apply(rig: Rig, pose: Pose, weight: number?, legs: number?, smear
 	if grip > 0 and joints.RT then
 		local hips: CFrame = moves.RT
 		moves.RT = CFrame.new(0, (rig.floor - lowest(rig, moves)) * grip, 0) * hips
+	end
+	if feet and now and joints.RT then
+		walk(rig, moves, feet, now, grip > 0.5, pose.PS or Vector3.zero)
 	end
 	for channel, joint in joints do
 		-- El Transform vive en los ejes de C0 (en R6 están girados): se cambia de base.

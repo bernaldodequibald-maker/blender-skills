@@ -139,7 +139,9 @@ ServerScriptService
 
 El movimiento de las ultis es código, sin animaciones subidas. `Poser` añade sobre las poses:
 
-- **inercia:** cada articulación es un muelle que se pasa de largo al frenar y se asienta (`SPRING`);
+- **inercia:** cada articulación es un muelle que se asienta sin rebotar de más (`SPRING`), y el cuerpo arranca y frena (`SOFT`);
+- **pasos:** el pie apoyado se queda clavado y da un paso cuando queda lejos (`LEASH`); corriendo o en el aire manda la pose;
+- **límites:** los tramos de más de `TOP_SPEED` ganan tiempo o acortan recorrido, y sobran las vueltas enteras que no caben (`TOP_SPIN`). Los cortes de cámara no se tocan;
 - **cadena:** la cadera arranca antes y la muñeca llega tarde (`LEAD`);
 - **anticipación:** antes de un gesto rápido el cuerpo se va al lado contrario (`ANTICIPATION`);
 - **pies en el suelo:** la altura se calcula cada cuadro para que ni floten ni se hundan;
@@ -149,7 +151,7 @@ El movimiento de las ultis es código, sin animaciones subidas. `Poser` añade s
 las manos y los pies; `Poser` dobla codos y rodillas para que lleguen (en R6 apunta el miembro entero). Los pies están plantados y solo
 cambian de sitio dando un paso, la mano sigue el arco del VFX y cada golpe sale de la postura que tenga el cuerpo. `STYLE` ajusta cada
 arma: `turn` (giro del tronco), `sink` (cuánto se agacha), `reach` y `grip` (dos manos). Con `MotionController.enabled = false` se apaga.
-`lune run tests/natural [R6|R15]` falla si algo salta entre dos cuadros o si un pie patina.
+`lune run tests/natural [R6|R15]` falla si algo salta entre dos cuadros o si un pie patina. `lune run tests/fluid [R6|R15]` mide lo mismo en las 12 ultis y las habilidades de Ibis.
 
 Para revisar poses de cerca y sin efectos: `lune run tests/film <carpeta> Acero Hacha CUERPO`
 (o `<Skin> ULTI CUERPO`) y luego `tools/preview/film.js`.

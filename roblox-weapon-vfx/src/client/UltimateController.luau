@@ -27,7 +27,7 @@ local World = require(script.Parent.World)
 
 local UltimateController = {}
 
-type Actor = { model: Model, root: BasePart, rig: Poser.Rig, keys: { Types.PoseKey }, pose: Poser.Pose, motion: Poser.Motion }
+type Actor = { model: Model, root: BasePart, rig: Poser.Rig, keys: { Types.PoseKey }, pose: Poser.Pose, motion: Poser.Motion, feet: Poser.Feet }
 type Scene = {
 	spec: Types.Ultimate,
 	tl: Timeline.Timeline,
@@ -47,7 +47,7 @@ local function actor(model: Model, keys: { Types.PoseKey }, snap: number?): Acto
 		return nil
 	end
 	local resolved = Poser.resolve(keys, snap)
-	return { model = model, root = root, rig = Poser.rig(model), keys = resolved, pose = resolved[1].pose, motion = Poser.motion(snap) }
+	return { model = model, root = root, rig = Poser.rig(model), keys = resolved, pose = resolved[1].pose, motion = Poser.motion(snap), feet = Poser.feet() }
 end
 
 -- Dónde se VE el torso (el root real está quieto y anclado).
@@ -204,7 +204,7 @@ RunService.PreSimulation:Connect(function()
 				shown = table.clone(shown)
 				shown.PS += rng:NextUnitVector() * shake
 			end
-			Poser.apply(a.rig, shown, nil, nil, a.motion.smear)
+			Poser.apply(a.rig, shown, nil, nil, a.motion.smear, nil, nil, a.feet, scene.tl.clock)
 		end
 	end
 end)
