@@ -12,46 +12,54 @@ local WHITE, BLACK = hex("#ffffff"), hex("#000000")
 local AIR, STONE = hex("#c9d3dc"), hex("#8d8a90")
 local CUT = 2.55 -- instante del tajo
 
+local F, B = Kit.F, Kit.B
+local FOE = V(0, 0, -6)
+local me, foe = Kit.actor(), Kit.actor(true)
+Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
+-- Se echa la espada al hombro, cadera caída, y lo mira de lado.
+Kit.act(me, 0.26, V(0, 0, 0), F.SHOULDER, "Out")
+Kit.act(me, 0.72, V(0, 0, 0), Kit.mix(F.SHOULDER, F.VICTORY, 0.16), "Linear")
+-- Se hunde, salta y pisa: el suelo responde.
+Kit.act(me, 0.86, V(0, 0, 0), F.SQUAT, "Out")
+Kit.act(me, 1.03, V(0, 2, 0), B.CRUSH.load, "Out")
+Kit.act(me, 1.16, V(0, 0, 0), F.STOMP, "In")
+Kit.act(me, 1.5, V(0, 0, 0), Kit.mix(F.STOMP, F.HOLD, 0.25), "Linear")
+-- Se enrosca hasta esconder el arma detrás y suelta el cuerpo entero.
+Kit.blow(me, CUT + 0.06, B.CLEAVE, V(0, 0, 1), V(0, 0, -2.2), { ready = 1.84, past = V(0, 0, -2.9) })
+-- La inercia del arma le hace dar otra vuelta y derrapar.
+Kit.act(me, CUT + 0.34, V(0, 0, -2.6), B.BACKHAND.load, "Linear", { turn = 130 })
+Kit.act(me, CUT + 0.62, V(0, 0, -1.2), B.CLEAVE.hit, "Linear", { turn = 170 })
+Kit.act(me, CUT + 0.86, V(0, 0, 0.5), F.SKID, "Out", { turn = 60 })
+Kit.act(me, CUT + 1.6, V(0, 0, 0.8), Kit.mix(F.SKID, F.KNEEL, 0.3), "Linear")
+-- Se yergue y sacude la hoja.
+Kit.act(me, CUT + 2.08, V(0, 0, 0.8), F.FLICK, "InOut")
+Kit.act(me, CUT + 2.22, V(0, 0, 0.8), Kit.mix(F.FLICK, F.VICTORY, 1.18), "In")
+Kit.act(me, CUT + 2.5, V(0, 0, 0.7), F.VICTORY, "InOut")
+Kit.act(me, 5.4, V(0, 0, 0.6), Kit.mix(F.VICTORY, F.SHOULDER, 0.12), "Linear")
+Kit.rest(me, 6.1)
+
+Kit.act(foe, 0, FOE, Kit.IDLE)
+Kit.act(foe, 0.95, FOE, F.STANCE)
+Kit.act(foe, 1.25, FOE, F.GUARD, "Out") -- el pisotón
+Kit.act(foe, CUT, FOE + V(0, 0, -0.4), Kit.mix(F.GUARD, F.FOLD, 0.2), "Linear")
+Kit.reel(foe, CUT + 0.07, F.FOLD, V(0, 1, -8.5))
+Kit.act(foe, CUT + 0.42, V(0, 5, -32), F.THROWN, "Linear", { spin = V(30, 0, 0) })
+Kit.act(foe, CUT + 1.2, V(0, 15, -80), F.LIMP, "Out", { spin = V(390, 0, 60) })
+Kit.act(foe, CUT + 2.1, V(0, 0, -92), F.FLAT, "In", { spin = V(360, 0, 0) })
+Kit.act(foe, 5.95, V(0, 0, -92), F.FLAT, "Hold")
+Kit.act(foe, 5.96, FOE, F.FLAT, "Linear") -- vuelve a su sitio en el corte de cámara
+Kit.act(foe, 6.18, FOE, F.KNEEL, "InOut")
+Kit.rest(foe, 6.4)
+
 return {
 	id = "Acero",
 	displayName = "Corte Serio",
 	dur = 6.4,
 	hits = { { at = CUT + 0.12, damage = 45 } },
-	attacker = {
-		{ t = 0, pose = Kit.IDLE },
-		-- Se echa la espada al hombro y lo mira de lado.
-		{ t = 0.32, pose = Kit.with(Kit.STAND, { RA = V(150, 0, 30), RE = V(118, 0, 0), RW = V(-10, 0, 0), HD = V(-10, 22, -8), WS = V(4, -14, 0), LA = V(-10, 0, -20) }), ease = "Out" },
-		{ t = 0.78, pose = Kit.with(Kit.STAND, { RA = V(154, 0, 34), RE = V(122, 0, 0), HD = V(-14, 26, -12), WS = V(6, -20, 0), LA = V(-12, 0, -24) }), ease = "Linear" },
-		-- Salta y pisa: el suelo responde.
-		{ t = 1.0, pose = Kit.with(Kit.ROAR, { RA = V(-30, 0, 70), PS = V(0, 1.6, 0), RL = V(92, 0, 14), RK = V(-104, 0, 0) }), ease = "Out" },
-		{ t = 1.16, pose = Kit.with(Kit.SUMO, { RA = V(-46, 0, 58), RE = V(20, 0, 0), LA = V(70, 0, -30) }), ease = "In" },
-		{ t = 1.5, pose = Kit.with(Kit.SUMO, { RA = V(-50, 0, 60), RE = V(24, 0, 0), LA = V(74, 0, -26), WS = V(-28, -10, 0) }), ease = "Linear" },
-		-- Se enrosca: cadera atrás, arma escondida.
-		{ t = 1.85, pose = Kit.with(Kit.WIND, { RT = V(-20, -58, 0), PS = V(0, 0, 0.8) }), ease = "Out" },
-		{ t = CUT - 0.1, pose = Kit.with(Kit.WIND, { RT = V(-30, -74, 0), WS = V(-30, -66, 0), RA = V(-88, 0, 52), RE = V(78, 0, 0), HD = V(22, 82, 0), PS = V(0, 0, 1.3) }), ease = "Linear" },
-		{ t = CUT + 0.05, pose = Kit.with(Kit.THROUGH, { RT = V(-24, 60, 0), PS = V(0, 0, -2.6) }), ease = "In" },
-		{ t = CUT + 0.2, pose = Kit.with(Kit.THROUGH, { RT = V(-26, 92, 0), WS = V(-24, 64, 0), PS = V(0, 0, -2.9) }), ease = "Out" },
-		-- La inercia del arma le hace dar otra vuelta y derrapar.
-		{ t = CUT + 0.62, pose = Kit.with(Kit.CUT, { RT = V(-22, 400, 0), RA = V(60, 0, 96), PS = V(0, 0, -1.2) }), ease = "InOut" },
-		{ t = CUT + 1, pose = Kit.with(Kit.LAND, { RT = V(-22, 372, 0), PS = V(0, 0, 0.6) }), ease = "Out" },
-		{ t = CUT + 1.7, pose = Kit.with(Kit.LAND, { RT = V(-26, 368, 0), PS = V(0, 0, 0.8) }), ease = "Linear" },
-		-- Se yergue y sacude la hoja.
-		{ t = CUT + 2.1, pose = Kit.with(Kit.STAND, { RT = V(0, 360, 0), RA = V(112, 0, 74), RE = V(20, 0, 0), RW = V(-40, 0, 0), LA = V(-14, 0, -30), HD = V(4, -20, 0), PS = V(0, 0, 0.8) }), ease = "InOut" },
-		{ t = CUT + 2.26, pose = Kit.with(Kit.STAND, { RT = V(-6, 352, 0), WS = V(-10, -18, 0), RA = V(-26, 0, 62), RE = V(2, 0, 0), RW = V(-50, 0, 0), LA = V(20, 0, -34), HD = V(8, 24, 0), PS = V(0, 0, 0.8) }), ease = "In" },
-		{ t = 5.3, pose = Kit.with(Kit.STAND, { RT = V(-2, 356, 0), RA = V(-20, 0, 54), RW = V(-44, 0, 0), PS = V(0, 0, 0.6) }), ease = "Linear" },
-		{ t = 6.1, pose = Kit.with(Kit.IDLE, { RT = V(0, 360, 0) }) },
-	},
-	victim = {
-		{ t = 0, pose = Kit.IDLE },
-		{ t = 1.2, pose = Kit.with(Kit.IDLE, { RA = V(30, 0, 20), LA = V(30, 0, -20) }) },
-		{ t = CUT + 0.07, pose = Kit.with(Kit.IDLE, { RA = V(60, 0, 12), LA = V(60, 0, -12), RT = V(8, 0, 0) }) },
-		{ t = CUT + 0.42, pose = Kit.with(Kit.FLOAT, { RT = V(60, 0, 0), PS = V(0, 5, 26) }), ease = "Linear" },
-		{ t = CUT + 1.2, pose = Kit.with(Kit.FLOAT, { RT = V(420, 0, 60), PS = V(0, 15, 74) }), ease = "Out" },
-		{ t = CUT + 2.1, pose = Kit.with(Kit.FLAT, { RT = V(448, 0, 0), PS = V(0, -2.4, 86) }), ease = "In" },
-		{ t = 5.95, pose = Kit.with(Kit.FLAT, { RT = V(448, 0, 0), PS = V(0, -2.4, 86) }), ease = "Hold" },
-		{ t = 5.96, pose = Kit.FLAT, ease = "Linear" }, -- vuelve a su sitio en el corte de cámara
-		{ t = 6.35, pose = Kit.IDLE },
-	},
+	attacker = me.keys,
+
+	victim = foe.keys,
+
 	shots = {
 		{ at = 0, from = V(2.2, 1.5, -4.2), to = V(1.5, 1.4, -3.6), look = V(0, 1.4, 0), fov = 52, fovTo = 44 },
 		{ at = 0.95, from = V(6.5, -1.9, -7), to = V(5, -2, -8.4), look = "attacker", lift = V(0, 0.4, 0), fov = 60, fovTo = 50, roll = -7, rollTo = -11 },

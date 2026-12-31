@@ -32,57 +32,67 @@ local function funnel(): { any }
 	return layers
 end
 
+local F, B = Kit.F, Kit.B
+local FOE = V(0, 0, -6)
+local me, foe = Kit.actor(), Kit.actor(true)
+Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
+-- Carga la zurda y se lanza a por el cuello; luego lo alza con un brazo.
+Kit.blow(me, GRAB, B.GRAB, V(0, 0, 1), V(0, 0, -2.5), { ready = 0.28, past = V(0, 0, -2.6) })
+Kit.act(me, 0.92, V(0, 0, -2.4), Kit.mix(B.GRAB.hit, B.GRAB.follow, 1.12), "Out")
+Kit.act(me, 1.38, V(0, 0, -0.6), B.GRAB.follow, "Linear")
+-- Se encoge abrazado y se abre de golpe.
+Kit.act(me, 1.62, V(0, 0, 0), Kit.mix(B.BURST.load, B.BURST.hit, 0.12), "Out")
+Kit.act(me, NIGHT - 0.02, V(0, 0, 0.2), B.BURST.load, "Linear")
+Kit.act(me, NIGHT + 0.08, V(0, 1.4, 0), B.BURST.hit, "In")
+Kit.act(me, NIGHT + 0.16, V(0, 1.7, 0), B.BURST.follow, "Out")
+Kit.act(me, 2.62, V(0, 2.4, 0), F.HOVER, "InOut")
+Kit.act(me, STORM - 0.2, V(0, 2.6, 0.6), F.TUCK, "InOut", { turn = -80 })
+-- Sale girando hacia arriba y remueve la tormenta, un brazo cada vez.
+Kit.act(me, STORM + 0.14, V(0, 5, 3), F.LAUNCH, "Out", { turn = 440 })
+Kit.act(me, 3.88, V(1.4, 5.8, 3), F.STIR, "InOut", { turn = -14 })
+Kit.act(me, 4.46, V(-1.4, 6.4, 3.4), F.STIR_L, "InOut", { turn = 28 })
+Kit.act(me, 5.06, V(1.4, 7, 3.8), F.STIR, "InOut", { turn = -28 })
+Kit.act(me, 5.66, V(-1, 7.6, 4), F.STIR_L, "InOut", { turn = 28 })
+-- Junta los puños detrás de la nuca y baja con todo.
+Kit.act(me, SLAM - 0.62, V(0, 9, 4), Kit.mix(B.SMASH.load, F.STIR, 0.2), "InOut", { turn = -14 })
+Kit.act(me, SLAM - 0.24, V(0, 10.4, 4.4), B.SMASH.load, "Linear", { spin = V(8, 0, 0) })
+Kit.act(me, SLAM + 0.01, V(0, 0, 1), B.SMASH.hit, "In", { spin = V(0, 0, 0) })
+Kit.act(me, SLAM + 0.1, V(0, 0, 1), B.SMASH.follow, "Out")
+Kit.act(me, SLAM + 0.4, V(0, 0, 1), B.SMASH.hit, "InOut")
+Kit.act(me, SLAM + 0.95, V(0, 0, 1), Kit.mix(B.SMASH.hit, F.SPENT, 0.3), "Linear")
+Kit.act(me, 8.3, V(0, 0, 0.6), F.TAUNT, "InOut")
+Kit.rest(me, 8.8)
+
+Kit.act(foe, 0, FOE, Kit.IDLE)
+Kit.act(foe, 0.42, FOE, F.GUARD, "Out")
+Kit.reel(foe, GRAB, F.SNAP, FOE)
+Kit.act(foe, 0.95, FOE + V(0, 0.9, -0.2), F.LIMP, "Out", { spin = V(-22, 0, 0) })
+Kit.act(foe, 1.4, FOE + V(0, 1.6, 0.4), Kit.mix(F.LIMP, F.FOLD, 0.35), "InOut")
+Kit.act(foe, NIGHT + 0.05, FOE + V(0, 2.6, 0), Kit.mix(F.LIMP, F.FOLD, 0.2), "InOut")
+Kit.act(foe, NIGHT + 0.16, FOE + V(0, 3.2, -1.2), F.SNAP, "Out")
+Kit.act(foe, STORM, FOE + V(0, 5, -3), F.LIMP, "InOut", { spin = V(20, 40, 0) })
+-- Atrapada en la pared del tornado: sube en espiral, cada vuelta en una postura.
+Kit.act(foe, 3.8, V(-8, 9, -14), F.THROWN, "Linear", { spin = V(140, 220, 60) })
+Kit.act(foe, 4.2, V(0, 13, -21), F.LIMP, "Linear", { spin = V(260, 400, 120) })
+Kit.act(foe, 4.6, V(9, 16, -14), F.SNAP_L, "Linear", { spin = V(380, 580, 180) })
+Kit.act(foe, 5, V(0, 20, -5), F.THROWN, "Linear", { spin = V(500, 760, 240) })
+Kit.act(foe, 5.4, V(-10, 24, -14), F.LIMP_L, "Linear", { spin = V(620, 940, 300) })
+Kit.act(foe, 5.8, V(0, 27, -23), F.THROWN, "Linear", { spin = V(740, 1080, 330) })
+Kit.act(foe, 6.4, V(0, 31, -12), F.LIMP, "Out", { spin = V(760, 1080, 360) })
+Kit.act(foe, SLAM, V(0, 0, -10), F.FLAT, "In", { spin = V(720, 1080, 360) })
+Kit.act(foe, 8.35, V(0, 0, -10), F.FLAT, "Linear")
+Kit.act(foe, 8.68, V(0, 0, -8), F.KNEEL, "InOut")
+Kit.rest(foe, 8.98)
+
 return {
 	id = "Escarcha",
 	displayName = "Tornado Terrible",
 	dur = 9,
 	hits = { { at = GRAB, damage = 5 }, { at = 4, damage = 5 }, { at = 4.9, damage = 5 }, { at = 5.8, damage = 5 }, { at = SLAM + 0.05, damage = 28 } },
-	attacker = {
-		{ t = 0, pose = Kit.IDLE },
-		-- Carga la zurda y se lanza a por el cuello.
-		{ t = 0.34, pose = Kit.with(Kit.COCK, { LA = V(-50, 0, -30), LE = V(100, 0, 0), RA = V(60, 0, 4), WS = V(-14, 50, 0), RT = V(-16, 30, 0), HD = V(16, -60, 0), PS = V(0, 0, 1) }), ease = "Out" },
-		{ t = GRAB, pose = Kit.with(Kit.HOOK, { LA = V(104, 0, -14), RT = V(-18, -14, 0), PS = V(0, 0, -2.6) }), ease = "In" },
-		-- Lo alza con un brazo.
-		{ t = 0.95, pose = Kit.with(Kit.HOOK, { LA = V(146, 0, -6), LE = V(10, 0, 0), RT = V(8, -10, 0), WS = V(14, -26, 0), HD = V(30, 24, 0), RA = V(-40, 0, 40), RE = V(50, 0, 0), PS = V(0, 0, -2.6) }), ease = "Out" },
-		{ t = 1.35, pose = Kit.with(Kit.HOOK, { LA = V(150, 0, -8), LE = V(14, 0, 0), RT = V(10, -10, 0), WS = V(18, -30, 0), HD = V(32, 26, 0), RA = V(-44, 0, 44), RE = V(56, 0, 0), PS = V(0, 0, 0) }), ease = "Linear" },
-		-- Se encoge abrazado y se abre de golpe.
-		{ t = 1.68, pose = Kit.with(Kit.TUCK, { RA = V(84, 0, -56), LA = V(84, 0, 56), RT = V(-10, 0, 0), PS = V(0, 0, 0) }), ease = "Out" },
-		{ t = NIGHT, pose = Kit.with(Kit.TUCK, { RA = V(88, 0, -62), LA = V(88, 0, 62), RT = V(-18, 0, 0), WS = V(-52, 0, 0), PS = V(0, 0, 0.3) }), ease = "Linear" },
-		{ t = NIGHT + 0.12, pose = Kit.with(Kit.ROAR, { RA = V(16, 0, 104), LA = V(16, 0, -104), RE = V(6, 0, 0), LE = V(6, 0, 0), WS = V(40, 0, 0), HD = V(46, 0, 0), PS = V(0, 1.4, 0) }), ease = "Out" },
-		{ t = 2.6, pose = Kit.with(Kit.SPREAD, { RA = V(-20, 0, 70), LA = V(-20, 0, -70), WS = V(20, 0, 0), HD = V(30, 0, 0), PS = V(0, 2.4, 0) }), ease = "InOut" },
-		{ t = STORM - 0.22, pose = Kit.with(Kit.TUCK, { RT = V(-6, -90, 0), PS = V(0, 2.6, 0.6) }), ease = "InOut" },
-		-- Gira hacia arriba y remueve la tormenta con los brazos.
-		{ t = STORM + 0.12, pose = Kit.with(Kit.SPREAD, { RA = V(164, 0, 24), LA = V(164, 0, -24), WS = V(26, 0, 0), HD = V(34, 0, 0), RT = V(6, 360, 0), PS = V(0, 5, 3) }), ease = "Out" },
-		{ t = 3.9, pose = Kit.with(Kit.SPREAD, { RA = V(150, 0, 86), LA = V(40, 0, 40), LE = V(40, 0, 0), WS = V(14, -44, 14), RT = V(4, 330, 12), HD = V(30, 40, 0), PS = V(1.4, 5.8, 3) }) },
-		{ t = 4.5, pose = Kit.with(Kit.SPREAD, { RA = V(40, 0, -40), RE = V(40, 0, 0), LA = V(150, 0, -86), WS = V(14, 44, -14), RT = V(4, 390, -12), HD = V(30, -40, 0), PS = V(-1.4, 6.4, 3.4) }) },
-		{ t = 5.1, pose = Kit.with(Kit.SPREAD, { RA = V(150, 0, 86), LA = V(40, 0, 40), LE = V(40, 0, 0), WS = V(14, -44, 14), RT = V(4, 330, 12), HD = V(34, 40, 0), PS = V(1.4, 7, 3.8) }) },
-		{ t = 5.7, pose = Kit.with(Kit.SPREAD, { RA = V(40, 0, -40), RE = V(40, 0, 0), LA = V(150, 0, -86), WS = V(14, 44, -14), RT = V(4, 390, -12), HD = V(34, -40, 0), PS = V(-1, 7.6, 4) }) },
-		-- Junta los puños arriba y baja con todo.
-		{ t = SLAM - 0.6, pose = Kit.with(Kit.HEAVE, { RT = V(-2, 360, 0), PS = V(0, 9, 4) }), ease = "InOut" },
-		{ t = SLAM - 0.26, pose = Kit.with(Kit.HEAVE, { RT = V(10, 360, 0), WS = V(36, 0, 0), PS = V(0, 10, 4.4) }), ease = "Linear" },
-		{ t = SLAM, pose = Kit.with(Kit.LAND, { RA = V(58, 0, 4), RE = V(4, 0, 0), LA = V(58, 0, -4), LE = V(4, 0, 0), WS = V(-54, 0, 0), RT = V(-34, 360, 0), PS = V(0, 0, 1) }), ease = "In" },
-		{ t = SLAM + 0.9, pose = Kit.with(Kit.LAND, { RA = V(56, 0, 6), RE = V(10, 0, 0), LA = V(56, 0, -6), LE = V(10, 0, 0), WS = V(-48, 0, 0), RT = V(-30, 360, 0), PS = V(0, 0, 1) }), ease = "Linear" },
-		{ t = 8.3, pose = Kit.with(Kit.STAND, { RT = V(0, 360, 0), WS = V(10, 0, 0), HD = V(14, 0, 0), PS = V(0, 0, 0.6) }), ease = "InOut" },
-		{ t = 8.8, pose = Kit.with(Kit.IDLE, { RT = V(0, 360, 0) }) },
-	},
-	victim = {
-		{ t = 0, pose = Kit.IDLE },
-		{ t = GRAB, pose = Kit.with(Kit.IDLE, { RA = V(30, 0, 14), LA = V(30, 0, -14) }) },
-		{ t = GRAB + 0.12, pose = Kit.with(Kit.HURT, { PS = V(0, 0.6, 0.4) }), ease = "Out" },
-		{ t = 1.7, pose = Kit.with(Kit.FLOAT, { PS = V(0, 3, 1) }) },
-		{ t = STORM, pose = Kit.with(Kit.FLOAT, { RT = V(40, 40, 0), PS = V(0, 5, 3) }) },
-		-- Atrapada en la pared del tornado: sube en espiral.
-		{ t = 3.8, pose = Kit.with(Kit.FLOAT, { RT = V(140, 220, 60), PS = V(8, 9, 8) }), ease = "Linear" },
-		{ t = 4.2, pose = Kit.with(Kit.FLOAT, { RT = V(260, 400, 120), PS = V(0, 13, 15) }), ease = "Linear" },
-		{ t = 4.6, pose = Kit.with(Kit.FLOAT, { RT = V(380, 580, 180), PS = V(-9, 16, 8) }), ease = "Linear" },
-		{ t = 5, pose = Kit.with(Kit.FLOAT, { RT = V(500, 760, 240), PS = V(0, 20, -1) }), ease = "Linear" },
-		{ t = 5.4, pose = Kit.with(Kit.FLOAT, { RT = V(620, 940, 300), PS = V(10, 24, 8) }), ease = "Linear" },
-		{ t = 5.8, pose = Kit.with(Kit.FLOAT, { RT = V(740, 1120, 330), PS = V(0, 27, 17) }), ease = "Linear" },
-		{ t = 6.4, pose = Kit.with(Kit.FLOAT, { RT = V(800, 1080, 360), PS = V(0, 31, 6) }), ease = "Out" },
-		{ t = SLAM, pose = Kit.with(Kit.FLAT, { RT = V(808, 1080, 360), PS = V(0, -2.4, 4) }), ease = "In" },
-		{ t = 8.4, pose = Kit.with(Kit.FLAT, { RT = V(808, 1080, 360), PS = V(0, -2.4, 4) }), ease = "Linear" },
-		{ t = 8.95, pose = Kit.with(Kit.IDLE, { RT = V(720, 1080, 360) }) },
-	},
+	attacker = me.keys,
+
+	victim = foe.keys,
+
 	shots = {
 		{ at = 0, from = V(8, 2, 5), to = V(7, 1.4, 2), look = V(0, 0.8, -3), fov = 64, fovTo = 56 },
 		{ at = 1.25, from = V(-8.5, -1, -2.5), to = V(-7, -1.2, -3), look = "attacker", lift = V(0, -0.7, 0), fov = 56, fovTo = 44, roll = 6 },

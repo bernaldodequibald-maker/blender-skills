@@ -18,49 +18,60 @@ local function halo(at: number, rot: Vector3, size: number, dur: number): any
 	return { kind = "Mesh", at = at, shape = "ThinRing", rot = rot, dur = dur, ease = LINEAR, spin = 240, scale = { size * 0.2, size, size * 1.04, size * 1.08 }, color = { WHITE, GOLD }, trans = { 0, 0, 0.1, 0.4 } }
 end
 
+local F, B = Kit.F, Kit.B
+local FOE = V(0, 0, -6)
+local me, foe = Kit.actor(), Kit.actor(true)
+Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
+Kit.act(me, 0.2, V(0, 0, 0), Kit.mix(F.SQUAT, F.STANCE, 0.12), "Out")
+Kit.act(me, JUMP - 0.02, V(0, 0, 0), F.SQUAT, "Linear")
+-- Despega estirado como una lanza y da una voltereta en lo más alto.
+Kit.act(me, JUMP + 0.09, V(0, 5, 0), F.LAUNCH, "In")
+Kit.act(me, JUMP + 0.45, V(0, 54, 0), Kit.mix(F.LAUNCH, F.HOVER, 0.25), "Linear", { turn = 360 })
+Kit.act(me, 1.02, V(0, 74, -0.6), F.TUCK, "Out", { spin = V(-210, 0, 0) })
+Kit.act(me, 1.3, V(0, 76, -2), B.CRUSH.load, "Linear", { spin = V(-360, 0, 0) })
+Kit.act(me, 1.42, V(0, 74, -2.6), Kit.mix(B.CRUSH.hit, B.CRUSH.load, 1.08), "Linear")
+-- Rodilla y puño al suelo a la vez.
+Kit.act(me, LAND, V(0, 0, -2.6), B.CRUSH.hit, "In")
+Kit.act(me, LAND + 0.1, V(0, 0, -2.6), B.CRUSH.follow, "Out")
+Kit.act(me, 2.3, V(0, 0, -2.6), B.CRUSH.hit, "InOut")
+-- Se yergue y carga la palma entera.
+Kit.act(me, 2.66, V(0, 0, -2), F.TAUNT, "InOut")
+Kit.blow(me, BOOM, B.PALM, V(0, 0, -1), V(0, 0, -2.4), { ready = 2.94, past = V(0, 0, -2.8) })
+Kit.act(me, BOOM + 0.34, V(0, 0, -2.8), B.PALM.hit, "Linear")
+-- El retroceso lo arrastra hacia atrás.
+Kit.act(me, BOOM + 0.66, V(0, 0, 0.4), B.BURST.hit, "Out")
+Kit.act(me, BOOM + 1.1, V(0, 0, 1.8), F.SKID, "InOut")
+Kit.act(me, 5.5, V(0, 0, 1.8), Kit.mix(F.SKID, F.SPENT, 0.35), "Linear")
+Kit.act(me, 6.15, V(0, 0, 1), F.VICTORY, "InOut")
+Kit.act(me, 6.6, V(0, 0, 0.8), Kit.mix(F.VICTORY, F.SHOULDER, 0.15), "Linear")
+Kit.rest(me, 7.1)
+
+Kit.act(foe, 0, FOE, Kit.IDLE)
+Kit.act(foe, 0.7, FOE, Kit.with(F.STANCE, { HD = V(42, 0, 0) })) -- mira hacia arriba
+Kit.act(foe, 1.3, FOE, Kit.with(F.GUARD, { HD = V(58, 0, 0) }), "InOut")
+Kit.act(foe, LAND - 0.02, FOE + V(0, 0, -0.4), Kit.with(F.GUARD, { HD = V(62, 0, 0), WS = V(14, -14, 0) }), "Linear")
+Kit.reel(foe, LAND, F.SNAP, FOE + V(0, 1, -1.6), { moving = true })
+-- Suspendida dentro de los aros.
+Kit.act(foe, 2.35, FOE + V(0, 2.5, -1), F.LIMP, "Out")
+Kit.act(foe, BOOM, FOE + V(0, 3, -1), Kit.mix(F.LIMP, F.FOLD, 0.25), "Linear", { spin = V(10, 0, 0) })
+Kit.reel(foe, BOOM, F.FOLD, FOE + V(0, 3.4, -3.4), { spin = V(0, 0, 0), moving = true })
+Kit.act(foe, BOOM + 0.4, FOE + V(0, 10, -17), F.THROWN, "Linear", { spin = V(120, 0, 0) })
+Kit.act(foe, BOOM + 0.95, FOE + V(0, 14, -29), F.LIMP, "Out", { spin = V(320, 0, 0) })
+Kit.act(foe, BOOM + 1.7, FOE + V(0, 0, -34), F.FLAT, "In", { spin = V(360, 0, 0) })
+Kit.act(foe, 6.35, FOE + V(0, 0, -34), F.FLAT, "Hold")
+Kit.act(foe, 6.37, FOE, F.FLAT, "Linear")
+Kit.act(foe, 6.75, FOE, F.KNEEL, "InOut")
+Kit.rest(foe, 7.15)
+
 return {
 	id = "OroReal",
 	displayName = "Juicio Estoico",
 	dur = 7.2,
 	hits = { { at = LAND, damage = 10 }, { at = BOOM, damage = 38 } },
-	attacker = {
-		{ t = 0, pose = Kit.IDLE },
-		{ t = 0.26, pose = Kit.with(Kit.SUMO, { RA = V(-70, 0, 34), LA = V(-70, 0, -34), RE = V(14, 0, 0), LE = V(14, 0, 0), WS = V(-44, 0, 0), HD = V(64, 0, 0) }), ease = "Out" },
-		{ t = JUMP, pose = Kit.with(Kit.SUMO, { RA = V(-84, 0, 36), LA = V(-84, 0, -36), RE = V(18, 0, 0), LE = V(18, 0, 0), WS = V(-52, 0, 0), HD = V(70, 0, 0) }), ease = "Linear" },
-		-- Despega estirado como una lanza.
-		{ t = JUMP + 0.09, pose = Kit.with(Kit.UPPER, { RL = V(-20, 0, 4), LL = V(-14, 0, -4), LK = V(-10, 0, 0), LF = V(-40, 0, 0), RF = V(-40, 0, 0), RA = V(178, 0, 6), LA = V(-30, 0, -16), HD = V(40, 0, 0), PS = V(0, 3, 0) }), ease = "In" },
-		{ t = JUMP + 0.45, pose = Kit.with(Kit.UPPER, { RL = V(-20, 0, 4), LL = V(60, 0, -4), RT = V(0, 220, 0), PS = V(0, 58, 0) }), ease = "Linear" },
-		-- Voltereta en lo más alto y cae en picado.
-		{ t = 1.12, pose = Kit.with(Kit.TUCK, { RT = V(-300, 360, 0), PS = V(0, 76, -1) }), ease = "Out" },
-		{ t = 1.45, pose = Kit.with(Kit.HEAVE, { RT = V(-340, 360, 0), PS = V(0, 74, -2.6) }), ease = "Linear" },
-		{ t = LAND, pose = Kit.with(Kit.LAND, { RA = V(62, 0, -4), RE = V(4, 0, 0), LA = V(-60, 0, -60), LE = V(20, 0, 0), WS = V(-50, 20, 0), RT = V(-392, 360, 0), PS = V(0, 0, -2.6) }), ease = "In" },
-		{ t = 2.3, pose = Kit.with(Kit.LAND, { RA = V(60, 0, -4), RE = V(14, 0, 0), LA = V(-56, 0, -56), LE = V(26, 0, 0), WS = V(-44, 18, 0), RT = V(-388, 360, 0), PS = V(0, 0, -2.6) }), ease = "Linear" },
-		-- Se yergue y carga la palma entera.
-		{ t = 2.75, pose = Kit.with(Kit.STAND, { RT = V(-360, 350, 0), WS = V(14, 0, 0), HD = V(16, 0, 0), RA = V(-20, 0, 34), LA = V(-20, 0, -34), PS = V(0, 0, -1.8) }), ease = "InOut" },
-		{ t = BOOM - 0.1, pose = Kit.with(Kit.WIND, { RT = V(-376, 330, 0), RE = V(110, 0, 0), PS = V(0, 0, -0.8) }), ease = "Out" },
-		{ t = BOOM, pose = Kit.with(Kit.PUNCH, { RT = V(-382, 380, 0), WS = V(-16, 54, 0), RW = V(60, 0, 0), PS = V(0, 0, -2.8) }), ease = "In" },
-		{ t = BOOM + 0.3, pose = Kit.with(Kit.PUNCH, { RT = V(-384, 388, 0), WS = V(-18, 60, 0), RW = V(66, 0, 0), PS = V(0, 0, -3) }), ease = "Linear" },
-		-- El retroceso lo arrastra hacia atrás.
-		{ t = BOOM + 0.75, pose = Kit.with(Kit.ROAR, { RT = V(-344, 360, 0), RA = V(110, 0, 60), RE = V(16, 0, 0), PS = V(0, 0, 0.6) }), ease = "Out" },
-		{ t = BOOM + 1.2, pose = Kit.with(Kit.LAND, { RT = V(-382, 360, 0), PS = V(0, 0, 1.8) }), ease = "InOut" },
-		{ t = 5.6, pose = Kit.with(Kit.LAND, { RT = V(-378, 360, 0), PS = V(0, 0, 1.8) }), ease = "Linear" },
-		{ t = 6.3, pose = Kit.with(Kit.STAND, { RT = V(-360, 360, 0), WS = V(10, 0, 0), HD = V(-8, 22, 0), RA = V(-14, 0, 34), PS = V(0, 0, 1) }), ease = "InOut" },
-		{ t = 7.1, pose = Kit.with(Kit.IDLE, { RT = V(-360, 360, 0) }) },
-	},
-	victim = {
-		{ t = 0, pose = Kit.IDLE },
-		{ t = 0.9, pose = Kit.with(Kit.IDLE, { HD = V(40, 0, 0), RT = V(6, 0, 0) }) }, -- mira hacia arriba
-		{ t = LAND - 0.02, pose = Kit.with(Kit.IDLE, { HD = V(42, 0, 0), RA = V(70, 0, 0), LA = V(70, 0, 0), RT = V(8, 0, 0) }) },
-		{ t = LAND + 0.12, pose = Kit.with(Kit.HURT, { PS = V(0, 1, 0.8) }), ease = "Out" },
-		-- Suspendida dentro de los aros.
-		{ t = 2.4, pose = Kit.with(Kit.FLOAT, { PS = V(0, 2.4, 1) }) },
-		{ t = BOOM, pose = Kit.with(Kit.FLOAT, { RT = V(40, 0, 0), PS = V(0, 3, 1) }), ease = "Linear" },
-		{ t = BOOM + 0.9, pose = Kit.with(Kit.FLOAT, { RT = V(420, 0, 0), PS = V(0, 14, 30) }), ease = "Out" },
-		{ t = BOOM + 1.7, pose = Kit.with(Kit.FLAT, { RT = V(448, 0, 0), PS = V(0, -2.4, 34) }), ease = "In" },
-		{ t = 6.35, pose = Kit.with(Kit.FLAT, { RT = V(448, 0, 0), PS = V(0, -2.4, 34) }), ease = "Hold" },
-		{ t = 6.4, pose = Kit.with(Kit.FLAT, { RT = V(448, 0, 0) }), ease = "Linear" },
-		{ t = 7.1, pose = Kit.with(Kit.IDLE, { RT = V(360, 0, 0) }) },
-	},
+	attacker = me.keys,
+
+	victim = foe.keys,
+
 	shots = {
 		{ at = 0, from = V(7, 0.6, 8), to = V(6, 0, 7), look = "attacker", fov = 62, fovTo = 54 },
 		{ at = JUMP + 0.03, from = V(5, 34, 58), to = V(5, 40, 62), look = V(0, 26, -5), lookTo = V(0, 44, -5), fov = 70, fovTo = 74 },

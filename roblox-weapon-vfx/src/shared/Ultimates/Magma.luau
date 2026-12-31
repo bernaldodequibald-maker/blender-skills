@@ -30,48 +30,68 @@ local function spin(tilt: number, size: number): { any }
 	}
 end
 
+local F, B = Kit.F, Kit.B
+local FOE = V(0, 0, -6)
+local me, foe = Kit.actor(), Kit.actor(true)
+Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
+-- Arrastra el arma desde el suelo y la alza; el fuego sube por ella.
+Kit.act(me, 0.3, V(0, 0, 0), Kit.mix(B.RISE.load, F.STANCE, 0.12), "Out")
+Kit.act(me, 0.5, V(0, 0, 0), B.RISE.load, "Linear")
+Kit.act(me, 0.64, V(0, 0, 0), Kit.mix(B.RISE.hit, F.RAISE, 0.7), "In")
+Kit.act(me, 0.74, V(0, 0, 0), Kit.mix(B.RISE.hit, F.RAISE, 1.12), "Out")
+Kit.act(me, 1.32, V(0, 0, 0), F.RAISE, "Linear")
+-- Tres molinetes que suben. Entre uno y otro se frena y el arma vuelve a cargarse.
+Kit.act(me, 1.54, V(0, 0, 0.5), B.CLEAVE.load, "Out")
+Kit.act(me, 1.64, V(0, 0, 0.4), B.CLEAVE.load, "Linear", { turn = -14 })
+Kit.act(me, 1.77, V(0, 0, -1.2), B.CLEAVE.hit, "In", { turn = 24 })
+Kit.act(me, 1.93, V(0, 0, -1.2), B.CLEAVE.follow, "Linear", { turn = 170 })
+Kit.act(me, 2.16, V(0, 0.6, -1.2), B.CLEAVE.load, "Linear", { turn = 170 })
+Kit.act(me, 2.32, V(0, 2, -1.5), B.CLEAVE.hit, "In", { turn = 30 })
+Kit.act(me, 2.48, V(0, 2.6, -1.5), B.CLEAVE.follow, "Linear", { turn = 170 })
+Kit.act(me, 2.71, V(0, 3.2, -1.5), B.RISE.load, "Linear", { turn = 150 })
+Kit.act(me, 2.87, V(0, 3.6, -1.6), B.RISE.hit, "In", { turn = 20 })
+Kit.act(me, 2.96, V(0, 3.4, -1.6), B.RISE.follow, "Out")
+Kit.act(me, 3.14, V(0, 0, -1.5), F.LANDING, "In")
+-- Se recoge hasta el suelo con el arma detrás y sale de abajo arriba.
+Kit.act(me, 3.5, V(0, 0, -0.9), Kit.mix(B.RISE.load, B.RISE.hit, 0.1), "InOut")
+Kit.act(me, SUN - 0.07, V(0, 0, -0.4), Kit.mix(B.RISE.hit, B.RISE.load, 1.08), "Linear", { turn = -16 })
+Kit.act(me, SUN + 0.045, V(0, 0.2, -2.8), B.RISE.hit, "In", { turn = 16 })
+Kit.act(me, SUN + 0.13, V(0, 1.6, -2.6), B.RISE.follow, "Out")
+Kit.act(me, SUN + 0.48, V(0, 4, -1.6), F.HOVER, "Out", { turn = 360 })
+-- Cae derrapando y clava la hoja para frenarse.
+Kit.act(me, SUN + 0.9, V(0, 0, 0.4), F.LANDING, "In")
+Kit.act(me, SUN + 1.25, V(0, 0, 0.9), F.SKID, "Out")
+Kit.act(me, SUN + 1.9, V(0, 0, 0.9), Kit.mix(F.SKID, F.SPENT, 0.6), "InOut")
+Kit.act(me, 6.8, V(0, 0, 0.9), Kit.mix(F.SKID, F.SPENT, 0.75), "Linear")
+Kit.act(me, 7.25, V(0, 0, 0.4), F.VICTORY, "InOut")
+Kit.rest(me, 7.8)
+
+Kit.act(foe, 0, FOE, Kit.IDLE)
+Kit.act(foe, 0.7, FOE, F.STANCE)
+Kit.act(foe, 1.5, FOE, F.GUARD, "Out")
+Kit.reel(foe, 1.76, F.REEL, FOE + V(0, 1.6, -0.4))
+Kit.act(foe, 2.29, FOE + V(0, 4.6, -0.6), F.LIMP, "Out", { spin = V(20, 60, 0) })
+Kit.reel(foe, 2.31, F.REEL, FOE + V(-0.6, 5, -0.8), { spin = V(30, 110, 20), moving = true })
+Kit.act(foe, 2.84, FOE + V(0, 6.6, -0.4), F.THROWN, "Out", { spin = V(70, 240, 0) })
+Kit.reel(foe, 2.86, F.SNAP, FOE + V(0, 7.2, -0.2), { spin = V(60, 270, 0), moving = true })
+Kit.act(foe, SUN, FOE + V(0, 5.4, 0), F.LIMP, "InOut", { spin = V(30, 340, 0) })
+Kit.reel(foe, SUN + 0.05, F.SNAP, FOE + V(0, 6.4, -1), { spin = V(50, 360, 0), moving = true })
+Kit.act(foe, SUN + 0.7, FOE + V(0, 11, -9), F.THROWN, "Out", { spin = V(160, 470, 0) })
+Kit.act(foe, SUN + 1.4, FOE + V(0, 11, -15), F.LIMP, "InOut", { spin = V(250, 640, 0) })
+Kit.act(foe, SUN + 2.1, FOE + V(0, 0, -14), F.FLAT, "In", { spin = V(360, 720, 0) })
+Kit.act(foe, 7.25, FOE + V(0, 0, -8), F.FLAT, "Linear")
+Kit.act(foe, 7.62, FOE + V(0, 0, -2), F.KNEEL, "InOut")
+Kit.rest(foe, 7.98)
+
 return {
 	id = "Magma",
 	displayName = "Ocaso",
 	dur = 8,
 	hits = { { at = 1.75, damage = 6 }, { at = 2.3, damage = 6 }, { at = 2.85, damage = 6 }, { at = SUN + 0.05, damage = 30 } },
-	attacker = {
-		{ t = 0, pose = Kit.IDLE },
-		-- Alza el arma desde el suelo; el fuego sube por ella.
-		{ t = 0.36, pose = Kit.with(Kit.SUMO, { RA = V(-40, 0, 34), RE = V(30, 0, 0), LA = V(60, 0, -20), WS = V(-34, -24, 0), HD = V(30, 24, 0) }), ease = "Out" },
-		{ t = 0.68, pose = Kit.with(Kit.ROAR, { RA = V(176, 0, 8), RE = V(4, 0, 0), RW = V(-70, 0, 0), LA = V(-40, 0, -56), WS = V(26, 14, 0), HD = V(40, 0, 0) }), ease = "In" },
-		{ t = 1.36, pose = Kit.with(Kit.ROAR, { RA = V(180, 0, 10), RE = V(8, 0, 0), RW = V(-74, 0, 0), LA = V(-46, 0, -60), WS = V(34, 14, 0), HD = V(44, 0, 0) }), ease = "Linear" },
-		-- Tres molinetes que suben; entre uno y otro, se frena y carga.
-		{ t = 1.6, pose = Kit.with(Kit.WIND, { RT = V(-20, -70, 0) }), ease = "Out" },
-		{ t = 1.98, pose = Kit.with(Kit.CUT, { RA = V(74, 0, 92), LA = V(30, 0, -88), LE = V(16, 0, 0), RT = V(-12, 330, 0), WS = V(-16, 20, 0), PS = V(0, 0, -1.2) }), ease = "InOut" },
-		{ t = 2.16, pose = Kit.with(Kit.CUT, { RA = V(74, 0, 92), LA = V(30, 0, -88), LE = V(16, 0, 0), RT = V(-10, 350, 0), WS = V(-20, -50, 0), PS = V(0, 0, -1.2) }), ease = "Out" },
-		{ t = 2.52, pose = Kit.with(Kit.CUT, { RA = V(74, 0, 92), LA = V(30, 0, -88), LE = V(16, 0, 0), RT = V(-8, 700, 14), WS = V(-10, 30, 0), RL = V(96, 0, 10), RK = V(-110, 0, 0), PS = V(0, 2.4, -1.5) }), ease = "InOut" },
-		{ t = 2.7, pose = Kit.with(Kit.CUT, { RA = V(74, 0, 92), LA = V(30, 0, -88), LE = V(16, 0, 0), RT = V(-8, 720, -14), WS = V(-20, -50, 0), RL = V(96, 0, 10), RK = V(-110, 0, 0), PS = V(0, 3, -1.5) }), ease = "Out" },
-		{ t = 3.1, pose = Kit.with(Kit.LAND, { RT = V(-20, 1090, 0), PS = V(0, 0, -1.5) }), ease = "In" },
-		-- Se recoge hasta el suelo con el arma detrás.
-		{ t = 3.5, pose = Kit.with(Kit.WIND, { RT = V(-34, 1010, 0), WS = V(-34, -40, 0), PS = V(0, 0, -0.9) }), ease = "InOut" },
-		{ t = SUN - 0.08, pose = Kit.with(Kit.WIND, { RT = V(-44, 996, 0), WS = V(-44, -60, 0), RA = V(-92, 0, 50), RE = V(84, 0, 0), HD = V(30, 80, 0), PS = V(0, 0, -0.5) }), ease = "Linear" },
-		{ t = SUN + 0.06, pose = Kit.with(Kit.THROUGH, { RA = V(140, 0, -20), RT = V(10, 1120, 0), WS = V(22, 50, 0), HD = V(30, -40, 0), PS = V(0, 0.8, -2.4) }), ease = "In" },
-		{ t = SUN + 0.5, pose = Kit.with(Kit.SPREAD, { RA = V(120, 0, 80), LA = V(-20, 0, -80), RT = V(12, 1450, 0), WS = V(26, 0, 0), PS = V(0, 4, -1.6) }), ease = "Out" },
-		-- Cae derrapando y clava la hoja para frenarse.
-		{ t = SUN + 1, pose = Kit.with(Kit.LAND, { RT = V(-24, 1440, 0), PS = V(0, 0, 0.4) }), ease = "In" },
-		{ t = SUN + 1.9, pose = Kit.with(Kit.LAND, { RT = V(-20, 1440, 0), RA = V(46, 0, 20), RE = V(30, 0, 0), RW = V(-50, 0, 0), LA = V(-20, 0, -30), LE = V(60, 0, 0), PS = V(0, 0, 0.9) }), ease = "Out" },
-		{ t = 6.8, pose = Kit.with(Kit.LAND, { RT = V(-16, 1440, 0), RA = V(48, 0, 20), RE = V(34, 0, 0), RW = V(-50, 0, 0), LA = V(-20, 0, -30), LE = V(64, 0, 0), PS = V(0, 0, 0.9) }), ease = "Linear" },
-		{ t = 7.3, pose = Kit.with(Kit.ROAR, { RT = V(6, 1440, 0), RA = V(-40, 0, 60), PS = V(0, 0, 0.4) }), ease = "InOut" },
-		{ t = 7.8, pose = Kit.with(Kit.IDLE, { RT = V(0, 1440, 0) }) },
-	},
-	victim = {
-		{ t = 0, pose = Kit.IDLE },
-		{ t = 1.7, pose = Kit.with(Kit.IDLE, { RA = V(40, 0, 20), LA = V(40, 0, -20) }) },
-		{ t = 1.95, pose = Kit.with(Kit.HURT, { PS = V(0, 3.4, 0.6) }), ease = "Out" },
-		{ t = 2.45, pose = Kit.with(Kit.FLOAT, { RT = V(70, 60, 0), PS = V(0, 5.2, 0.6) }), ease = "Out" },
-		{ t = 2.95, pose = Kit.with(Kit.FLOAT, { RT = V(110, 200, 0), PS = V(0, 7.5, 0.2) }), ease = "Out" },
-		{ t = SUN, pose = Kit.with(Kit.FLOAT, { RT = V(80, 330, 0), PS = V(0, 5.5, 0) }), ease = "InOut" },
-		{ t = SUN + 1.4, pose = Kit.with(Kit.FLOAT, { RT = V(200, 560, 0), PS = V(0, 11, 16) }), ease = "Out" },
-		{ t = SUN + 2.2, pose = Kit.with(Kit.FLAT, { RT = V(88, 360, 0), PS = V(0, -2.4, 14) }), ease = "In" },
-		{ t = 7.3, pose = Kit.with(Kit.FLAT, { RT = V(88, 360, 0), PS = V(0, -2.4, 8) }), ease = "Linear" },
-		{ t = 7.95, pose = Kit.with(Kit.IDLE, { RT = V(0, 360, 0) }) },
-	},
+	attacker = me.keys,
+
+	victim = foe.keys,
+
 	shots = {
 		{ at = 0, from = V(-4.5, -0.6, -4.5), to = V(-5.5, -1.4, -5), look = V(0, 1, 0), lookTo = V(0, 3.4, 0), fov = 58, fovTo = 66 },
 		{ at = 1.5, from = V(10, 5, 12), to = V(4, 4.5, 14), look = "both", fov = 66, fovTo = 62 },

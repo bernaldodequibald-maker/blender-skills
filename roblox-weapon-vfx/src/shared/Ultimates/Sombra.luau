@@ -31,52 +31,66 @@ local function shotBoom(size: number): { any }
 	}, Beats.burst(PALE, VIOLET, size))
 end
 
+local F, B, BL = Kit.F, Kit.B, Kit.BL
+local FOE = V(0, 0, -6)
+local me, foe = Kit.actor(), Kit.actor(true)
+Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
+-- Aplasta la energía entre las palmas; el cuerpo se cierra sobre ella y tiembla.
+Kit.act(me, 0.26, V(0, 0, 0), Kit.mix(F.GATHER, F.TAUNT, 0.25), "Out")
+Kit.act(me, 0.9, V(0, 0, 0), F.GATHER, "InOut")
+Kit.act(me, 1.4, V(0, 0, 0.2), F.HOLD, "InOut")
+Kit.act(me, FLASH - 0.05, V(0, 0, 0.5), Kit.mix(F.HOLD, B.BURST.load, 0.7), "Linear")
+Kit.act(me, FLASH + 0.06, V(0, 0, 0), B.BURST.hit, "In")
+Kit.act(me, FLASH + 0.14, V(0, 0, 0), B.BURST.follow, "Out")
+-- Dos golpes al aire con el cuerpo entero detrás; el final de uno es la carga del otro.
+Kit.blow(me, 2.59, B.PUNCH, V(0, 0, 0.8), V(0, 0, -1.8), { ready = 2.32 })
+Kit.blow(me, 2.99, BL.PUNCH, V(0, 0, -2.1), V(0, 0, -3), { ready = 2.8 })
+Kit.act(me, RED - 0.02, V(0, 0.8, -2), Kit.mix(B.CRUSH.load, F.HOVER, 0.2), "InOut")
+-- Abre la mano: el domo.
+Kit.act(me, DOME - 0.06, V(0, 0, -1.2), B.PALM.load, "InOut")
+Kit.act(me, DOME + 0.05, V(0, 0, -1.8), B.PALM.hit, "In")
+Kit.act(me, DOME + 0.13, V(0, 0, -2), B.PALM.follow, "Out")
+Kit.act(me, 4.45, V(0, 0, -1.8), B.PALM.hit, "InOut")
+Kit.act(me, FALL - 0.72, V(0, 0, -1.6), Kit.mix(B.PALM.hit, F.RAISE, 0.35), "InOut")
+-- Lo alza con las dos manos y lo revienta contra el suelo.
+Kit.act(me, FALL - 0.34, V(0, 1.6, -1.4), Kit.mix(B.SMASH.load, F.RAISE, 0.12), "Out")
+Kit.act(me, FALL - 0.1, V(0, 2.4, -1.2), B.SMASH.load, "Linear")
+Kit.act(me, FALL + 0.01, V(0, 0, -2), B.SMASH.hit, "In")
+Kit.act(me, FALL + 0.09, V(0, 0, -2), B.SMASH.follow, "Out")
+Kit.act(me, FALL + 0.35, V(0, 0, -2), B.SMASH.hit, "InOut")
+Kit.act(me, 6.7, V(0, 0, -1.8), Kit.mix(B.SMASH.hit, F.SPENT, 0.35), "Linear")
+Kit.act(me, 7.15, V(0, 0, -0.8), F.TAUNT, "InOut")
+Kit.rest(me, 7.7)
+
+Kit.act(foe, 0, FOE, Kit.IDLE)
+Kit.act(foe, 0.8, FOE, F.STANCE)
+Kit.act(foe, 1.6, FOE, F.GUARD, "Out")
+Kit.reel(foe, FLASH + 0.02, F.SNAP, FOE + V(0, 0, -1.6))
+Kit.act(foe, FLASH + 0.38, V(0, 0, -13), F.FOLD, "Out")
+Kit.reel(foe, 2.6, F.REEL, V(0, 0, -14))
+Kit.act(foe, 2.98, V(0, 0.8, -15.4), Kit.mix(F.REEL, F.FOLD, 0.4), "InOut")
+Kit.reel(foe, 3, F.REEL_L, V(0, 1.6, -16.4), { moving = true })
+Kit.act(foe, RED + 0.05, V(0, 3, -18), F.LIMP, "Out", { spin = V(20, -20, 0) })
+-- Suspendida en el centro del domo, girando.
+Kit.act(foe, DOME + 0.4, V(0, 5, -14), F.FOLD, "Out", { spin = V(40, 60, 30) })
+Kit.act(foe, 4.9, V(0, 7, -18), F.LIMP, "Linear", { spin = V(190, 260, 90) })
+Kit.act(foe, FALL, V(0, 10, -26), F.THROWN, "In", { spin = V(400, 500, 200) })
+Kit.reel(foe, FALL, F.SNAP, V(0, 10.4, -27), { spin = V(420, 540, 220), moving = true })
+Kit.act(foe, FALL + 0.6, V(0, 9, -32), F.LIMP, "Out", { spin = V(640, 700, 350) })
+Kit.act(foe, FALL + 1.02, V(0, 0, -30), F.FLAT, "In", { spin = V(720, 720, 360) })
+Kit.act(foe, 7.3, V(0, 0, -16), F.FLAT, "Linear")
+Kit.act(foe, 7.52, V(0, 0, -11), F.KNEEL, "InOut")
+Kit.rest(foe, 7.78)
+
 return {
 	id = "Sombra",
 	displayName = "Singularidad",
 	dur = 7.8,
 	hits = { { at = 2.6, damage = 7 }, { at = 3, damage = 7 }, { at = FALL, damage = 34 } },
-	attacker = {
-		{ t = 0, pose = Kit.IDLE },
-		-- Aplasta la energía entre las palmas; tiembla al contenerla.
-		{ t = 0.3, pose = Kit.with(Kit.SUMO, { RA = V(64, 0, 30), LA = V(64, 0, -30), RE = V(40, 0, 0), LE = V(40, 0, 0) }), ease = "Out" },
-		{ t = 1.0, pose = Kit.with(Kit.SUMO, { RA = V(78, 0, 0), LA = V(78, 0, 0), RE = V(52, 0, 0), LE = V(52, 0, 0), WS = V(-30, -10, 0) }), ease = "InOut" },
-		{ t = 1.5, pose = Kit.with(Kit.SUMO, { RA = V(82, 0, -12), LA = V(82, 0, 12), RE = V(66, 0, 0), LE = V(66, 0, 0), WS = V(-38, 10, 0), HD = V(34, -8, 0) }) },
-		{ t = FLASH - 0.06, pose = Kit.with(Kit.SUMO, { RA = V(84, 0, -20), LA = V(84, 0, 20), RE = V(88, 0, 0), LE = V(88, 0, 0), WS = V(-50, 0, 0), HD = V(30, 0, 0), PS = V(0, 0, 0.6) }), ease = "Linear" },
-		{ t = FLASH + 0.08, pose = Kit.with(Kit.ROAR, { RA = V(62, 0, 86), LA = V(62, 0, -86), RE = V(4, 0, 0), LE = V(4, 0, 0), WS = V(38, 0, 0), PS = V(0, 0, 0) }), ease = "Out" },
-		-- Dos golpes al aire con el cuerpo entero detrás.
-		{ t = 2.4, pose = Kit.with(Kit.COCK, { RT = V(-14, -30, 0), WS = V(-14, -58, 0), PS = V(0, 0, 0.8) }), ease = "InOut" },
-		{ t = 2.58, pose = Kit.with(Kit.PUNCH, { RT = V(-24, 22, 0), WS = V(-20, 52, 0), PS = V(0, 0, -2) }), ease = "In" },
-		{ t = 2.78, pose = Kit.with(Kit.PUNCH, { RT = V(-26, 30, 0), WS = V(-20, 60, 0), PS = V(0, 0, -2.3) }), ease = "Out" },
-		{ t = 2.98, pose = Kit.with(Kit.HOOK, { RT = V(-24, -22, 0), WS = V(-20, -52, 0), PS = V(0, 0, -3) }), ease = "In" },
-		{ t = 3.12, pose = Kit.with(Kit.HOOK, { RT = V(-26, -30, 0), WS = V(-20, -60, 0), PS = V(0, 0, -3.2) }), ease = "Out" },
-		{ t = RED, pose = Kit.with(Kit.HEAVE, { LA = V(-30, 0, -50), LE = V(40, 0, 0), RT = V(-12, -20, 0), PS = V(0, 0.8, -2) }), ease = "InOut" },
-		-- Abre la mano: el domo.
-		{ t = DOME + 0.08, pose = Kit.with(Kit.PUNCH, { RA = V(98, 0, 10), RW = V(50, 0, 0), LA = V(-50, 0, -60), LE = V(30, 0, 0), RT = V(-18, 16, 0), PS = V(0, 0, -2.2) }), ease = "In" },
-		{ t = 4.5, pose = Kit.with(Kit.PUNCH, { RA = V(104, 0, 10), RW = V(56, 0, 0), LA = V(-54, 0, -64), LE = V(34, 0, 0), RT = V(-14, 10, 0), PS = V(0, 0, -1.8) }), ease = "InOut" },
-		-- Levanta el domo con las dos manos y lo revienta contra el suelo.
-		{ t = FALL - 0.55, pose = Kit.with(Kit.PUNCH, { RA = V(112, 0, 14), RW = V(60, 0, 0), LA = V(60, 0, 20), LE = V(40, 0, 0), RT = V(-10, 6, 0), PS = V(0, 0, -1.6) }), ease = "InOut" },
-		{ t = FALL - 0.14, pose = Kit.with(Kit.HEAVE, { RT = V(-6, 0, 0), PS = V(0, 1.8, -1.4) }), ease = "Out" },
-		{ t = FALL, pose = Kit.with(Kit.LAND, { RA = V(70, 0, 6), RE = V(30, 0, 0), LA = V(70, 0, -6), LE = V(30, 0, 0), WS = V(-50, 0, 0), PS = V(0, 0, -2) }), ease = "In" },
-		{ t = 6.75, pose = Kit.with(Kit.LAND, { RA = V(66, 0, 8), RE = V(36, 0, 0), LA = V(66, 0, -8), LE = V(36, 0, 0), WS = V(-44, 0, 0), PS = V(0, 0, -1.8) }), ease = "Linear" },
-		{ t = 7.2, pose = Kit.with(Kit.STAND, { WS = V(14, 10, 0), HD = V(12, 20, 0), RA = V(-16, 0, 40), LA = V(-16, 0, -40), PS = V(0, 0, -0.8) }), ease = "InOut" },
-		{ t = 7.7, pose = Kit.IDLE },
-	},
-	victim = {
-		{ t = 0, pose = Kit.IDLE },
-		{ t = FLASH, pose = Kit.with(Kit.IDLE, { RA = V(60, 0, 10), LA = V(60, 0, -10) }) },
-		{ t = FLASH + 0.35, pose = Kit.with(Kit.HURT, { PS = V(0, 0.4, 7) }), ease = "Out" },
-		{ t = 2.6, pose = Kit.with(Kit.HURT, { PS = V(0, 0, 8) }) },
-		{ t = 2.9, pose = Kit.with(Kit.HURT, { RT = V(26, 40, 0), PS = V(0, 1.6, 10) }), ease = "Out" },
-		{ t = RED, pose = Kit.with(Kit.FLOAT, { RT = V(40, -30, 0), PS = V(0, 3, 12) }), ease = "Out" },
-		-- Suspendida en el centro del domo, girando.
-		{ t = DOME + 0.4, pose = Kit.with(Kit.FLOAT, { RT = V(60, 60, 30), PS = V(0, 5, 8) }), ease = "Out" },
-		{ t = FALL, pose = Kit.with(Kit.FLOAT, { RT = V(420, 500, 200), PS = V(0, 10, 20) }), ease = "In" },
-		{ t = FALL + 0.7, pose = Kit.with(Kit.FLOAT, { RT = V(700, 720, 360), PS = V(0, 9, 26) }), ease = "Out" },
-		{ t = FALL + 1.1, pose = Kit.with(Kit.FLAT, { RT = V(808, 720, 360), PS = V(0, -2.4, 24) }), ease = "In" },
-		{ t = 7.35, pose = Kit.with(Kit.FLAT, { RT = V(808, 720, 360), PS = V(0, -2.4, 10) }), ease = "Linear" },
-		{ t = 7.75, pose = Kit.with(Kit.IDLE, { RT = V(720, 720, 360) }) },
-	},
+	attacker = me.keys,
+
+	victim = foe.keys,
+
 	shots = {
 		{ at = 0, from = V(8.5, 2.6, 7), to = V(6.5, 1.4, 5), look = V(0, 0.4, -2.4), fov = 64, fovTo = 58 },
 		{ at = FLASH, from = V(-3, 4, 16), to = V(-3, 4, 19), look = V(0, 1.5, -6), fov = 74, fovTo = 66, ease = "Out" },

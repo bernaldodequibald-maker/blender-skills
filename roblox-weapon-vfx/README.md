@@ -69,8 +69,8 @@ Cada ulti es un ModuleScript de datos en `CombatVFX/Ultimates` (`Magma` es la pr
 | `beats` | capas de VFX, las mismas de las skins, más `Orbit`, `Ridge`, `Bolt` y `Slash` (tajo curvo afilado; ver `Kit.slash`) |
 | `hits` | daño y momento. Solo el último puede matar |
 
-`UltKit` trae poses base y efectos comunes. Para moverse: `Kit.go` lleva a un actor a un punto,
-`Kit.rush` encadena cargas con recta y silueta, `Kit.run` es la zancada y `Kit.line` la recta de luz. `Ultimates.Range` y `ChargePerDamage` regulan
+`UltKit` trae efectos comunes y el ritmo: `Kit.blow` da un golpe completo (carga, latigazo, exceso, asiento), `Kit.act` lleva a un actor
+a una pose y un punto, `Kit.reel` hace encajar a la víctima y `Kit.cross` encadena cruces. Las poses están en `Forms`. `Ultimates.Range` y `ChargePerDamage` regulan
 el alcance y la carga.
 
 ## Ibis, luchador a mano vacía
@@ -107,7 +107,7 @@ ReplicatedStorage
 │  ├─ Weapons          tiempos, arcos, hitbox y daño de cada golpe
 │  ├─ Skins            registro + una skin por ModuleScript hijo
 │  │  └─ Acero, Cristal, Escarcha, Sombra, Magma, OroReal
-│  ├─ Ultimates        dos ultis por skin; UltKit = poses y capas comunes
+│  ├─ Ultimates        dos ultis por skin; UltKit = ritmo y capas comunes; Forms y Sculpt = poses
 │  ├─ Fighters         luchadores con habilidades propias (Ibis)
 │  ├─ Assets           ÚNICO sitio donde pegas IDs (texturas, sonidos, animaciones)
 │  ├─ Beats            soltada, viento, humo y escombro comunes a los remates
@@ -154,6 +154,10 @@ arco del VFX. `Poser` dobla codos y rodillas (en R6 el tronco hace también el g
 Cada golpe sale de la postura del anterior, sin pasar por la guardia. Con `MotionController.enabled = false` se apaga.
 `lune run tests/natural [R6|R15]` falla si algo salta entre dos cuadros, si un pie patina o si el tronco casi no se mueve. `lune run tests/fluid [R6|R15]` mide lo mismo en las 12 ultis y las habilidades de Ibis.
 
+**Ultis.** Mismo método: `Forms` tiene 14 golpes esculpidos (carga, impacto y seguimiento, con su espejo) y las posturas de paso y de víctima,
+escritas como posiciones de pies y manos que `Sculpt` convierte en ángulos. Cambiar una pose ahí la cambia en todas las ultis, en Roblox y en Blender.
+`lune run tests/latigo [R6|R15]` mide en cada golpe con peso cuánto giran el pecho y los miembros entre la carga y el impacto: si la figura va rígida, falla.
+
 ## Animaciones en Blender
 
 `tools/blender` lleva las 63 animaciones a Blender (16 golpes, 4 combos con su víctima, reacciones, guardia, dash, 12 ultis e Ibis) y de vuelta
@@ -166,7 +170,7 @@ python3 tools/blender/to_roblox.py CombatVFX_R15.blend k.json   # también lo qu
 lune run tools/blender/pack k.json Animaciones_R15.rbxm         # KeyframeSequence para subir
 ```
 
-Los golpes y las reacciones pasan tal cual. A las ultis e Ibis, `polish.py` les pone lo que sus curvas no tienen: peso tras el impacto, cabeza y brazo libre con masa, muñecas que llegan tarde,
+Los golpes, las reacciones y las ultis pasan tal cual. A Ibis, `polish.py` les pone lo que sus curvas no tienen: peso tras el impacto, cabeza y brazo libre con masa, muñecas que llegan tarde,
 talón y punta en cada paso, respiración en las pausas y armas que no atraviesan el pecho. En los cuadros activos el arma vuelve a su arco.
 `python3 tools/blender/polish.py mot.json` lo mide y falla si un golpe se mueve de sitio, un pie patina o alguien se hunde.
 Los golpes ya se mueven así en el juego, sin subir nada; pega ID en `Assets.Animations` solo si retocas uno en Blender.

@@ -16,21 +16,27 @@ local UP, RUN, HOP, HIT, WEB, SHOT, OUT = 0.75, 1.1, 2.5, 3.05, 4.75, 5.35, 6.5
 
 local me, foe = Kit.actor(), Kit.actor(true)
 local beats = {}
-Kit.go(me, 0, V(0, 0, 0), Kit.IDLE)
-Kit.go(me, 0.4, V(0, 0, 0), Kit.with(Kit.STAND, { RA = V(96, 0, -24), RE = V(112, 0, 0), LA = V(88, 0, 24), LE = V(118, 0, 0), HD = V(-14, 0, 0), WS = V(-8, 0, 0) }), "Out")
-Kit.go(me, UP, V(0, 0, 0), Kit.with(Kit.READY, {}), "In")
-Kit.go(me, RUN, V(0, LIFT, 30), Kit.run(0), "In")
-Kit.go(foe, 0, V(0, 0, -6), Kit.IDLE)
-Kit.go(foe, UP, V(0, 0, -6), Kit.with(Kit.IDLE, { RA = V(40, 0, 14), LA = V(40, 0, -14) }))
-Kit.go(foe, RUN, V(0, LIFT, -34), Kit.FLOAT, "In")
-Kit.go(foe, HIT, V(0, LIFT + 2, -34), Kit.with(Kit.FLOAT, { RT = V(20, 0, 0) }))
--- Carrera de 50 studs con zancada de verdad.
+local F, B, BL = Kit.F, Kit.B, Kit.BL
+local FOE = V(0, 0, -6)
+Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
+Kit.act(me, 0.34, V(0, 0, 0), F.HOLD, "Out")
+Kit.act(me, UP - 0.12, V(0, 0, 0), Kit.with(F.SQUAT, { HD = V(60, 0, 0) }), "InOut")
+Kit.act(me, UP + 0.05, V(0, 3, 1), F.LAUNCH, "In")
+Kit.act(me, RUN, V(0, LIFT, 30), F.RUN, "Linear")
+Kit.act(foe, 0, FOE, Kit.IDLE)
+Kit.act(foe, 0.5, FOE, F.GUARD, "Out")
+Kit.act(foe, UP, FOE, Kit.mix(F.GUARD, F.FOLD, 0.2), "Linear")
+Kit.act(foe, RUN, V(0, LIFT, -34), F.LIMP, "In")
+Kit.act(foe, 2.1, V(0, LIFT + 1.4, -34), Kit.mix(F.LIMP, F.THROWN, 0.35), "InOut", { spin = V(-14, 0, 8) })
+Kit.act(foe, HIT, V(0, LIFT + 2, -34), F.LIMP, "InOut", { spin = V(-6, 0, 0) })
+-- Carrera de 50 studs con zancada de verdad: la pose es el contacto de cada paso.
 for i = 1, 11 do
-	Kit.go(me, RUN + 0.115 * i, V(0, LIFT + 0.35 * (i % 2), 30 - 3.9 * i), Kit.run(i), "Linear")
+	Kit.act(me, RUN + 0.115 * i, V(0, LIFT + 0.35 * (i % 2), 30 - 3.9 * i), if i % 2 == 0 then F.RUN else F.RUN_L, "Linear")
 end
-Kit.go(me, HOP, V(0, LIFT - 0.4, -14.5), Kit.with(Kit.READY, {}), "Out")
-Kit.go(me, HOP + 0.32, V(0, LIFT + 9, -25), Kit.with(Kit.fly(V(0, 0, 0), V(0, 0.6, -1)), { RA = V(168, 0, -14), RE = V(34, 0, 0), LA = V(-40, 0, -34), RT = V(-46, 360, 0) }), "Out")
-Kit.go(me, HIT, V(0, LIFT + 2, -31.4), Kit.with(Kit.PUNCH, { RT = V(-20, 385, 0) }), "In")
+Kit.act(me, HOP, V(0, LIFT - 0.4, -14.5), F.SQUAT, "Out")
+Kit.act(me, HOP + 0.3, V(0, LIFT + 9, -24), F.TUCK, "Out", { spin = V(-230, 0, 0) })
+Kit.act(me, HIT - 0.1, V(0, LIFT + 7, -28.5), B.PUNCH.load, "InOut", { spin = V(-360, 0, 0) })
+Kit.act(me, HIT + 0.015, V(0, LIFT + 2, -31.2), B.PUNCH.hit, "In")
 
 local hits = { { at = HIT, damage = 4 } }
 -- Ráfaga: puños alternos y la víctima temblando.
@@ -38,9 +44,10 @@ for i = 1, 14 do
 	local at = HIT + 0.1 * i
 	local right = i % 2 == 0
 	local z = -31.4 - 0.35 * i
-	local base = if right then Kit.PUNCH else Kit.HOOK
-	Kit.go(me, at, V(if right then 0.5 else -0.5, LIFT + 2 + 0.25 * (i % 3), z), Kit.with(base, { RT = V(-14, 360 + (if right then 34 else -34), 0) }), "Out")
-	Kit.go(foe, at, V(if right then -0.7 else 0.7, LIFT + 2.2 + 0.5 * (i % 2), z - 2.8), Kit.with(Kit.HURT, { RT = V(18, if right then 26 else -26, if right then 12 else -12) }), "Out")
+	-- Cada puño sale del hombro que el otro acaba de echar atrás.
+	local arms = if right then B.PUNCH else BL.PUNCH
+	Kit.act(me, at, V(if right then 0.4 else -0.4, LIFT + 2 + 0.25 * (i % 3), z), Kit.mix(arms.hit, (if right then BL.PUNCH else B.PUNCH).hit, if i % 4 < 2 then 0.12 else 0.2), "InOut")
+	Kit.act(foe, at + 0.02, V(if right then -0.7 else 0.7, LIFT + 2.2 + 0.5 * (i % 2), z - 2.8), if i % 5 == 0 then F.FOLD elseif right then F.REEL else F.REEL_L, "Out", { spin = V(6, 0, if right then 8 else -8) })
 	if i % 2 == 0 then
 		table.insert(hits, { at = at, damage = 1 })
 	end
@@ -53,22 +60,27 @@ for i = 1, 14 do
 	}) })
 end
 local Z = -36.3
-Kit.go(me, WEB, V(0, LIFT + 1, Z + 3), Kit.with(Kit.COCK, { RT = V(-14, 380, 0) }), "Out")
-Kit.go(me, SHOT - 0.08, V(0, LIFT + 1, Z + 3.6), Kit.with(Kit.COCK, { RT = V(-20, 372, 0), RA = V(-60, 0, 40), WS = V(-20, -58, 0), PS = V(0, -1, 0) }), "Linear")
-Kit.go(me, SHOT, V(0, LIFT + 2, Z - 0.2), Kit.with(Kit.PUNCH, { RT = V(-22, 395, 0) }), "In")
-Kit.go(me, OUT, V(0, LIFT + 2, Z - 0.8), Kit.with(Kit.PUNCH, { RT = V(-18, 370, 0), WS = V(-14, 52, 0) }), "Out")
-Kit.go(foe, WEB, V(0, LIFT + 2.4, Z - 3), Kit.with(Kit.FLOAT, { RT = V(20, 0, 0) }), "Out")
-Kit.go(foe, SHOT, V(0, LIFT + 2.4, Z - 3), Kit.with(Kit.HURT, { RT = V(20, 0, 0) }), "Linear")
-Kit.go(foe, OUT, V(0, LIFT + 4, Z - 85), Kit.with(Kit.FLOAT, { RT = V(900, 200, 0) }), "Linear")
+Kit.act(me, WEB - 0.06, V(0, LIFT + 1.4, Z + 3), Kit.mix(B.PALM.load, B.PALM.hit, 0.14), "Out")
+Kit.act(me, SHOT - 0.08, V(0, LIFT + 1, Z + 3.9), Kit.mix(B.PALM.hit, B.PALM.load, 1.08), "Linear")
+Kit.act(me, SHOT + 0.01, V(0, LIFT + 2, Z + 0.4), B.PUNCH.hit, "In")
+Kit.act(me, SHOT + 0.09, V(0, LIFT + 2, Z - 0.6), B.PUNCH.follow, "Out")
+Kit.act(me, SHOT + 0.4, V(0, LIFT + 2, Z - 0.8), B.PUNCH.hit, "InOut")
+Kit.act(me, OUT, V(0, LIFT + 2, Z - 0.8), Kit.mix(B.PUNCH.hit, B.PUNCH.follow, 0.35), "Linear")
+Kit.act(foe, WEB, V(0, LIFT + 2.4, Z - 3), F.LIMP, "Out", { spin = V(0, 0, 0) })
+Kit.reel(foe, SHOT, F.FOLD, V(0, LIFT + 2.4, Z - 5), { spin = V(0, 0, 0) })
+Kit.act(foe, SHOT + 0.4, V(0, LIFT + 3, Z - 32), F.THROWN, "Linear", { spin = V(210, 60, 0) })
+Kit.act(foe, OUT, V(0, LIFT + 4, Z - 85), F.LIMP, "Linear", { spin = V(860, 200, 0) })
 table.insert(hits, { at = SHOT + 0.02, damage = 10 })
 -- Corte: la víctima cae como un cometa donde empezó todo.
-Kit.go(me, OUT + 0.02, V(0, 0, 0), Kit.with(Kit.PUNCH, { RT = V(-6, 370, 0) }), "Linear")
-Kit.go(me, 7.4, V(0, 0, 0), Kit.with(Kit.STAND, { RT = V(0, 362, 0), RA = V(-10, 0, 40), LA = V(-10, 0, -40), HD = V(10, 0, 0) }))
-Kit.home(me, 8.3, Kit.with(Kit.IDLE, { RT = V(0, 360, 0) }))
-Kit.go(foe, OUT + 0.02, V(8, 40, -26), Kit.with(Kit.FLOAT, { RT = V(950, 200, 0) }), "Linear")
-Kit.go(foe, OUT + 0.3, V(0, 0, -9), Kit.with(Kit.FLAT, { RT = V(1168, 360, 0) }), "In")
-Kit.go(foe, 7.8, V(0, 0, -8), Kit.with(Kit.FLAT, { RT = V(1168, 360, 0) }), "Linear")
-Kit.home(foe, 8.4, Kit.with(Kit.IDLE, { RT = V(1080, 360, 0) }))
+Kit.act(me, OUT + 0.02, V(0, 0, 0), B.PUNCH.hit, "Linear")
+Kit.act(me, 7.05, V(0, 0, 0), Kit.mix(B.PUNCH.hit, F.STANCE, 0.3), "InOut")
+Kit.act(me, 7.5, V(0, 0, 0), F.VICTORY, "InOut")
+Kit.rest(me, 8.3)
+Kit.act(foe, OUT + 0.02, V(8, 40, -26), F.LIMP, "Linear", { spin = V(950, 200, 0) })
+Kit.act(foe, OUT + 0.3, V(0, 0, -9), F.FLAT, "In", { spin = V(1080, 360, 0) })
+Kit.act(foe, 7.7, V(0, 0, -8), F.FLAT, "Linear")
+Kit.act(foe, 8.02, V(0, 0, -7), F.KNEEL, "InOut")
+Kit.rest(foe, 8.42)
 table.insert(hits, { at = OUT + 0.33, damage = 26 })
 
 -- Rayas curvas que pasan de largo durante la carrera.

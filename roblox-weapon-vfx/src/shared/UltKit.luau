@@ -2,6 +2,8 @@
 -- Piezas que comparten las ultis: poses base y capas de energía.
 
 local C = require(script.Parent.Curves)
+local Forms = require(script.Parent.Forms)
+local Sculpt = require(script.Parent.Sculpt)
 local num, col, range = C.num, C.col, C.range
 local V = Vector3.new
 
@@ -95,33 +97,23 @@ Kit.KICK = pose({ RL = V(76, 0, 2), RK = V(0, 0, 0), RF = V(24, 0, 0), LL = V(44
 Kit.READY = pose({ RA = V(-58, 0, 20), RE = V(44, 0, 0), LA = V(44, 0, -8), LE = V(82, 0, 0), RL = V(96, 0, 8), RK = V(-112, 0, 0), RF = V(16, 0, 0), LL = V(4, 0, -8), LK = V(-66, 0, 0), LF = V(-24, 0, 0), WS = V(-20, 10, 0), RT = V(-30, 0, 0), HD = V(44, 0, 0), PS = V(0, -1.1, 0) })
 -- De pie, brazos separados: "ya has perdido".
 Kit.STAND = pose({ RA = V(-6, 0, 26), RE = V(20, 0, 0), LA = V(-6, 0, -26), LE = V(20, 0, 0), RL = V(2, 0, 9), RK = V(-4, 0, 0), LL = V(-4, 0, -9), LK = V(-4, 0, 0), WS = V(4, 0, 0), HD = V(-6, 0, 0) })
--- Mano en la empuñadura, cadera baja, el cuerpo cerrado sobre el arma.
-Kit.IAIDO = pose({ RA = V(34, 0, -40), RE = V(74, 0, 0), RW = V(-20, 0, 0), LA = V(-12, 0, -14), LE = V(64, 0, 0), RL = V(74, 0, 10), RK = V(-78, 0, 0), RF = V(6, 0, 0), LL = V(-34, 0, -12), LK = V(-34, 0, 0), LF = V(6, 0, 0), WS = V(-24, 34, 0), RT = V(-14, 0, 0), HD = V(30, -30, 0), PS = V(0, -1, 0) })
--- Tajo horizontal terminado: brazo abierto, muñeca vencida.
-Kit.CUT = pose({ RA = V(70, 0, 88), RE = V(12, 0, 0), RW = V(-62, 0, 0), LA = V(-30, 0, -34), LE = V(40, 0, 0), RL = V(-38, 0, 12), RK = V(-14, 0, 0), RF = V(-20, 0, 0), LL = V(66, 0, -10), LK = V(-74, 0, 0), LF = V(8, 0, 0), WS = V(-16, -38, 0), RT = V(-12, -10, 0), HD = V(18, 34, 0), PS = V(0, -0.8, 0) })
 -- Brazos en cruz, flotando.
 Kit.SPREAD = pose({ RA = V(6, 0, 86), RE = V(14, 0, 0), RW = V(10, 0, 0), LA = V(6, 0, -86), LE = V(14, 0, 0), RL = V(4, 0, 6), RK = V(-14, 0, 0), RF = V(-34, 0, 0), LL = V(26, 0, -6), LK = V(-58, 0, 0), LF = V(-34, 0, 0), WS = V(8, 0, 0), HD = V(-14, 0, 0) })
 -- Encogido contra una pared o una roca, listo para saltar.
 Kit.CLING = pose({ RA = V(40, 0, 40), RE = V(30, 0, 0), LA = V(-30, 0, -46), LE = V(50, 0, 0), RL = V(112, 0, 16), RK = V(-128, 0, 0), RF = V(18, 0, 0), LL = V(84, 0, -18), LK = V(-124, 0, 0), LF = V(18, 0, 0), WS = V(-26, 0, 0), HD = V(38, 0, 0), RT = V(-24, 0, 0) })
 -- Exageradas, para cargar y rematar. SUMO: sentadilla ancha que reúne fuerza.
 Kit.SUMO = pose({ RA = V(24, 0, 62), RE = V(92, 0, 0), RW = V(-10, 0, 0), LA = V(24, 0, -62), LE = V(92, 0, 0), RL = V(58, 0, 46), RK = V(-96, 0, 0), RF = V(30, 0, 0), LL = V(58, 0, -46), LK = V(-96, 0, 0), LF = V(30, 0, 0), WS = V(-22, 0, 0), HD = V(26, 0, 0), RT = V(-8, 0, 0) })
--- El pecho se abre y los brazos se van atrás: grito.
-Kit.ROAR = pose({ RA = V(-52, 0, 48), RE = V(38, 0, 0), RW = V(20, 0, 0), LA = V(-52, 0, -48), LE = V(38, 0, 0), RL = V(26, 0, 26), RK = V(-40, 0, 0), LL = V(-24, 0, -26), LK = V(-26, 0, 0), WS = V(32, 0, 0), HD = V(38, 0, 0), RT = V(10, 0, 0) })
 -- Hecho una bola, para girar en el aire.
 Kit.TUCK = pose({ RA = V(74, 0, -14), RE = V(96, 0, 0), LA = V(74, 0, 14), LE = V(96, 0, 0), RL = V(118, 0, 6), RK = V(-132, 0, 0), LL = V(112, 0, -6), LK = V(-128, 0, 0), WS = V(-44, 0, 0), HD = V(-30, 0, 0) })
 -- Arma cargada hasta detrás de la espalda, todo el cuerpo retorcido.
 Kit.WIND = pose({ RA = V(-72, 0, 48), RE = V(62, 0, 0), RW = V(30, 0, 0), LA = V(92, 0, 22), LE = V(58, 0, 0), RL = V(-22, 0, 26), RK = V(-72, 0, 0), RF = V(26, 0, 0), LL = V(78, 0, -14), LK = V(-86, 0, 0), LF = V(12, 0, 0), WS = V(-20, -58, 0), RT = V(-14, -34, 0), HD = V(18, 74, 0) })
--- Arma arriba, espalda en arco: antes de clavarla.
-Kit.HEAVE = pose({ RA = V(198, 0, 12), RE = V(66, 0, 0), RW = V(20, 0, 0), LA = V(194, 0, -12), LE = V(70, 0, 0), RL = V(-34, 0, 12), RK = V(-88, 0, 0), RF = V(-30, 0, 0), LL = V(22, 0, -12), LK = V(-104, 0, 0), LF = V(-30, 0, 0), WS = V(34, 0, 0), HD = V(-14, 0, 0), RT = V(-4, 0, 0) })
 -- Aterriza a tres apoyos: mano y rodilla en el suelo, el arma abierta detrás.
 Kit.LAND = pose({ RA = V(-58, 0, 66), RE = V(12, 0, 0), RW = V(-20, 0, 0), LA = V(76, 0, -8), LE = V(4, 0, 0), RL = V(104, 0, 22), RK = V(-122, 0, 0), RF = V(14, 0, 0), LL = V(8, 0, -28), LK = V(-68, 0, 0), LF = V(-24, 0, 0), WS = V(-34, 12, 0), HD = V(44, 0, 0), RT = V(-26, 0, 0) })
--- Final del tajo: zancada larguísima, el arma ya pasó al otro lado.
-Kit.THROUGH = pose({ RA = V(74, 0, -62), RE = V(8, 0, 0), RW = V(-66, 0, 0), LA = V(-64, 0, -58), LE = V(34, 0, 0), RL = V(76, 0, 10), RK = V(-86, 0, 0), RF = V(10, 0, 0), LL = V(-62, 0, -14), LK = V(-8, 0, 0), LF = V(-30, 0, 0), WS = V(-26, 52, 0), RT = V(-20, 22, 0), HD = V(34, -62, 0) })
 
-export type Move = { keys: { any }, spot: Vector3, yaw: number, victim: boolean }
+export type Move = { keys: { any }, spot: Vector3, yaw: number, victim: boolean, spin: Vector3? }
 
 function Kit.actor(victim: boolean?): Move
-	return { keys = {}, spot = if victim then V(0, 0, -6) else Vector3.zero, yaw = 0, victim = victim == true }
+	return { keys = {}, spot = if victim then V(0, 0, -6) else Vector3.zero, yaw = 0, victim = victim == true, spin = nil }
 end
 
 -- Lleva al actor a `spot` en el instante t. `face`: punto al que mira (nil = igual que antes).
@@ -257,6 +249,118 @@ function Kit.rush(m: Move, hops: { any }, each: (from: Vector3, to: Vector3, i: 
 		else
 			Kit.go(m, hop[1], to, Kit.fly(from, to), "InOut", face)
 		end
+		local beat = each(from, to, i)
+		beat.at = beat.at or (start + hop[1]) / 2
+		table.insert(beats, beat)
+		before = hop[1]
+	end
+	return beats
+end
+
+-- ESCULPIDO --------------------------------------------------------------------------------
+-- Las poses de Forms puestas en escena con ritmo de golpe: carga rápida, pausa viva, latigazo
+-- de 5 o 6 cuadros, exceso y asiento. Nunca se vuelve a la postura neutra entre dos golpes.
+Kit.F = Forms.Stances
+Kit.B = Forms.Blows
+Kit.BL = Forms.Left
+
+type Pose = { [string]: Vector3 }
+
+-- Entre dos poses, sin que un miembro dé la vuelta por el camino largo.
+function Kit.mix(a: Pose, b: Pose, k: number): Pose
+	local to = table.clone(b)
+	Sculpt.follow(to, a)
+	local out: Pose = {}
+	for channel, value in a do
+		out[channel] = value:Lerp(to[channel] or Vector3.zero, k)
+	end
+	return out
+end
+
+-- Un keyframe. o: face = punto al que mira; turn = grados que gira de más (+ izquierda);
+-- spin = vuelo del cuerpo en grados, se suma a la inclinación y se queda hasta que se cambie.
+function Kit.act(m: Move, t: number, spot: Vector3, base: Pose, ease: string?, o: { [string]: any }?)
+	local extra: { [string]: any } = o or {}
+	local last = m.keys[#m.keys]
+	if extra.face then
+		local d = extra.face - spot
+		if V(d.X, 0, d.Z).Magnitude > 0.1 then
+			local yaw = math.deg(math.atan2(-d.X, -d.Z)) + (if m.victim then 180 else 0)
+			m.yaw += (yaw - m.yaw + 180) % 360 - 180
+		end
+	end
+	m.yaw += extra.turn or 0
+	local spin: Vector3 = extra.spin or m.spin or Vector3.zero
+	m.spin = spin
+	m.spot = spot
+	local copy = table.clone(base)
+	if last then
+		Sculpt.follow(copy, last.pose)
+	end
+	local shift = if m.victim then V(-spot.X, spot.Y, -6 - spot.Z) else spot
+	copy.PS = shift + (if spot.Y <= 0.3 then CFrame.Angles(0, math.rad(m.yaw), 0):VectorToWorldSpace(base.PS) else Vector3.zero)
+	copy.YW = V(0, m.yaw, 0)
+	copy.RT = base.RT + spin
+	table.insert(m.keys, { t = t, pose = copy, ease = ease, made = true })
+end
+
+-- Un golpe que conecta en `at`, yendo de `from` a `to`. o: ready = cuándo llega a la carga;
+-- past = dónde acaba; rest = cuándo se asienta; face; turn y spin (de la carga), snap = spin del golpe,
+-- whip = turn del golpe.
+function Kit.blow(m: Move, at: number, blow: Forms.Blow, from: Vector3, to: Vector3, o: { [string]: any }?)
+	local extra: { [string]: any } = o or {}
+	local last = m.keys[#m.keys].t
+	local go = at - 0.085
+	local dir = if (to - from).Magnitude > 0.1 then (to - from).Unit else -Vector3.zAxis
+	local ready = extra.ready or at - 0.32
+	local turned = false
+	if ready > last + 0.04 and ready < go - 0.04 then
+		Kit.act(m, ready, from, Kit.mix(blow.load, blow.hit, 0.14), "Out", { face = extra.face, turn = extra.turn, spin = extra.spin })
+		turned = true
+	end
+	if go > last + 0.02 then
+		Kit.act(m, go, from - V(dir.X, 0, dir.Z) * 0.3, blow.load, if turned then "Linear" else "Out", { face = extra.face, turn = if turned then 0 else extra.turn, spin = extra.spin })
+	end
+	Kit.act(m, at + 0.015, to, blow.hit, "In", { turn = extra.whip, spin = extra.snap })
+	local past = extra.past or to + dir * 0.35
+	Kit.act(m, at + 0.08, past, blow.follow, "Out")
+	if extra.rest then
+		Kit.act(m, extra.rest, past, Kit.mix(blow.follow, blow.hit, 0.3), "InOut")
+	end
+end
+
+-- La víctima encaja: quieta hasta `at` y en tres cuadros ya está en el extremo de la reacción.
+function Kit.reel(m: Move, at: number, base: Pose, spot: Vector3, o: { [string]: any }?)
+	local last = m.keys[#m.keys]
+	if last.t < at - 0.03 and not (o and o.moving) then
+		table.insert(m.keys, { t = at, pose = table.clone(last.pose), ease = "Linear", made = true })
+	end
+	Kit.act(m, at + 0.05, spot, base, "Out", o)
+end
+
+-- Vuelve a su sitio y a la postura de pie.
+function Kit.rest(m: Move, t: number, spin: Vector3?)
+	m.yaw = math.round(m.yaw / 360) * 360
+	Kit.act(m, t, if m.victim then V(0, 0, -6) else Vector3.zero, Kit.IDLE, "InOut", { spin = spin or m.spin })
+end
+
+-- Cruces encadenados. hops = { { t, Vector3, Blow } }: golpea a mitad del tramo, al pasar por la
+-- víctima, y el final de cada golpe es la carga del siguiente. Devuelve los beats.
+function Kit.cross(m: Move, hops: { any }, each: (from: Vector3, to: Vector3, i: number) -> any): { any }
+	local beats = {}
+	local before = m.keys[#m.keys].t
+	for i, hop in hops do
+		local from, to, blow = m.spot, hop[2], hop[3]
+		local start, len = before, hop[1] - before
+		local face = to + (to - from)
+		if len > 0.2 then
+			Kit.act(m, start + len * 0.28, from:Lerp(to, 0.12), blow.load, "Out", { face = face })
+		end
+		local slow = len > 0.1 -- por debajo no caben dos siluetas en el tramo
+		if slow then
+			Kit.act(m, start + len * 0.6, from:Lerp(to, 0.6), blow.hit, if len > 0.15 then "InOut" else "Linear", { face = face })
+		end
+		Kit.act(m, hop[1], to, if slow then blow.follow else Kit.mix(blow.follow, blow.hit, 0.5), if len > 0.15 then "Out" else "Linear", { face = face })
 		local beat = each(from, to, i)
 		beat.at = beat.at or (start + hop[1]) / 2
 		table.insert(beats, beat)

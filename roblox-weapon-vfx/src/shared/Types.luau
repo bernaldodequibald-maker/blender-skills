@@ -111,6 +111,7 @@ export type PoseKey = {
 	pose: { [string]: Vector3 },
 	ease: string?, -- "InOut" (por defecto) | "Out" | "In" | "Linear" | "Hold"
 	cut: boolean?, -- lo marca Poser.resolve: salto de plano
+	made: boolean?, -- pose esculpida: ya trae su propia carga (ver UltKit)
 }
 
 export type Shot = {

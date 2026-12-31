@@ -15,18 +15,21 @@ local KICK, FIRST, STEP, POP, DROP = 1.35, 2.45, 0.27, 4.65, 5.45
 -- Puntos del rebote, en el espacio de la víctima (PS).
 local PATH = { V(7, 21, 4), V(-7, 25, -3), V(4, 28, 7), V(-8, 20, 6), V(8, 24, -4), V(-4, 29, -5), V(6, 19, 5) }
 
-local victim = {
-	{ t = 0, pose = Kit.IDLE },
-	{ t = KICK, pose = Kit.with(Kit.IDLE, { RA = V(40, 0, 14), LA = V(40, 0, -14), RT = V(4, 0, 0) }) },
-	{ t = KICK + 0.12, pose = Kit.with(Kit.HURT, { RT = V(40, 0, 0), PS = V(0, 3, 0) }), ease = "Out" },
-	{ t = FIRST - 0.15, pose = Kit.with(Kit.FLOAT, { RT = V(200, 90, 0), PS = V(0, 23, 0) }), ease = "Out" },
-} :: { any }
+local F, B, BL = Kit.F, Kit.B, Kit.BL
+local FOE = V(0, 0, -6)
+local me, foe = Kit.actor(), Kit.actor(true)
+Kit.act(foe, 0, FOE, Kit.IDLE)
+Kit.act(foe, 0.6, FOE, F.GUARD, "Out")
+Kit.reel(foe, KICK, F.SNAP, FOE + V(0, 1.6, -0.2))
+Kit.act(foe, KICK + 0.35, FOE + V(0, 12, 0), F.THROWN, "Linear", { spin = V(80, 40, 0) })
+Kit.act(foe, FIRST - 0.15, FOE + V(0, 23, 0), F.LIMP, "Out", { spin = V(200, 90, 0) })
 local beats = {} :: { any }
 
 for i, spot in PATH do
 	local at = FIRST + (i - 1) * STEP
 	local last = if i == 1 then V(0, 23, 0) else PATH[i - 1]
-	table.insert(victim, { t = at, pose = Kit.with(Kit.FLOAT, { RT = V(200 + 130 * i, 90 + 170 * i, 40 * i), PS = spot }), ease = "In" })
+	local shape = ({ F.SNAP, F.FOLD, F.REEL, F.THROWN, F.REEL_L })[i % 5 + 1]
+	Kit.act(foe, at, V(-spot.X, spot.Y, -6 - spot.Z), shape, "In", { spin = V(200 + 130 * i, 90 + 170 * i, 40 * i) })
 	local tone = if i % 2 == 0 then MAGENTA else BLUE
 	-- La víctima mira al atacante: su +Z es -Z en la escena.
 	local here, before = V(-spot.X, spot.Y, -6 - spot.Z), V(-last.X, last.Y, -6 - last.Z)
@@ -40,15 +43,12 @@ for i, spot in PATH do
 	}) })
 end
 
-for _, key in {
-	{ t = POP, pose = Kit.with(Kit.FLOAT, { RT = V(1100, 1300, 330), PS = V(0, 25, 2) }), ease = "Out" },
-	{ t = DROP - 0.28, pose = Kit.with(Kit.FLOAT, { RT = V(1130, 1420, 360), PS = V(0, 27, 2) }), ease = "Out" },
-	{ t = DROP, pose = Kit.with(Kit.FLAT, { RT = V(1168, 1440, 360), PS = V(0, -2.4, 2) }), ease = "In" },
-	{ t = 7.2, pose = Kit.with(Kit.FLAT, { RT = V(1168, 1440, 360), PS = V(0, -2.4, 2) }), ease = "Linear" },
-	{ t = 7.75, pose = Kit.with(Kit.IDLE, { RT = V(1080, 1440, 360) }) },
-} do
-	table.insert(victim, key)
-end
+Kit.act(foe, POP, V(0, 25, -8), F.SNAP, "Out", { spin = V(1100, 1300, 330) })
+Kit.act(foe, DROP - 0.28, V(0, 27, -8), F.LIMP, "Out", { spin = V(1100, 1420, 360) })
+Kit.act(foe, DROP, V(0, 0, -8), F.FLAT, "In", { spin = V(1080, 1440, 360) })
+Kit.act(foe, 7.1, V(0, 0, -8), F.FLAT, "Linear")
+Kit.act(foe, 7.42, V(0, 0, -7), F.KNEEL, "InOut")
+Kit.rest(foe, 7.76)
 
 for _, beat in {
 	{ at = 0.25, pos = V(0, 0, -3), camera = { shake = 0.3, roughness = 7 }, layers = {
@@ -113,19 +113,43 @@ for _, beat in {
 	table.insert(beats, beat)
 end
 
--- El atacante salta de rebote en rebote: llega antes, pega y sale hacia el siguiente.
-local chase = Kit.actor()
-do
-	local moves = { Kit.THROUGH, Kit.KICK, Kit.CUT, Kit.PUNCH }
-	Kit.go(chase, FIRST - 0.3, V(0, 0, -1), Kit.with(Kit.SUMO, { RT = V(-20, 360, 0), RA = V(-50, 0, 40), LA = V(-50, 0, -40), HD = V(60, 0, 0) }), "InOut")
+Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
+-- Se cierra sobre el pecho y se abre de golpe: los cristales suben con él.
+Kit.act(me, 0.24, V(0, 0, 0), Kit.mix(B.BURST.load, B.BURST.hit, 0.1), "Out")
+Kit.act(me, 0.36, V(0, 0, 0), B.BURST.load, "Linear")
+Kit.act(me, 0.46, V(0, 0, 0), B.BURST.hit, "In")
+Kit.act(me, 0.54, V(0, 0, 0), B.BURST.follow, "Out")
+Kit.act(me, 0.94, V(0, 0, 0), Kit.mix(B.BURST.follow, F.TAUNT, 0.25), "InOut")
+-- Gancho que lo levanta del suelo; sube con él y cae a tres apoyos.
+Kit.blow(me, KICK, B.UPPER, V(0, 0, -1.6), V(0, 0, -3), { ready = 1.12, past = V(0, 1.4, -3) })
+Kit.act(me, KICK + 0.32, V(0, 4.6, -2.8), Kit.mix(B.UPPER.follow, F.HOVER, 0.4), "Out", { turn = 180 })
+Kit.act(me, KICK + 0.62, V(0, 0, -1.4), F.LANDING, "In", { turn = 180 })
+Kit.act(me, FIRST - 0.32, V(0, 0, -1), F.SQUAT, "InOut")
+do -- Persigue cada rebote y golpea donde estalla el cristal, cada vez con algo distinto.
+	local moves = { B.CLEAVE, B.BACKHAND, B.KICK, BL.PUNCH, B.PUNCH, B.BACKHAND, B.KICK }
 	for i, spot in PATH do
-		local foe = V(-spot.X, spot.Y, -6 - spot.Z)
-		local out = V(foe.X, 0, foe.Z + 7).Unit * 3.2
-		local pose = moves[(i - 1) % #moves + 1]
-		Kit.go(chase, FIRST + (i - 1) * STEP, foe + out + V(0, 0.4, 0), Kit.with(pose, { RT = pose.RT + V(0, 360, 0) }), "InOut", foe)
+		local at = FIRST + (i - 1) * STEP
+		local target = V(-spot.X, spot.Y, -6 - spot.Z)
+		local out = V(target.X, 0, target.Z + 7).Unit * 3.2 + V(0, 0.2, 0)
+		local from = me.spot
+		Kit.act(me, at - 0.1, from:Lerp(target + out, 0.72), moves[i].load, if i == 1 then "InOut" else "Linear", { face = target })
+		Kit.act(me, at + 0.01, target + out, moves[i].hit, "In")
+		Kit.act(me, at + 0.075, target + out * 0.85, moves[i].follow, "Out")
 	end
 end
-local TURNS = V(0, math.round(chase.yaw / 360) * 360, 0)
+-- Se eleva sobre él, se arquea y baja con el golpe final.
+me.yaw = math.round(me.yaw / 360) * 360
+Kit.act(me, POP - 0.02, V(0, 27, 0), Kit.mix(B.PLUNGE.load, F.HOVER, 0.35), "Out")
+Kit.act(me, DROP - 0.17, V(0, 30.5, -0.6), B.PLUNGE.load, "Linear")
+Kit.act(me, DROP, V(0, 0, -3.6), B.PLUNGE.hit, "In")
+Kit.act(me, DROP + 0.07, V(0, 0, -3.6), B.PLUNGE.follow, "Out")
+-- Voltereta hacia atrás: sale antes de que lo cierre el cristal.
+Kit.act(me, DROP + 0.32, V(0, 6, 3.4), F.TUCK, "Out", { spin = V(180, 0, 0) })
+Kit.act(me, DROP + 0.62, V(0, 0, 9), F.LANDING, "In", { spin = V(360, 0, 0) })
+Kit.act(me, DROP + 0.85, V(0, 0, 11), F.SKID, "Out")
+Kit.act(me, 6.65, V(0, 0, 11), Kit.mix(F.SKID, F.KNEEL, 0.35), "Linear")
+Kit.act(me, 7.08, V(0, 0, 8), F.VICTORY, "InOut")
+Kit.rest(me, 7.7)
 
 local hits = { { at = KICK, damage = 5 } }
 for i = 1, #PATH do
@@ -138,31 +162,8 @@ return {
 	displayName = "Rebote Prismático",
 	dur = 7.8,
 	hits = hits,
-	attacker = Beats.join({
-		{ t = 0, pose = Kit.IDLE },
-		-- Cruza los brazos, abajo, y los abre de golpe.
-		{ t = 0.3, pose = Kit.with(Kit.SUMO, { RA = V(60, 0, -40), LA = V(60, 0, 40), RE = V(100, 0, 0), LE = V(100, 0, 0) }), ease = "Out" },
-		{ t = 0.5, pose = Kit.with(Kit.ROAR, { RA = V(34, 0, 96), LA = V(34, 0, -96), RE = V(22, 0, 0), LE = V(22, 0, 0) }), ease = "Out" },
-		{ t = 1.0, pose = Kit.with(Kit.ROAR, { RA = V(46, 0, 102), LA = V(46, 0, -102), RE = V(44, 0, 0), LE = V(44, 0, 0), WS = V(38, 0, 0) }), ease = "Linear" },
-		{ t = KICK - 0.14, pose = Kit.with(Kit.WIND, { RT = V(-34, -46, 0), RA = V(-46, 0, 26), RE = V(98, 0, 0), PS = V(0, 0, -1) }), ease = "InOut" },
-		-- Gancho que lo levanta del suelo.
-		{ t = KICK + 0.04, pose = Kit.with(Kit.UPPER, { RT = V(18, 26, 0), WS = V(30, 30, 0), PS = V(0, 0.8, -3) }), ease = "In" },
-		{ t = KICK + 0.3, pose = Kit.with(Kit.UPPER, { RT = V(20, 200, 0), WS = V(32, 20, 0), PS = V(0, 4.6, -2.8) }), ease = "Out" },
-		{ t = KICK + 0.62, pose = Kit.with(Kit.LAND, { RT = V(-22, 360, 0), PS = V(0, 0, -1.4) }), ease = "In" },
-	}, chase.keys, {
-		-- Se eleva sobre él y baja con el golpe final.
-		{ t = POP, pose = Kit.with(Kit.HEAVE, { YW = TURNS, RT = V(-10, 360, 0), HD = V(30, 0, 0), PS = V(0, 27, 0) }), ease = "Out" },
-		{ t = DROP - 0.16, pose = Kit.with(Kit.HEAVE, { YW = TURNS, RT = V(6, 360, 0), WS = V(36, 0, 0), PS = V(0, 30, -1) }), ease = "Linear" },
-		{ t = DROP, pose = Kit.with(Kit.LAND, { YW = TURNS, RA = V(52, 0, 0), RW = V(-70, 0, 0), LA = V(46, 0, 10), LE = V(20, 0, 0), RT = V(-36, 360, 0), WS = V(-44, 0, 0), PS = V(0, 0, -2.6) }), ease = "In" },
-		-- Voltereta hacia atrás: sale antes de que lo cierre el cristal.
-		{ t = DROP + 0.3, pose = Kit.with(Kit.TUCK, { YW = TURNS, RT = V(170, 360, 0), PS = V(0, 6, 4) }), ease = "Out" },
-		{ t = DROP + 0.62, pose = Kit.with(Kit.LAND, { YW = TURNS, RT = V(334, 360, 0), PS = V(0, 0, 9.5) }), ease = "In" },
-		{ t = DROP + 0.8, pose = Kit.with(Kit.LAND, { YW = TURNS, RT = V(330, 360, 0), PS = V(0, 0, 11.5) }), ease = "Out" },
-		{ t = 6.7, pose = Kit.with(Kit.LAND, { YW = TURNS, RT = V(334, 360, 0), PS = V(0, 0, 11.5) }), ease = "Linear" },
-		{ t = 7.1, pose = Kit.with(Kit.STAND, { YW = TURNS, RT = V(360, 360, 0), RA = V(-30, 0, 56), RW = V(-40, 0, 0), HD = V(4, 16, 0), PS = V(0, 0, 8) }), ease = "InOut" },
-		{ t = 7.7, pose = Kit.with(Kit.IDLE, { YW = TURNS, RT = V(360, 360, 0) }) },
-	}),
-	victim = victim,
+	attacker = me.keys,
+	victim = foe.keys,
 	shots = {
 		{ at = 0, from = V(12, 6, 15), to = V(7, 6, 17), look = V(0, 0.5, -3), fov = 66, fovTo = 60 },
 		{ at = KICK - 0.15, from = V(10, -1.4, 4), to = V(10.5, -1.6, 5.5), look = V(0, 2, -4), lookTo = "victim", fov = 68, fovTo = 60, roll = -6 },

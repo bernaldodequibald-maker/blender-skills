@@ -15,31 +15,36 @@ local ORANGE, PINK, GOLD, BLUE = hex("#ff9a3c"), hex("#ff5fd0"), hex("#ffe86b"),
 
 local me, foe = Kit.actor(), Kit.actor(true)
 local beats: { any } = {}
-Kit.go(me, 0, V(0, 0, 0), Kit.IDLE)
-Kit.go(me, 0.28, V(0, 0, 1.6), Kit.IAIDO, "Out")
-Kit.go(me, GO, V(0, 0, 1.9), Kit.with(Kit.IAIDO, { PS = V(0, -1.2, 0), HD = V(36, -30, 0) }), "Linear")
-Kit.go(foe, 0, FOE, Kit.IDLE)
-Kit.go(foe, GO, FOE, Kit.with(Kit.IDLE, { RA = V(34, 0, 12), RE = V(86, 0, 0), LA = V(38, 0, -12), LE = V(92, 0, 0), RL = V(26, 0, 8), RK = V(-34, 0, 0) }))
--- Pasa por debajo, casi tumbado, con la hoja arrastrada detrás.
-Kit.go(me, GO + 0.09, V(1.6, 0, -3), Kit.low(0), "In")
-Kit.go(me, GO + 0.17, V(2, 0, -8), Kit.low(1), "Linear")
-Kit.go(me, GO + 0.26, V(0.6, 0, -13), Kit.low(0), "Linear")
-Kit.go(me, SWIRL + 0.05, V(0, 0, -16), Kit.with(Kit.CUT, { PS = V(0, -1.1, 0) }), "Out", V(0, 0, -40))
+local F, B = Kit.F, Kit.B
+
+Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
+Kit.act(me, 0.26, V(0, 0, 1.6), Kit.mix(B.IAI.load, B.IAI.hit, 0.1), "Out")
+Kit.act(me, GO, V(0, 0, 2.1), B.IAI.load, "Linear")
+Kit.act(foe, 0, FOE, Kit.IDLE)
+Kit.act(foe, 0.4, FOE, F.GUARD, "Out")
+-- Pasa por debajo, casi tumbado: el tajo sale al cruzarla y el cuerpo sigue de largo.
+Kit.act(me, GO + 0.08, V(1.6, 0, -2.6), F.SPRINT, "In")
+Kit.act(me, GO + 0.17, V(2, 0, -8), B.IAI.hit, "Linear")
+Kit.act(me, GO + 0.26, V(0.8, 0, -13), Kit.mix(B.IAI.hit, B.IAI.follow, 0.7), "Linear")
+Kit.act(me, SWIRL + 0.06, V(0, 0, -16), B.IAI.follow, "Out", { face = V(0, 0, -40) })
 -- De espaldas, bajo, mientras los tajos la envuelven.
-Kit.go(me, 1.6, V(0, 0, -16.8), Kit.with(Kit.CUT, { RA = V(52, 0, 74), RW = V(-30, 0, 0), HD = V(6, 50, 0), PS = V(0, -1, 0) }), "Linear")
-Kit.go(foe, GO + 0.14, FOE, Kit.GUT, "Linear")
+Kit.act(me, 1.2, V(0, 0, -16.6), Kit.mix(B.IAI.follow, B.IAI.hit, 0.22), "InOut")
+Kit.act(me, 1.62, V(0, 0, -16.8), B.IAI.follow, "InOut")
+Kit.reel(foe, GO + 0.13, F.FOLD, FOE + V(0, 0, 0))
 local hits: { any } = { { at = GO + 0.15, damage = 3 } }
 for i = 1, 8 do
 	local s = if i % 2 == 0 then 1 else -1
-	Kit.go(foe, SWIRL + 0.115 * i, FOE + V(0.5 * s, 0.25 * i, 0), Kit.with(if i % 2 == 0 then Kit.HURT else Kit.GUT, { RT = V(6 * s, 26 * s, 12 * s) }), "Out")
+	local shape = ({ Kit.mix(F.REEL, F.SNAP, 0.35), F.SNAP, Kit.mix(F.REEL_L, F.SNAP, 0.35), F.FOLD })[i % 4 + 1]
+	Kit.act(foe, SWIRL + 0.115 * i + 0.02, FOE + V(0.5 * s, 0.25 * i, 0), shape, "Out", { spin = V(0, 0, 8 * s) })
 	table.insert(hits, { at = SWIRL + 0.115 * i, damage = 1 })
 end
 -- Vuelve girando por el aire y la parte en diagonal.
-Kit.go(me, LEAP - 0.1, V(0, 0, -16.5), Kit.with(Kit.READY, { RA = V(-50, 0, 40), RE = V(60, 0, 0) }), "InOut", FOE)
-Kit.go(me, LEAP + 0.14, V(1, 5.5, -12), Kit.with(Kit.CLING, { RA = V(178, 0, 24), RE = V(70, 0, 0), RT = V(-10, 200, 0) }), "Out", FOE)
-Kit.go(me, LEAP + 0.3, V(0.8, 1.4, -9), Kit.with(Kit.CUT, { RA = V(40, 0, -34), RW = V(-20, 0, 0), WS = V(-34, 34, 0), RT = V(-24, 360, 0) }), "In")
-Kit.go(foe, LEAP + 0.24, FOE + V(0, 2.2, 0), Kit.with(Kit.HURT, { RT = V(20, 0, 0) }), "Linear")
-Kit.go(foe, LEAP + 0.4, FOE + V(0, 1.2, 1), Kit.with(Kit.GUT, { RT = V(-30, 0, 18) }), "Out")
+Kit.act(me, LEAP - 0.06, V(0, 0, -16.5), F.SQUAT, "InOut", { face = FOE })
+Kit.act(me, LEAP + 0.16, V(1, 5.5, -12.4), B.PLUNGE.load, "Out", { face = FOE, turn = 360 })
+Kit.act(me, LEAP + 0.3, V(0.8, 1.4, -9), B.PLUNGE.hit, "In")
+Kit.act(me, LEAP + 0.36, V(0.6, 1, -8.6), B.CLEAVE.load, "Out")
+Kit.reel(foe, LEAP + 0.27, F.SNAP, FOE + V(0, 2.2, 0), { spin = V(10, 0, 0), moving = true })
+Kit.act(foe, LEAP + 0.36, FOE + V(0, 1.6, 0.6), Kit.mix(F.SNAP, F.FOLD, 0.4), "Out", { spin = V(0, 0, 0) })
 table.insert(hits, { at = LEAP + 0.29, damage = 4 })
 -- Cuatro cruces más, cada uno con su tajo.
 local STOPS = { V(9, 0, 3), V(-12, 1, -14), V(11, 3, -13), V(-1, 0, -1) }
@@ -47,11 +52,11 @@ local hops = {}
 for i, stop in STOPS do
 	local at = LEAP + 0.32 + 0.12 * i
 	local s = if i % 2 == 0 then 1 else -1
-	table.insert(hops, { at, stop, Kit.with(Kit.CUT, { RT = V(-20, 360, 20 * s) }) })
-	Kit.go(foe, at - 0.02, FOE + V(1.1 * s, 1.4 + 0.25 * i, 0), Kit.with(if s > 0 then Kit.HURT else Kit.GUT, { RT = V(12 * s, 34 * s, 16 * s) }), "Out")
+	table.insert(hops, { at, stop, if s > 0 then B.BACKHAND else B.CLEAVE })
+	Kit.act(foe, at, FOE + V(1.1 * s, 1.4 + 0.25 * i, 0), Kit.mix(if s > 0 then F.REEL else F.REEL_L, F.SNAP, 0.4), "Out", { spin = V(6 * s, 8 * s, 10 * s) })
 	table.insert(hits, { at = at - 0.05, damage = 1 })
 end
-for _, beat in Kit.rush(me, hops, function(from, to, i)
+for _, beat in Kit.cross(me, hops, function(from, to, i)
 	local s = if i % 2 == 0 then 1 else -1
 	return { pos = "victim", camera = { shake = 0.5, roughness = 16, hitstop = 0.02 }, layers = Beats.join(Beats.burst(WHITE, TEAL, 8 + i), {
 		Kit.slash(from + (from - to) * 0.3, to + (to - from) * 0.3, WHITE, ({ TEAL, BLUE })[i % 2 + 1], 1.5, 0.5, { arc = 5 * s, hairs = 4 }),
@@ -62,19 +67,24 @@ end) do
 	table.insert(beats, beat)
 end
 -- Congelados: de pie, piernas abiertas, envaina despacio.
-Kit.go(me, FREEZE, V(0, 0, 1.5), Kit.with(Kit.CUT, { RT = V(-8, 360, 0), RA = V(60, 0, 78), PS = V(0, -0.6, 0) }), "Out", V(0, 0, 30))
-Kit.go(me, SNAP - 0.35, V(0, 0, 2), Kit.with(Kit.IAIDO, { RT = V(-4, 360, 0), RA = V(44, 0, -20), RE = V(96, 0, 0), WS = V(-10, 20, 0), HD = V(-16, -10, 0), PS = V(0, -0.6, 0) }), "InOut")
-Kit.go(me, SNAP, V(0, 0, 2), Kit.with(Kit.IAIDO, { RT = V(-8, 360, 0), HD = V(-22, -10, 0), PS = V(0, -0.8, 0) }), "In")
-Kit.go(me, 5.4, V(0, 0, 2), Kit.with(Kit.STAND, { RT = V(0, 360, 0), HD = V(-14, 30, 0) }))
-Kit.go(me, 5.9, V(0, 0, 2), Kit.with(Kit.STAND, { RT = V(0, 360, 0) }), "Linear")
-Kit.home(me, 6.5, Kit.with(Kit.IDLE, { RT = V(0, 360, 0) }))
-Kit.go(foe, FREEZE, FOE + V(0, 2.4, 0), Kit.with(Kit.FLOAT, { RT = V(24, 40, 14) }), "Out")
-Kit.go(foe, SNAP, FOE + V(0, 2.7, 0), Kit.with(Kit.FLOAT, { RT = V(28, 46, 16) }), "Linear")
-Kit.go(foe, SNAP + 0.12, FOE + V(0, 4, 0), Kit.with(Kit.HURT, { RT = V(50, 60, 0) }), "Out")
-Kit.go(foe, SNAP + 0.8, FOE + V(0, 13, -4), Kit.with(Kit.FLOAT, { RT = V(380, 200, 0) }), "Out")
-Kit.go(foe, SNAP + 1.45, FOE + V(0, 0, -3), Kit.with(Kit.FLAT, { RT = V(448, 360, 0) }), "In")
-Kit.go(foe, 6.1, FOE + V(0, 0, -2), Kit.with(Kit.FLAT, { RT = V(448, 360, 0) }), "Linear")
-Kit.home(foe, 6.7, Kit.with(Kit.IDLE, { RT = V(360, 360, 0) }))
+Kit.act(me, FREEZE, V(0, 0, 1.5), B.IAI.follow, "Out", { face = V(0, 0, 30) })
+Kit.act(me, FREEZE + 0.34, V(0, 0, 1.8), Kit.mix(B.IAI.follow, F.VICTORY, 0.4), "InOut")
+Kit.act(me, SNAP - 0.4, V(0, 0, 2), Kit.mix(F.SHEATHE, F.VICTORY, 0.14), "InOut")
+Kit.act(me, SNAP - 0.06, V(0, 0, 2), Kit.mix(F.VICTORY, F.SHEATHE, 0.95), "Linear")
+Kit.act(me, SNAP + 0.02, V(0, 0, 2), Kit.mix(F.VICTORY, F.SHEATHE, 1.14), "In") -- clic
+Kit.act(me, SNAP + 0.4, V(0, 0, 2), F.SHEATHE, "InOut")
+Kit.act(me, 5.3, V(0, 0, 2), Kit.with(F.TAUNT, { HD = V(4, 34, 0) }), "InOut")
+Kit.act(me, 5.85, V(0, 0, 2), F.TAUNT, "InOut")
+Kit.rest(me, 6.5)
+Kit.act(foe, FREEZE, FOE + V(0, 2.4, 0), F.LIMP, "Out", { spin = V(0, 30, 10) })
+Kit.act(foe, SNAP, FOE + V(0, 2.7, 0), Kit.mix(F.LIMP, F.SNAP, 0.15), "Linear", { spin = V(4, 36, 12) })
+Kit.reel(foe, SNAP + 0.02, F.SNAP, FOE + V(0, 3.6, 0), { spin = V(20, 40, 0), moving = true })
+Kit.act(foe, SNAP + 0.45, FOE + V(0, 11, -2.6), F.THROWN, "Out", { spin = V(190, 120, 0) })
+Kit.act(foe, SNAP + 0.85, FOE + V(0, 13, -4), F.LIMP, "Out", { spin = V(330, 220, 0) })
+Kit.act(foe, SNAP + 1.45, FOE + V(0, 0, -3), F.FLAT, "In", { spin = V(360, 360, 0) })
+Kit.act(foe, 6.05, FOE + V(0, 0, -2), F.FLAT, "Linear")
+Kit.act(foe, 6.36, FOE + V(0, 0, -1), F.KNEEL, "InOut")
+Kit.rest(foe, 6.74)
 table.insert(hits, { at = SNAP + 0.03, damage = 32 })
 
 -- Los cortes que "se ven tarde": medias lunas y rectas a la vez, desde todos los lados.

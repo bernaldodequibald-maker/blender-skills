@@ -32,63 +32,75 @@ end
 
 local me, foe = Kit.actor(), Kit.actor(true)
 local beats = {} :: { any }
-Kit.go(me, 0, V(0, 0, 0), Kit.IDLE)
-Kit.go(me, 0.3, V(0, 0, 1), Kit.READY, "Out")
-Kit.go(me, GO, V(0, 0, 1.2), Kit.with(Kit.READY, { PS = V(0, -1.2, 0) }), "Linear")
-Kit.go(foe, 0, FOE, Kit.IDLE)
-Kit.go(foe, GO, FOE, Kit.with(Kit.IDLE, { RA = V(40, 0, 10), LA = V(40, 0, -10) }))
+local F, B = Kit.F, Kit.B
+
+Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
+Kit.act(me, 0.24, V(0, 0, 0.8), Kit.mix(F.SPRINT, F.STANCE, 0.15), "Out")
+Kit.act(me, GO, V(0, 0, 1.3), Kit.mix(F.SPRINT, F.SQUAT, 0.45), "Linear")
+Kit.act(foe, 0, FOE, Kit.IDLE)
+Kit.act(foe, 0.45, FOE, F.GUARD, "Out")
 
 local hits = {}
 -- Primer zigzag a ras de suelo.
 local hops = {}
 for i, stop in { V(10, 0, -14), V(-13, 0, -8), V(9, 0, 2), V(-7, 0, -17), V(13, 0, -7), V(-3, 0, -1) } do
 	local at = GO + 0.19 * i
-	table.insert(hops, { at, stop, if i % 2 == 0 then Kit.KICK else Kit.low(i) })
+	table.insert(hops, { at, stop, ({ B.CLEAVE, B.BACKHAND, B.KICK })[i % 3 + 1] })
 	local s = if i % 2 == 0 then 1 else -1
-	Kit.go(foe, at - 0.03, FOE + V(1.1 * s, 0.3, 0), Kit.with(if s > 0 then Kit.HURT else Kit.GUT, { RT = V(6 * s, 40 * s, 14 * s) }), "Out")
+	Kit.act(foe, at - 0.02, FOE + V(1.1 * s, 0.3, 0), if i % 3 == 0 then F.FOLD elseif s > 0 then F.REEL else F.REEL_L, "Out", { spin = V(0, 22 * s, 8 * s) })
 	table.insert(hits, { at = at - 0.06, damage = 1 })
 end
-for _, beat in Kit.rush(me, hops, dash) do
+for _, beat in Kit.cross(me, hops, dash) do
 	table.insert(beats, beat)
 end
-Kit.go(me, KICK, V(0, 0.2, -4), Kit.with(Kit.KICK, { RL = V(116, 0, 4), LL = V(-16, 0, -8), LK = V(-8, 0, 0), RT = V(34, 0, 0) }), "In", FOE)
-Kit.go(foe, KICK, FOE, Kit.HURT, "Linear")
-Kit.go(foe, HUSH, V(0, 24, -8), Kit.with(Kit.FLOAT, { RT = V(300, 0, 0) }), "Out")
-Kit.go(foe, DROP + 0.12, V(0, 25, -8), Kit.with(Kit.FLOAT, { RT = V(390, 0, 0) }), "Linear")
-Kit.go(foe, CRASH, V(0, 0, -12), Kit.with(Kit.FLAT, { RT = V(448, 0, 0) }), "In")
+Kit.act(me, KICK - 0.08, V(0, 0, -3.4), B.SWEEP.load, "Out", { face = FOE })
+Kit.act(me, KICK + 0.015, V(0, 0, -4), B.SWEEP.hit, "In")
+Kit.act(me, KICK + 0.09, V(0, 0.6, -4), B.SWEEP.follow, "Out")
+Kit.reel(foe, KICK, F.SNAP, FOE + V(0, 1.4, 0), { spin = V(0, 0, 0), moving = true })
+Kit.act(foe, HUSH, V(0, 24, -8), F.THROWN, "Out", { spin = V(280, 0, 0) })
+Kit.act(foe, DROP + 0.12, V(0, 25, -8), F.LIMP, "Linear", { spin = V(360, 0, 0) })
+Kit.act(foe, CRASH, V(0, 0, -12), F.FLAT, "In")
 table.insert(hits, { at = KICK, damage = 5 })
 
 -- Silencio: suspendido en el cielo, luego cae en diagonal con el talón por delante.
-Kit.go(me, HUSH, HIGH, Kit.with(Kit.CLING, { RT = V(-372, 0, 0), HD = V(20, 0, 0) }), "Out", V(0, 20, -8))
-Kit.go(me, DROP, HIGH + V(-1, 1.5, 1), Kit.with(Kit.KICK, { RT = V(-350, 0, 0) }), "Linear")
-Kit.go(me, CRASH, V(0, 1.5, -10), Kit.with(Kit.KICK, { RT = V(-320, 0, 0) }), "In")
-Kit.go(me, CRASH + 0.35, V(3, 0, -2), Kit.with(Kit.CROUCH, { RT = V(-388, 0, 0) }), "Out")
-Kit.go(me, AGAIN, V(3, 0, -2), Kit.with(Kit.READY, { RT = V(-408, 0, 0) }))
+Kit.act(me, HUSH, HIGH, F.TUCK, "Out", { face = V(0, 20, -8), spin = V(-360, 0, 0) })
+Kit.act(me, HUSH + 0.22, HIGH + V(0, 1, 0), F.HOVER, "Out")
+Kit.act(me, DROP - 0.02, HIGH + V(-1, 1.5, 1), B.KICK.load, "InOut", { spin = V(-352, 0, 0) })
+Kit.act(me, DROP + 0.09, HIGH:Lerp(V(0, 1.5, -10), 0.22), F.DIVE, "In", { spin = V(-360, 0, 0) })
+Kit.act(me, CRASH, V(0, 1.5, -10), Kit.mix(F.DIVE, B.KICK.hit, 0.35), "Linear")
+Kit.act(me, CRASH + 0.32, V(3, 0, -2), F.LANDING, "Out")
+Kit.act(me, AGAIN, V(3, 0, -2), F.SQUAT, "InOut")
 table.insert(hits, { at = CRASH + 0.02, damage = 14 })
 
 -- Rebota y no la deja caer: segundo zigzag, ahora en el aire.
-Kit.go(foe, AGAIN, V(0, 9, -16), Kit.with(Kit.FLOAT, { RT = V(700, 0, 0) }), "Out")
+Kit.act(foe, AGAIN, V(0, 9, -16), F.LIMP, "Out", { spin = V(640, 0, 0) })
 local air = {}
 for i, stop in { V(12, 10, -22), V(-12, 14, -14), V(8, 7, -10), V(-9, 11, -26), V(0, 9, -8) } do
 	local at = AGAIN + 0.17 * i
-	table.insert(air, { at, stop, if i % 2 == 0 then Kit.KICK else Kit.CLING })
-	Kit.go(foe, at - 0.03, V(0, 10 + 0.3 * i, -17), Kit.with(Kit.HURT, { RT = V(700 + 70 * i, 90 * i, 0) }), "Out")
+	table.insert(air, { at, stop, ({ B.BACKHAND, B.CLEAVE, B.KICK })[i % 3 + 1] })
+	Kit.act(foe, at - 0.02, V(0, 10 + 0.3 * i, -17), ({ F.SNAP, F.REEL, F.FOLD, F.REEL_L })[i % 4 + 1], "Out", { spin = V(700 + 70 * i, 90 * i, 0) })
 	table.insert(hits, { at = at - 0.06, damage = 1 })
 end
-for _, beat in Kit.rush(me, air, dash) do
+for _, beat in Kit.cross(me, air, dash) do
 	table.insert(beats, beat)
 end
-Kit.go(me, LAST, V(0, 10.5, -14.6), Kit.with(Kit.KICK, { RT = V(20, 0, 0) }), "In", V(0, 10, -30))
-Kit.go(me, 5.7, V(0, 9, -13), Kit.with(Kit.FLOAT, { RT = V(-10, 0, 0) }), "Out")
-Kit.go(me, 6, V(0, 0, -10), Kit.CROUCH, "In")
-Kit.go(me, 6.7, V(0, 0, -10), Kit.with(Kit.STAND, { HD = V(4, 0, 0) }))
-Kit.home(me, 7.3)
-Kit.go(foe, LAST, V(0, 11, -17), Kit.with(Kit.HURT, { RT = V(1080, 360, 0) }), "Linear")
-Kit.go(foe, LAST + 0.5, V(0, 6, -75), Kit.with(Kit.FLOAT, { RT = V(1500, 360, 0) }), "Linear")
-Kit.go(foe, LAST + 0.6, V(0, 0, -82), Kit.with(Kit.FLAT, { RT = V(1528, 360, 0) }), "Linear")
-Kit.go(foe, 6.68, V(0, 0, -86), Kit.with(Kit.FLAT, { RT = V(1528, 360, 0) }), "Out")
-Kit.go(foe, 6.7, FOE, Kit.with(Kit.FLAT, { RT = V(1528, 360, 0) }), "Linear")
-Kit.home(foe, 7.4, Kit.with(Kit.IDLE, { RT = V(1440, 360, 0) }))
+Kit.act(me, LAST - 0.08, V(0, 10, -12), B.KICK.load, "Out", { face = V(0, 10, -30) })
+Kit.act(me, LAST + 0.015, V(0, 10.5, -14.4), B.KICK.hit, "In")
+Kit.act(me, LAST + 0.09, V(0, 10.6, -15), B.KICK.follow, "Out")
+Kit.act(me, 5.6, V(0, 9.4, -13), F.HOVER, "InOut", { spin = V(-360, 0, 0) })
+Kit.act(me, 5.96, V(0, 0, -10), F.LANDING, "In")
+Kit.act(me, 6.2, V(0, 0, -10), Kit.mix(F.LANDING, F.KNEEL, 0.4), "Out")
+Kit.act(me, 6.66, V(0, 0, -10), F.VICTORY, "InOut")
+Kit.act(me, 6.69, V(0, 0, 0), F.VICTORY, "Linear")
+Kit.rest(me, 7.3)
+Kit.act(foe, LAST, V(0, 11, -17), F.LIMP, "Linear", { spin = V(1080, 360, 0) })
+Kit.reel(foe, LAST, F.FOLD, V(0, 11, -20), { moving = true })
+Kit.act(foe, LAST + 0.5, V(0, 6, -75), F.THROWN, "Linear", { spin = V(1400, 360, 0) })
+Kit.act(foe, LAST + 0.6, V(0, 0, -82), F.FLAT, "Linear", { spin = V(1440, 360, 0) })
+Kit.act(foe, 6.68, V(0, 0, -86), F.FLAT, "Out")
+Kit.act(foe, 6.7, FOE, F.FLAT, "Linear")
+Kit.act(foe, 7.04, FOE, F.KNEEL, "InOut")
+Kit.rest(foe, 7.42)
 table.insert(hits, { at = LAST + 0.02, damage = 18 })
 
 local rays = {}

@@ -30,60 +30,69 @@ end
 local me, foe = Kit.actor(), Kit.actor(true)
 local beats = {}
 -- Avanza un paso, brazo izquierdo abierto y la brasa latiendo en la mano derecha.
-local HEART = Kit.with(Kit.STAND, { RA = V(48, 0, -30), RE = V(98, 0, 0), RW = V(16, 0, 0), LA = V(8, 0, -84), LE = V(12, 0, 0), LW = V(24, 0, 0), RL = V(20, 0, 8), RK = V(-16, 0, 0), LL = V(-18, 0, -8), WS = V(-10, 0, 0), HD = V(-30, 0, 0) })
-Kit.go(me, 0, V(0, 0, 0), Kit.IDLE)
-Kit.go(me, 0.3, V(0, 0, -0.4), HEART, "Out")
-Kit.go(me, 0.55, V(0, 0, -0.4), Kit.with(HEART, { RA = V(52, 0, -30), WS = V(-16, 0, 0) }), "Linear")
-Kit.go(me, 0.85, V(0, 0, -0.4), Kit.with(HEART, { RA = V(56, 0, -34), RE = V(108, 0, 0), WS = V(-22, 0, 0), HD = V(-34, 0, 0) }), "Linear")
--- La aprieta cruzando el brazo y echa el puño atrás, muy abierto de piernas.
-Kit.go(me, 1, V(0, 0, 0), Kit.with(Kit.CROUCH, { RA = V(74, 0, -58), RE = V(84, 0, 0), LA = V(-30, 0, -40), RL = V(56, 0, 22), RK = V(-64, 0, 0), LL = V(-26, 0, -22), LK = V(-30, 0, 0), WS = V(-20, 34, 0), PS = V(0, -0.7, 0) }), "Out")
-Kit.go(me, GO, V(0, 0, 0.9), Kit.with(Kit.COCK, { WS = V(-14, -56, 0), PS = V(0, -0.9, 0) }), "InOut")
-Kit.go(me, GO + 0.12, V(0, 0, -4), Kit.PUNCH, "In")
--- Arrolla a la víctima 32 studs, a zancadas.
-Kit.go(foe, 0, V(0, 0, -6), Kit.IDLE)
-Kit.go(foe, GO + 0.1, V(0, 0, -6), Kit.with(Kit.IDLE, { RA = V(44, 0, 8), RE = V(92, 0, 0), LA = V(48, 0, -8), LE = V(96, 0, 0) }))
+local F, B, BL = Kit.F, Kit.B, Kit.BL
+local FOE = V(0, 0, -6)
+Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
+Kit.act(me, 0.3, V(0, 0, -0.4), F.EMBER, "Out")
+Kit.act(me, 0.82, V(0, 0, -0.4), Kit.mix(F.EMBER, F.HOLD, 0.2), "Linear")
+-- La aprieta y echa el puño atrás, muy abierto de piernas.
+Kit.act(me, 1, V(0, 0, 0.2), Kit.mix(B.PUNCH.load, B.PUNCH.hit, 0.14), "Out")
+Kit.act(me, GO + 0.02, V(0, 0, 0.9), B.PUNCH.load, "Linear")
+Kit.act(me, GO + 0.125, V(0, 0, -2.2), B.PUNCH.hit, "In")
+-- Arrolla a la víctima 32 studs, a zancadas, con la palma en la cara.
+Kit.act(foe, 0, FOE, Kit.IDLE)
+Kit.act(foe, 0.7, FOE, F.STANCE)
+Kit.act(foe, GO + 0.02, FOE, F.GUARD, "Out")
+Kit.reel(foe, GO + 0.12, F.SNAP, FOE + V(0, 0.8, -0.6))
 for i = 1, 8 do
 	local z = -4 - 32 * (i / 8) ^ 1.15
-	Kit.go(me, GO + 0.12 + 0.115 * i, V(0, 0.2, z), Kit.with(Kit.low(i), { RA = V(124, 0, 10), RE = V(4, 0, 0), RW = V(0, 0, 0) }), "Linear")
-	Kit.go(foe, GO + 0.12 + 0.115 * i, V(0, 0.8 + 0.4 * (i % 2), z - 2.6), Kit.with(if i % 2 == 0 then Kit.GUT else Kit.HURT, { RT = V(34, 0, 10 * (i % 2)) }), "Linear")
+	Kit.act(me, GO + 0.12 + 0.115 * i, V(0, 0.2, z), if i % 2 == 0 then F.SHOVE2 else F.SHOVE, "Linear")
+	Kit.act(foe, GO + 0.12 + 0.115 * i, V(0, 0.8 + 0.4 * (i % 2), z - 2.7), Kit.mix(F.SNAP, F.THROWN, if i % 2 == 0 then 0.75 else 0.45), "Linear", { spin = V(6, 0, if i % 2 == 0 then 6 else -6) })
 end
-Kit.go(me, WALL, V(0, 0, -38), Kit.with(Kit.COCK, { RA = V(-46, 0, 20), WS = V(-34, -40, 0), RL = V(70, 0, 10), RK = V(-96, 0, 0), PS = V(0, -1.2, 0) }), "Out")
-Kit.go(me, WALL + 0.12, V(0, 1, -39), Kit.UPPER, "In")
-Kit.go(foe, WALL + 0.08, V(0, 0.5, -41), Kit.HURT, "Linear")
-Kit.go(foe, LEAP + 0.25, V(0, 26, -42), Kit.with(Kit.FLOAT, { RT = V(300, 0, 0) }), "Out")
-Kit.go(me, LEAP, V(0, 0, -38), Kit.with(Kit.READY, { HD = V(60, 0, 0) }))
+Kit.act(me, WALL + 0.02, V(0, 0, -37.6), B.UPPER.load, "Out")
+Kit.act(me, WALL + 0.125, V(0, 0, -38.4), B.UPPER.hit, "In")
+Kit.act(me, WALL + 0.2, V(0, 0.8, -38.4), B.UPPER.follow, "Out")
+Kit.act(me, LEAP - 0.02, V(0, 0, -38), Kit.with(F.SQUAT, { HD = V(64, 0, 0) }), "InOut")
+Kit.reel(foe, WALL + 0.11, F.SNAP, V(0, 1.6, -41.2), { spin = V(10, 0, 0), moving = true })
+Kit.act(foe, LEAP + 0.24, V(0, 26, -42), F.THROWN, "Out", { spin = V(250, 0, 0) })
 
 -- Zigzag en el aire: la víctima sale despedida a cada golpe y él ya está allí.
 local AIR = { V(0, 28, -42), V(16, 34, -34), V(-15, 40, -46), V(12, 46, -50), V(0, 52, -38) }
 local hits = { { at = GO + 0.13, damage = 6 }, { at = WALL + 0.12, damage = 5 } }
-local hops = {}
 for i, spot in AIR do
 	local at = LEAP + 0.28 * i
-	table.insert(hops, { at, spot + V(0, 0, 2.4), ({ Kit.HOOK, Kit.PUNCH, Kit.KICK, Kit.UPPER, Kit.PUNCH })[i] })
-	Kit.go(foe, math.max(at, LEAP + 0.26 + 0.01 * i), spot, Kit.with(Kit.HURT, { RT = V(360 + 90 * i, 80 * i, 0) }), "Out")
+	local blow = ({ BL.PUNCH, B.PUNCH, B.KICK, B.UPPER, B.PUNCH })[i]
+	local from, to = me.spot, spot + V(0, 0, 2.9)
+	-- Sale disparado, carga ya frenando y conecta.
+	Kit.act(me, at - 0.17, from:Lerp(to, 0.45), if i == 1 then F.LAUNCH else F.DART, "InOut", { face = to + (to - from) })
+	Kit.act(me, at - 0.09, from:Lerp(to, 0.82), blow.load, "Linear", { face = spot })
+	Kit.act(me, at + 0.01, to, blow.hit, "In", { face = spot })
+	Kit.act(me, at + 0.07, to + V(0, 0, -0.3), blow.follow, "Out")
+	table.insert(beats, { at = at - 0.13, pos = to, layers = Beats.join({ Kit.slash(from, to, CORE, LAVA, 2.2, 0.45, { arc = 5, hairs = 6 }) }, { Kit.ghost(HOT), { kind = "Sound", sound = "SFX_Swing_Heavy", pitch = 1.2, volume = 0.7 } }) })
+	Kit.act(foe, math.max(at, LEAP + 0.26 + 0.01 * i) + 0.02, spot, ({ F.REEL, F.REEL_L, F.FOLD, F.SNAP, F.REEL })[i], "Out", { spin = V(360 + 90 * i, 80 * i, 0) })
 	table.insert(hits, { at = at, damage = 2 })
 	table.insert(beats, { at = at, pos = spot, camera = { shake = 0.6, roughness = 14, hitstop = 0.035 }, layers = boom(12 + i) })
 end
-for _, beat in Kit.rush(me, hops, function(from, to, _)
-	return { pos = to, layers = Beats.join({ Kit.slash(from, to, CORE, LAVA, 2.2, 0.45, { arc = 5, hairs = 6 }) }, { Kit.ghost(HOT), { kind = "Sound", sound = "SFX_Swing_Heavy", pitch = 1.2, volume = 0.7 } }) }
-end) do
-	table.insert(beats, beat)
-end
 local TOPSPOT = V(0, 52, -38)
 -- Brazos en cruz, se encoge y cae con el puño por delante.
-Kit.go(me, INK - 0.08, TOPSPOT + V(0, 4, 2.4), Kit.SPREAD, "Out", TOPSPOT + V(0, 0, -5))
-Kit.go(me, INK + 0.16, TOPSPOT + V(0, 5, 3), Kit.with(Kit.CLING, { RA = V(170, 0, 20), RE = V(96, 0, 0), RT = V(-10, 0, 0) }), "Out")
-Kit.go(foe, INK, TOPSPOT + V(0, 0, -1), Kit.with(Kit.FLOAT, { RT = V(810, 400, 0) }), "Linear")
-Kit.go(me, CRASH, V(0, 0.3, -34), Kit.with(Kit.PUNCH, { RT = V(-75, 0, 0) }), "In")
-Kit.go(foe, CRASH, V(0, 0, -37), Kit.with(Kit.FLAT, { RT = V(808, 360, 0) }), "In")
+Kit.act(me, INK - 0.04, TOPSPOT + V(0, 4, 2.4), F.HOVER, "Out", { face = TOPSPOT + V(0, 0, -5) })
+Kit.act(me, INK + 0.12, TOPSPOT + V(0, 5.4, 3), Kit.mix(B.CRUSH.load, B.CRUSH.hit, 0.1), "Out")
+Kit.act(me, INK + 0.21, TOPSPOT + V(0, 5.6, 3), B.CRUSH.load, "Linear")
+Kit.act(foe, INK, TOPSPOT + V(0, 0, -1), F.LIMP, "Linear", { spin = V(780, 380, 0) })
+Kit.act(me, CRASH, V(0, 0, -34.4), B.CRUSH.hit, "In")
+Kit.act(me, CRASH + 0.08, V(0, 0, -34.4), B.CRUSH.follow, "Out")
+Kit.act(foe, CRASH, V(0, 0, -37), F.FLAT, "In", { spin = V(720, 360, 0) })
 -- Atardecer: él de rodillas, ella tendida.
-Kit.go(me, DUSK, V(3, 0, -34), Kit.CROUCH, "Out", V(0, 0, -37))
-Kit.go(me, 7.1, V(3, 0, -34), Kit.with(Kit.CROUCH, { HD = V(-26, 0, 0), WS = V(-34, 0, 0), RA = V(50, 0, 6), RE = V(30, 0, 0) }), "Linear")
-Kit.go(me, 7.12, V(0, 0, 0), Kit.CROUCH, "Linear", V(0, 0, -6))
-Kit.home(me, 7.9)
-Kit.go(foe, 7.1, V(0, 0, -37), Kit.with(Kit.FLAT, { RT = V(808, 360, 0) }), "Linear")
-Kit.go(foe, 7.12, V(0, 0, -6), Kit.with(Kit.FLAT, { RT = V(808, 360, 0) }), "Linear")
-Kit.home(foe, 7.95, Kit.with(Kit.IDLE, { RT = V(720, 360, 0) }))
+Kit.act(me, DUSK, V(3, 0, -34), F.KNEEL, "InOut", { face = V(0, 0, -37) })
+Kit.act(me, 6.1, V(3, 0, -34), F.SPENT, "InOut")
+Kit.act(me, 7.1, V(3, 0, -34), Kit.mix(F.SPENT, F.KNEEL, 0.3), "Linear")
+Kit.act(me, 7.12, V(0, 0, 0), F.KNEEL, "Linear", { face = FOE })
+Kit.act(me, 7.5, V(0, 0, 0), F.STANCE, "InOut")
+Kit.rest(me, 7.9)
+Kit.act(foe, 7.1, V(0, 0, -37), F.FLAT, "Linear")
+Kit.act(foe, 7.12, FOE, F.FLAT, "Linear")
+Kit.act(foe, 7.52, FOE, F.KNEEL, "InOut")
+Kit.rest(foe, 7.95)
 table.insert(hits, { at = CRASH + 0.03, damage = 28 })
 
 for _, beat in {

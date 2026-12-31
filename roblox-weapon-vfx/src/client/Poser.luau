@@ -65,7 +65,7 @@ function Poser.rig(model: Model): Rig
 	return { joints = joints, floor = floor, moves = {}, wrist = nil, wristAt = 0 }
 end
 
-local SPIN = { PS = true, YW = true, GR = true } -- canales que no son articulaciones
+local SPIN = { PS = true, YW = true, GR = true, AB = true } -- canales que no son articulaciones
 local ANTICIPATION = 0.14
 
 -- Quien cae tendido rebota: un bote alto con los miembros sueltos y otro pequeño.
@@ -190,7 +190,7 @@ function Poser.resolve(keys: { Types.PoseKey }, snap: number?): { Types.PoseKey 
 		if not key.pose.GR then
 			pose.GR = Vector3.new(if (pose.PS or Vector3.zero).Y <= 0.3 then 1 else 0, 0, 0)
 		end
-		out[i] = { t = key.t, pose = pose, ease = key.ease }
+		out[i] = { t = key.t, pose = pose, ease = key.ease, made = key.made }
 		last = pose
 	end
 	out = bounce(out)
@@ -198,7 +198,7 @@ function Poser.resolve(keys: { Types.PoseKey }, snap: number?): { Types.PoseKey 
 		local a, b = out[i - 1], out[i]
 		local far = ((b.pose.PS or Vector3.zero) - (a.pose.PS or Vector3.zero)).Magnitude
 		b.cut = b.t - a.t <= 0.03 and far > 8 -- corte de cámara: nada de inercia
-		if b.cut or i == 2 or b.t - a.t > 0.24 or a.t - out[i - 2].t < 0.16 / quick then
+		if b.cut or b.made or i == 2 or b.t - a.t > 0.24 or a.t - out[i - 2].t < 0.16 / quick then
 			continue
 		end
 		local wound = table.clone(a.pose)
@@ -378,7 +378,7 @@ local function bottom(cf: CFrame, size: Vector3): number
 	return y - (math.abs(a) * size.X + math.abs(b) * size.Y + math.abs(c) * size.Z) / 2
 end
 
--- Punto más bajo de pies, piernas, tronco y cabeza con estas articulaciones.
+-- Punto más bajo de pies, piernas y tronco con estas articulaciones.
 local function lowest(rig: Rig, moves: { [string]: CFrame }): number
 	local least = math.huge
 	local function follow(parent: CFrame, chain: { string })
@@ -474,6 +474,14 @@ local function wield(chest: CFrame, shoulder: Joint, tip: Vector3, target: Vecto
 	local rest = tip - shoulder.c1.Position
 	local own = chest - chest.Position
 	return own:Inverse() * basis(arm, -blade) * basis(rest, Vector3.zAxis):Inverse()
+end
+
+-- Lo mismo para las poses que vienen en ángulos; todo en el espacio del pecho.
+local function bare(move: CFrame, blade: Vector3): CFrame
+	local rest = Vector3.new(0, -2, 0)
+	local want = move:VectorToWorldSpace(rest).Unit + Vector3.new(0, -0.35, 0)
+	local arm = want - blade * want:Dot(blade) * 0.8
+	return basis(arm, -blade) * basis(rest, Vector3.zAxis):Inverse()
 end
 
 -- Piernas: cada suela a su sitio. Devuelve cuánto se ha metido una rodilla en el suelo.
@@ -650,6 +658,8 @@ local function walk(rig: Rig, moves: Moves, feet: Feet, now: number, grounded: b
 			tip = ankle.c0.Position
 			wanted = last * tip
 			sole = bottom(place(last, ankle, moves[side .. "F"]), ankle.part.Size)
+		elseif hip.part then -- pierna rígida: inclinada, toca con el canto y el centro de la suela queda alto
+			sole = bottom(thigh, hip.part.Size)
 		end
 		local foot: Foot = (feet :: any)[side] or { spot = wanted, from = wanted, step = nil, time = 0, off = Vector3.zero };
 		(feet :: any)[side] = foot
@@ -672,7 +682,7 @@ local function walk(rig: Rig, moves: Moves, feet: Feet, now: number, grounded: b
 				local target = wanted + velocity * 0.05
 				local flat = foot.from:Lerp(target, ease)
 				local far = Vector3.new(target.X - foot.from.X, 0, target.Z - foot.from.Z).Magnitude
-				shown = Vector3.new(flat.X, wanted.Y + math.sin(s * math.pi) * math.min(0.14 + far * 0.16, 0.6), flat.Z)
+				shown = Vector3.new(flat.X, wanted.Y + math.sin(s * math.pi) * (if knee then math.min(0.14 + far * 0.16, 0.6) else math.min(0.4 + far * 0.2, 1)), flat.Z)
 				foot.spot = Vector3.new(shown.X, wanted.Y, shown.Z)
 				if s >= 1 then
 					foot.step = nil
@@ -705,11 +715,74 @@ local function walk(rig: Rig, moves: Moves, feet: Feet, now: number, grounded: b
 	end
 end
 
+-- Nada atraviesa el suelo: el brazo que se mete gira en el hombro hasta apoyarse y, si aún así
+-- queda algo debajo (cabeza, rodilla), sube el cuerpo entero. Es continuo: no da tirones.
+local SINK = 0.12 -- lo que se deja entrar: un apoyo exacto parece flotar
+
+local function clear(rig: Rig, moves: Moves)
+	local joints = rig.joints
+	local root: CFrame = moves.RT
+	local hips = place(CFrame.new(), joints.RT, root)
+	local chest = if joints.WS then place(hips, joints.WS :: Joint, moves.WS) else hips
+	local ground = rig.floor - SINK
+	local least = lowest(rig, moves)
+	local head = joints.HD :: Joint
+	if head and head.part then
+		least = math.min(least, bottom(place(chest, head, moves.HD), (head.part :: BasePart).Size))
+	end
+	for _, side in { "R", "L" } do
+		local shoulder: Joint? = joints[side .. "A"]
+		if not shoulder or not shoulder.part then
+			continue
+		end
+		local pivot = (chest * shoulder.c0).Position
+		local deep = ground
+		local elbow: Joint?, wrist: Joint? = joints[side .. "E"], joints[side .. "W"]
+		local palm: CFrame? = nil
+		if elbow and wrist then
+			palm = place(place(place(chest, shoulder, moves[side .. "A"]), elbow, moves[side .. "E"]), wrist, moves[side .. "W"])
+		end
+		for _ = 1, 4 do
+			local cf = place(chest, shoulder, moves[side .. "A"])
+			deep = bottom(cf, shoulder.part.Size)
+			local tip = (cf * CFrame.new(0, -shoulder.part.Size.Y / 2, 0)).Position
+			for _, channel in { side .. "E", side .. "W" } do
+				local joint: Joint? = joints[channel]
+				if joint and joint.part then
+					cf = place(cf, joint, moves[channel])
+					deep = math.min(deep, bottom(cf, joint.part.Size))
+					tip = cf.Position
+				end
+			end
+			if deep >= ground - 0.01 then
+				break
+			end
+			local from, to = tip - pivot, tip + Vector3.new(0, ground - deep, 0) - pivot
+			local axis = from:Cross(to)
+			if axis.Magnitude < 1e-3 then
+				break
+			end
+			local turn = CFrame.fromAxisAngle(axis.Unit, math.acos(math.clamp(from.Unit:Dot(to.Unit), -1, 1)))
+			local own = chest - chest.Position
+			moves[side .. "A"] = own:Inverse() * turn * own * moves[side .. "A"]
+			if palm and elbow then -- la mano no gira con el brazo: la hoja sigue apuntando a donde iba
+				local fore = place(place(chest, shoulder, moves[side .. "A"]), elbow, moves[side .. "E"])
+				moves[side .. "W"] = limit((fore - fore.Position):Inverse() * (palm - palm.Position), WRIST)
+			end
+		end
+		least = math.min(least, deep)
+	end
+	if least < ground then
+		moves.RT = CFrame.new(0, ground - least, 0) * root
+	end
+end
+
 -- weight mezcla con lo que haya puesto el Animator; legs, lo mismo solo para las piernas.
 -- from y fade funden desde las articulaciones de otra animación (rig.moves).
 function Poser.apply(rig: Rig, pose: Pose, weight: number?, legs: number?, smear: { [string]: number }?, from: Moves?, fade: number?, feet: Feet?, now: number?)
 	local joints = rig.joints
 	local moves: Moves = {}
+	local still: CFrame? = nil
 	for channel, joint in joints do
 		local r = pose[channel] or Vector3.zero
 		local move = CFrame.Angles(r.X * DEG, r.Y * DEG, r.Z * DEG)
@@ -723,15 +796,36 @@ function Poser.apply(rig: Rig, pose: Pose, weight: number?, legs: number?, smear
 		end
 		if channel == "RT" then
 			local waist: Vector3? = pose.WS
-			if pose.FR and not joints.WS and waist then -- R6 no tiene cintura: ese giro lo hace el tronco
+			if not joints.WS and waist then -- R6 no tiene cintura: ese giro lo hace el tronco
 				local ws: Vector3 = waist * (0.7 * DEG)
-				move *= CFrame.Angles(ws.X, ws.Y, ws.Z)
+				local bent = CFrame.Angles(ws.X, ws.Y, ws.Z)
+				if pose.FR then
+					move *= bent
+				elseif joint.part then -- gira sobre la cadera y las piernas se quedan donde estaban
+					local low = CFrame.new(0, -joint.part.Size.Y / 2, 0)
+					move *= low * bent * low:Inverse()
+					still = bent:Inverse()
+				end
 			end
 			-- YW gira el cuerpo entero antes de inclinarlo: sirve para correr en cualquier dirección.
 			-- El giro es sobre el centro del cuerpo; en R15 la articulación está en la cadera.
 			move = CFrame.new((pose.PS or Vector3.zero) - joint.pivot) * CFrame.Angles(0, (pose.YW or Vector3.zero).Y * DEG, 0) * move * CFrame.new(joint.pivot)
 		end
 		moves[channel] = move
+	end
+	local back = still
+	if back then
+		for _, channel in { "RL", "LL" } do
+			if moves[channel] then
+				moves[channel] = back * moves[channel]
+			end
+		end
+	end
+	local blade: Vector3? = pose.AB
+	if blade and moves.RA and not joints.RE and blade.Magnitude > 0.05 then
+		local arm = moves.RA :: CFrame
+		local open: CFrame = bare(arm, blade.Unit)
+		moves.RA = arm:Lerp(open, math.min(blade.Magnitude, 1))
 	end
 	local planted = pose.FR ~= nil and joints.RT ~= nil
 	if planted then
@@ -751,6 +845,7 @@ function Poser.apply(rig: Rig, pose: Pose, weight: number?, legs: number?, smear
 	end
 	if feet and now and joints.RT then
 		walk(rig, moves, feet, now, grip > 0.5, pose.PS or Vector3.zero)
+		clear(rig, moves)
 	end
 	for channel, joint in joints do
 		-- El Transform vive en los ejes de C0 (en R6 están girados): se cambia de base.
