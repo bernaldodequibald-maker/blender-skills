@@ -10,7 +10,7 @@ bloom son aproximados.*
 
 ## Probarlo
 
-1. Abre `dist/CombatVFX_Prueba.rbxl` y pulsa **Play**. Clic izquierdo = combo; los botones
+1. Abre `dist/CombatVFX_Prueba.rbxl` y pulsa **Play**. Clic izquierdo = combo (mantén para encadenar), Q = dash, F = bloqueo; los botones
    de arriba cambian arma y skin; hay tres muñecos delante.
 2. En **Game Settings > Security** activa **Allow Mesh / Image APIs**. Sin eso, en el juego
    publicado no se crean los arcos (Studio avisa en Output).
@@ -145,7 +145,7 @@ El movimiento de las ultis es código, sin animaciones subidas. `Poser` añade s
 - **pies en el suelo:** la altura se calcula cada cuadro para que ni floten ni se hundan;
 - **estirón** de brazos y piernas a mucha velocidad, **respiración** en las pausas y **rebote** al caer tendido.
 
-**Golpes normales (apagado).** Con `MotionController.enabled = true`, `Moves` calcula los 16 golpes a partir de `Weapons` (la mano sigue el mismo arco que el VFX) y las
+**Golpes normales.** `Moves` calcula los 16 golpes a partir de `Weapons` (la mano sigue el mismo arco que el VFX) y las
 reacciones de la víctima. `STYLE` decide cuánto gira, avanza y encoge el codo cada arma. Al caminar mandan
 las piernas de tu animación. Para que sea más o menos exagerado, toca `STYLE` y `SPRING`.
 
@@ -217,6 +217,20 @@ una textura o una fase, la skin se rechaza al arrancar con un aviso que dice qu�
 - `missing = "TX_..."`: capa de repuesto que solo sale si esa textura aún no tiene ID.
 - `frame`: `swing`, `impact`, `ground` o `root`.
 
+## Combo: tiempos y estados
+
+Todo sale de `Weapons` (`F` = un cuadro a 60 fps): `windup`, `active`, `recover`, `cancel` (desde cuándo se puede salir con dash o
+bloqueo), `stun`, `push` y `hitstop`. Si no pones `cancel`, `stun` o `push`, se deducen para que los cuatro golpes encadenen.
+
+- **Servidor** (`CombatService`, `Status`): cadencia, daño, aturdimiento, derribo, dash y bloqueo. Adelanta la hitbox lo que mide de
+  ping (0,1 s como mucho). Los tres atributos `Stunned`, `Blocking` y `Downed` los escribe él, y también `WalkSpeed` y los saltos
+  mientras duran: si tu juego cambia esa velocidad (sprint), hazlo cuando no esté en ninguno de ellos.
+- **Cliente** (`CombatInput`): dibuja el golpe y el impacto sin esperar al ping, con la misma caja que el servidor (`shared/Hitbox`).
+  Guarda una pulsación adelantada hasta 0,25 s. El hitstop retrasa el golpe siguiente.
+- **Bloqueo:** para los golpes 1 a 3 de frente; el remate rompe la guardia. **Derribado:** no recibe golpes normales hasta levantarse.
+
+Prueba con red simulada: `lune run tests/combo`. Vídeo de una partida: `lune run tests/film <carpeta> Acero Espada COMBO [CUERPO]`.
+
 ## Marcadores en tus animaciones
 
 `tools/combo_markers.luau` (barra de comandos de Studio) pone SFX, WindupEnd, HitboxOn, HitboxOff, CancelOpen y End en el
@@ -234,7 +248,7 @@ VFXBroadcaster.hit(player, stepIndex, seq, victims)   -- al confirmar el daño
 
 `seq` es el número que manda el cliente en `SwingRequest`. Con el `CombatService` incluido,
 conecta bloqueos e i-frames en `CombatService.CanDamage` y pon el atributo `Stunned` al
-personaje para impedir ataques. **Quien equipa es el servidor:**
+personaje para impedir ataques (`Status.stun(personaje, segundos)` lo hace por ti). **Quien equipa es el servidor:**
 `player:SetAttribute("WeaponId", "Hacha")` y `player:SetAttribute("SkinId", "Magma")`.
 
 ## Rendimiento

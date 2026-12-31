@@ -1,8 +1,9 @@
 --!strict
 -- Reproduce los golpes normales y las reacciones sobre el Animator, con entrada y salida
 -- suaves. Si un arma tiene IDs en Assets.Animations, manda tu animación y esto se aparta.
--- API: swing, react, freeze, stop
+-- API: swing, react, dash, guard, freeze, stop
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -15,8 +16,8 @@ local Moves = require(script.Parent.Moves)
 local Poser = require(script.Parent.Poser)
 
 local MotionController = {
-	-- Apagado: solo las ultis mueven el cuerpo. Ponlo a true para animar también los golpes normales.
-	enabled = false,
+	-- Con false, solo las ultis mueven el cuerpo.
+	enabled = true,
 }
 
 local RANGE = 160
@@ -33,12 +34,18 @@ type Play = {
 	weight: number,
 	legs: number,
 	shake: number,
+	guard: boolean, -- pose de bloqueo: dura hasta que se suelta
 }
 
 local playing: { [Model]: Play } = {}
 local rng = Random.new()
 
-local function start(model: Model, clip: Moves.Clip, elapsed: number, shake: number)
+-- El mismo ángulo, en la vuelta más cercana a `to`.
+local function near(angle: number, to: number): number
+	return angle - math.round((angle - to) / 360) * 360
+end
+
+local function start(model: Model, clip: Moves.Clip, elapsed: number, shake: number, guard: boolean?)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if not MotionController.enabled then
 		return
@@ -54,7 +61,12 @@ local function start(model: Model, clip: Moves.Clip, elapsed: number, shake: num
 	motion.at = nil
 	if old then -- encadena desde la pose actual en vez de volver a la guardia
 		local first = table.clone(clip.keys[1].pose)
+		local goal = clip.keys[math.min(2, #clip.keys)].pose
 		for channel, value in old.motion.now do
+			local to = goal[channel]
+			if to and channel ~= "PS" and channel ~= "GR" then -- por el camino corto, no dando la vuelta
+				value = Vector3.new(near(value.X, to.X), near(value.Y, to.Y), near(value.Z, to.Z))
+			end
 			first[channel] = value
 		end
 		local turned = (first.YW or Vector3.zero).Y -- una vuelta entera es la misma pose
@@ -74,6 +86,7 @@ local function start(model: Model, clip: Moves.Clip, elapsed: number, shake: num
 		weight = if old then old.weight else 0,
 		legs = if old then old.legs else 1,
 		shake = shake,
+		guard = guard == true,
 	}
 end
 
@@ -90,7 +103,39 @@ function MotionController.react(victim: Model, attacker: Model, weaponId: string
 		return
 	end
 	local away = mine.CFrame:VectorToObjectSpace(mine.Position - other.Position)
-	start(victim, Moves.react(away, if (index + order) % 2 == 0 then 1 else -1, step.finisher == true), 0, 0.14)
+	start(victim, Moves.react(away, if (index + order) % 2 == 0 then 1 else -1, step.finisher == true, step.stun), 0, 0.14)
+end
+
+function MotionController.dash(model: Model, direction: Vector3)
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") and direction.Magnitude > 0.1 then
+		start(model, Moves.dash(root.CFrame:VectorToObjectSpace(direction.Unit)), 0, 0)
+	end
+end
+
+-- El jugador local levanta la guardia al pulsar; la de los demás llega por el atributo.
+local predicted: { [Model]: boolean } = {}
+function MotionController.guard(model: Model?, on: boolean)
+	if model then
+		predicted[model] = if on then true else nil
+	end
+end
+
+local function guards()
+	for _, player in Players:GetPlayers() do
+		local model = player.Character
+		if not model then
+			continue
+		end
+		local wanted = predicted[model] or (player ~= Players.LocalPlayer and model:GetAttribute("Blocking") == true)
+		local play = playing[model]
+		if wanted and not (play and (play.guard or play.clock < play.dur)) then
+			start(model, Moves.Guard, 0, 0.1, true)
+		elseif play and play.guard and not wanted then
+			play.dur = math.min(play.dur, play.clock)
+			play.guard = false
+		end
+	end
 end
 
 function MotionController.freeze(model: Model, seconds: number)
@@ -123,6 +168,7 @@ function MotionController.count(): number
 end
 
 RunService.PreSimulation:Connect(function(dt: number)
+	guards()
 	for model, play in table.clone(playing) do
 		local frozen = play.left > 0
 		if frozen then

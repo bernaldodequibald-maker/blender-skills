@@ -12,13 +12,15 @@ local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
 local Assets = require(Shared:WaitForChild("Assets"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
 local Ultimates = require(Shared:WaitForChild("Ultimates"))
+local CombatInput = require(script.CombatInput)
 local UltimateController = require(script.UltimateController)
 local VFXController = require(script.VFXController)
 
 local Remotes = ReplicatedStorage:WaitForChild("CombatVFXRemotes")
-local SwingRequest = Remotes:WaitForChild("SwingRequest") :: RemoteEvent
 local SwingRejected = Remotes:WaitForChild("SwingRejected") :: RemoteEvent
 local SwingFX = Remotes:WaitForChild("SwingFX") :: UnreliableRemoteEvent
+local BlockFX = Remotes:WaitForChild("BlockFX") :: RemoteEvent
+local DashFX = Remotes:WaitForChild("DashFX") :: UnreliableRemoteEvent
 local UltimateRequest = Remotes:WaitForChild("UltimateRequest") :: RemoteEvent
 local SkillRequest = Remotes:WaitForChild("SkillRequest") :: RemoteEvent
 local UltimateFX = Remotes:WaitForChild("UltimateFX") :: RemoteEvent
@@ -28,59 +30,7 @@ local HitFXReliable = Remotes:WaitForChild("HitFXReliable") :: RemoteEvent
 
 local player = Players.LocalPlayer
 
-local step, seq = 0, 0
-local readyAt, lastAt = 0, -math.huge
-
-local function equipped(): (string, string)
-	return tostring(player:GetAttribute("WeaponId") or ""), tostring(player:GetAttribute("SkinId") or "")
-end
-
-local tracks: { [string]: AnimationTrack } = {}
-
-local function playAnimation(character: Model, weaponId: string, index: number)
-	local id = Assets.animation(weaponId, index)
-	local animator = character:FindFirstChildWhichIsA("Animator", true)
-	if not id or not animator then
-		return
-	end
-	local track = tracks[id]
-	if not track then
-		local animation = Instance.new("Animation")
-		animation.AnimationId = id
-		track = animator:LoadAnimation(animation)
-		track.Priority = Enum.AnimationPriority.Action
-		tracks[id] = track
-	end
-	track:Play(0.05)
-end
-
-local function attack()
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildWhichIsA("Humanoid")
-	local now = os.clock()
-	if not character or not humanoid or humanoid.Health <= 0 or now < readyAt or character:GetAttribute("Stunned") or character:GetAttribute("InUltimate") then
-		return
-	end
-	local weaponId, skinId = equipped()
-	local weapon = Weapons.get(weaponId)
-	step = if now - lastAt > weapon.comboReset then 1 else step % #weapon.steps + 1
-	local data = weapon.steps[step]
-	readyAt = now + data.windup + data.active + data.recover
-	lastAt = readyAt
-	seq += 1
-
-	SwingRequest:FireServer(seq)
-	playAnimation(character, weaponId, step)
-	VFXController.swing({ character = character, weaponId = weaponId, skinId = skinId, step = step, seq = seq })
-end
-
-ContextActionService:BindAction("CombatVFX_Attack", function(_, state: Enum.UserInputState)
-	if state == Enum.UserInputState.Begin then
-		attack()
-	end
-	return Enum.ContextActionResult.Pass
-end, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonX)
-ContextActionService:SetTitle("CombatVFX_Attack", "M1")
+CombatInput.start()
 
 -- G y H (o arriba y abajo en la cruceta). El servidor decide si hay carga y a quién alcanza.
 local function bindUltimate(name: string, slot: number, title: string, ...: Enum.KeyCode)
@@ -126,11 +76,15 @@ UltimateStop.OnClientEvent:Connect(function(attacker: Model?)
 	end
 end)
 
--- El servidor manda sobre el índice del combo.
-SwingRejected.OnClientEvent:Connect(function(serverStep: number)
-	step = serverStep
-	if player.Character then
-		VFXController.cancel(player.Character)
+SwingRejected.OnClientEvent:Connect(CombatInput.rejected)
+BlockFX.OnClientEvent:Connect(function(attacker: Model?, victim: Model?, index: number, hitSeq: number)
+	if attacker and victim then
+		VFXController.blocked(attacker, victim, index, hitSeq)
+	end
+end)
+DashFX.OnClientEvent:Connect(function(character: Model?, direction: Vector3)
+	if character then
+		VFXController.dash(character, direction)
 	end
 end)
 
@@ -150,7 +104,7 @@ end)
 local function onHit(character: Model?, weaponId: string, skinId: string, index: number, hitSeq: number, victims: { Model }, positions: { Vector3 })
 	if character then
 		if character == player.Character then
-			step = index -- si el combo se desfasó por latencia, aquí se corrige
+			CombatInput.landed(hitSeq, Weapons.get(weaponId).steps[index].hitstop)
 		end
 		VFXController.hit({
 			character = character,
@@ -165,11 +119,6 @@ local function onHit(character: Model?, weaponId: string, skinId: string, index:
 end
 HitFX.OnClientEvent:Connect(onHit)
 HitFXReliable.OnClientEvent:Connect(onHit)
-
-player.CharacterAdded:Connect(function()
-	table.clear(tracks)
-	step = 0
-end)
 
 -- PRECARGA: el equipamiento de todos, para que el primer golpe ajeno tampoco falle.
 local function prepareFor(other: Player)

@@ -9,7 +9,8 @@ local V3, CF = Env.roblox.Vector3, Env.roblox.CFrame
 
 local out, skinId, weaponId = process.args[1], process.args[2], process.args[3] or "Espada"
 local isUlt = weaponId == "ULTI"
-local bare = process.args[4] == "CUERPO"
+local bare = process.args[4] == "CUERPO" or process.args[5] == "CUERPO"
+local real = process.args[4] == "COMBO" -- partida de verdad: teclas, red de 80 ms, dash y bloqueo
 Env.rig = "R15"
 local me = Env.newPlayer("Yo", V3.new(0, 3, 0))
 local foe = Env.newPlayer("Rival", V3.new(0, 3, if isUlt then -6 else -5))
@@ -26,7 +27,14 @@ end
 for name, def in Env.require(Env.shared.Assets).Textures do
 	def.id = name
 end
-Env.require(Env.server.VFXBroadcaster)
+if real then
+	Env.ping, Env.wire = 0.08, function() return 0.04 end
+	Env.require(Env.server["Main"])
+	me:SetAttribute("WeaponId", weaponId)
+	me:SetAttribute("SkinId", skinId)
+else
+	Env.require(Env.server.VFXBroadcaster)
+end
 Env.require(Env.client)
 local Controller = Env.require(Env.client.VFXController)
 local Weapons = Env.require(Env.shared.Weapons)
@@ -123,7 +131,7 @@ local function snap()
 	if bare then
 		shot.parts, shot.beams, shot.emits, shot.lights, shot.fills, shot.gui, shot.grade = {}, {}, {}, {}, {}, nil, nil
 		shot.sun = 1
-		if isUlt then -- sigue al atacante de lado
+		if isUlt or real then -- sigue al atacante de lado
 			local at = me.Character:FindFirstChild("UpperTorso").Position
 			local eye = V3.new(at.X + 8, math.max(at.Y + 1.5, 2), at.Z + 3)
 			local back = (eye - at - V3.new(0, 0, -1.5)).Unit
@@ -147,7 +155,46 @@ local function run(seconds, before)
 end
 
 Lighting.Brightness = 3
-if isUlt then
+if real then
+	-- El simulador no tiene física: aquí se mueve la raíz con los LinearVelocity del juego.
+	local K = Env.roblox.Enum
+	local fall = {}
+	local function physics()
+		for _, player in { me, foe } do
+			local root = player.Character.HumanoidRootPart
+			local launch, dash = root:FindFirstChild("CombatLaunch"), root:FindFirstChild("CombatDash")
+			local v = fall[player] or V3.zero
+			if launch then v = launch:FindFirstChildOfClass("LinearVelocity").VectorVelocity end
+			local step = v
+			if dash then local p = dash:FindFirstChildOfClass("LinearVelocity").PlaneVelocity step = V3.new(p.X, 0, p.Y) end
+			local at = root.CFrame.Position + step / 120
+			if at.Y <= 3 then at = V3.new(at.X, 3, at.Z) v = V3.new(v.X * 0.9, 0, v.Z * 0.9) end
+			fall[player] = if launch then v else v - V3.new(0, 196 / 120, 0)
+			root.CFrame = root.CFrame - root.CFrame.Position + at
+			root.Position = at
+			local human = player.Character:FindFirstChildOfClass("Humanoid")
+			human.Health = 1000
+		end
+	end
+	local function key(name, down) Env.actions["CombatVFX_" .. name](nil, if down then K.UserInputState.Begin else K.UserInputState.End) end
+	local function turn(player, position, yaw)
+		local c, s = math.cos(yaw), math.sin(yaw)
+		player.Character.HumanoidRootPart.CFrame = CF.new(position.X, position.Y, position.Z, c, 0, s, 0, 1, 0, -s, 0, c)
+		fall[player] = V3.zero
+	end
+	turn(foe, V3.new(0, 3, -5), math.pi)
+	Controller.prepare(weaponId, skinId)
+	run(0.3, physics)
+	key("Attack", true) run(2.1, physics) key("Attack", false) run(1.6, physics) -- 4 golpes y remate
+	turn(me, V3.new(0, 3, 0), 0) turn(foe, V3.new(0, 3, -5), math.pi) run(0.6, physics)
+	key("Attack", true) run(0.62, physics) key("Attack", false) run(0.2, physics) -- dos golpes y dash
+	me.Character:FindFirstChildOfClass("Humanoid").MoveDirection = V3.new(1, 0, 0)
+	run(0.1, physics) key("Dash", true) run(0.8, physics)
+	turn(me, V3.new(0, 3, 0), 0) turn(foe, V3.new(0, 3, -5), math.pi) run(1.2, physics)
+	Env.game:GetService("ReplicatedStorage").CombatVFXRemotes.BlockRequest.OnServerEvent:Fire(foe, true) -- el rival se cubre
+	run(0.3, physics)
+	key("Attack", true) run(2.1, physics) key("Attack", false) run(1.6, physics)
+elseif isUlt then
 	local Ultimate = Env.require(Env.client.UltimateController)
 	Ultimate.prepare((skinId:gsub("II$", "")), "Ibis")
 	run(0.2)

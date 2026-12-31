@@ -6,13 +6,16 @@
 --   impacto + 0.07        linger
 --   impacto + climaxAt    climax (solo remates que lo definan)
 --
--- API: swing(info), hit(info), cancel(character), prepare(weaponId, skinId)
+-- API: swing(info), hit(info), blocked(...), dash(...), cancel(character), prepare(weaponId, skinId)
+-- El impacto propio llega dos veces (predicho y confirmado): `shown` evita dibujarlo doble.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
+local C = require(Shared:WaitForChild("Curves"))
+local Hitbox = require(Shared:WaitForChild("Hitbox"))
 local Skins = require(Shared:WaitForChild("Skins"))
 local Types = require(Shared:WaitForChild("Types"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
@@ -36,18 +39,24 @@ local MAX_VICTIMS = { 1, 2, 4 }
 type Fighter = {
 	seq: number,
 	landed: boolean,
+	shown: { [number]: { [Model]: boolean } },
 	tl: Timeline.Timeline?,
 	state: { suspended: { () -> () } },
 }
 
-local fighters: { [Model]: Fighter } = setmetatable({}, { __mode = "k" }) :: any
+local fighters: { [Model]: Fighter } = {}
 
 local function fighterOf(character: Model): Fighter
 	local known = fighters[character]
 	if known then
 		return known
 	end
-	local fighter: Fighter = { seq = -1, landed = false, tl = nil, state = { suspended = {} } }
+	for old in fighters do -- claves fuertes: con débiles se olvidaría a quien sigue peleando
+		if not old.Parent then
+			fighters[old] = nil
+		end
+	end
+	local fighter: Fighter = { seq = -1, landed = false, shown = {}, tl = nil, state = { suspended = {} } }
 	fighters[character] = fighter
 	return fighter
 end
@@ -119,7 +128,7 @@ function VFXController.swing(info: Types.SwingInfo)
 	end)
 end
 
-local function playCamera(info: Types.HitInfo, ctx: Layers.Context, spec: Types.CameraSpec)
+local function playCamera(info: Types.HitInfo, ctx: Layers.Context, spec: Types.CameraSpec, late: boolean?)
 	local attacker, victim = info.character, info.victims[1]
 	local stop = ctx.step.hitstop * spec.hitstopScale
 
@@ -127,8 +136,10 @@ local function playCamera(info: Types.HitInfo, ctx: Layers.Context, spec: Types.
 	-- destello ya esté en pantalla cuando todo se congela.
 	ctx.tl:at(ctx.tl.clock + 0.017, function()
 		ctx.tl:freeze(stop)
-		Hitstop.apply(attacker, stop)
-		MotionController.freeze(attacker, stop)
+		if not late then -- confirmación de un golpe viejo: no congela el que ya empezó
+			Hitstop.apply(attacker, stop)
+			MotionController.freeze(attacker, stop)
+		end
 		for _, model in info.victims do
 			Hitstop.apply(model, stop)
 			MotionController.freeze(model, stop)
@@ -153,6 +164,29 @@ function VFXController.hit(info: Types.HitInfo)
 		return
 	end
 	local fighter = fighterOf(info.character)
+	local shown = fighter.shown[info.seq]
+	if not shown then
+		shown = {}
+		fighter.shown[info.seq] = shown
+		for old in fighter.shown do
+			if old < info.seq - 4 then
+				fighter.shown[old] = nil
+			end
+		end
+	end
+	local victims, positions = {}, {}
+	for i, victim in info.victims do
+		if not shown[victim] then
+			shown[victim] = true
+			table.insert(victims, victim)
+			table.insert(positions, info.positions[i])
+		end
+	end
+	if #victims == 0 then
+		return
+	end
+	info = table.clone(info)
+	info.victims, info.positions = victims, positions
 	local involved = isMine(info.character)
 	for _, victim in info.victims do
 		involved = involved or isMine(victim)
@@ -190,7 +224,7 @@ function VFXController.hit(info: Types.HitInfo)
 				Layers.play(ctx, skin.phases.ground, tl.clock)
 			end
 			Layers.play(ctx, skin.phases.linger, tl.clock + LINGER_DELAY)
-			playCamera(info, ctx, if ctx.step.finisher then skin.camera.finisher else skin.camera.light)
+			playCamera(info, ctx, if ctx.step.finisher then skin.camera.finisher else skin.camera.light, info.seq < fighter.seq)
 			local climax, spec = skin.phases.climax, skin.camera.climax
 			if ctx.step.finisher and climax then
 				tl:at(tl.clock + (skin.climaxAt or 0.8), function()
@@ -204,6 +238,41 @@ function VFXController.hit(info: Types.HitInfo)
 				end)
 			end
 		end
+	end
+end
+
+local WHITE, STEEL, DUST = Color3.new(1, 1, 1), Color3.fromRGB(150, 190, 220), Color3.fromRGB(200, 198, 194)
+local GUARD_SPARK: { Types.Layer } = {
+	{ kind = "Emit", texture = "TX_Flare4", props = { Lifetime = NumberRange.new(0.12), Speed = NumberRange.new(0), Size = C.num(2, 6, 1), Color = C.col(WHITE, STEEL), LightEmission = 1, Brightness = 3, ZOffset = 2 } },
+	{ kind = "Beam", mode = "radial", count = 7, length = 5, width = 0.3, dur = 0.14, color = STEEL },
+	{ kind = "Sound", sound = "SFX_Hit", pitch = 1.6, volume = 0.6 },
+}
+local DASH_DUST: { Types.Layer } = {
+	{ kind = "Emit", frame = "ground", offset = Vector3.new(0, 0.6, 0), texture = "TX_Dust_4x4", count = 7, props = { Lifetime = NumberRange.new(0.3, 0.55), Speed = NumberRange.new(5, 12), Drag = 5, SpreadAngle = Vector2.new(40, 40), Rotation = NumberRange.new(-180, 180), Size = C.num(1.5, 4), Transparency = C.num(0.45, 0.65, 1), Color = C.col(DUST, DUST), LightInfluence = 1 } },
+	{ kind = "Sound", sound = "SFX_Swing", pitch = 0.7, volume = 0.5 },
+}
+
+-- Golpe parado con la guardia: chispa, sonido y un temblor corto. Sin sangre ni reacción.
+function VFXController.blocked(attacker: Model, victim: Model, step: number, seq: number)
+	local ctx = newContext({ character = victim, weaponId = "", step = step }, Timeline.new(0), isMine(attacker) or isMine(victim))
+	local from = attacker:FindFirstChild("HumanoidRootPart")
+	if not ctx or not from or not from:IsA("BasePart") then
+		return
+	end
+	ctx.impact = CFrame.lookAlong(Hitbox.contact(from.Position, ctx.root.Position), ctx.root.CFrame.LookVector)
+	Layers.play(ctx, GUARD_SPARK, 0)
+	MotionController.freeze(victim, 0.08)
+	if ctx.involved then
+		CameraFX.shake(0.2, 18)
+	end
+end
+
+function VFXController.dash(character: Model, direction: Vector3)
+	MotionController.dash(character, direction)
+	local ctx = newContext({ character = character, weaponId = "", step = 1 }, Timeline.new(0), isMine(character))
+	if ctx then
+		ctx.ground = World.ground(ctx.root.Position)
+		Layers.play(ctx, DASH_DUST, 0)
 	end
 end
 

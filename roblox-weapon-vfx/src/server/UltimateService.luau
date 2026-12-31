@@ -11,6 +11,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local Ultimates = require(Shared:WaitForChild("Ultimates"))
 local Broadcaster = require(script.Parent.VFXBroadcaster)
 local CombatService = require(script.Parent.CombatService)
+local Status = require(script.Parent.Status)
 
 local UltimateService = {}
 
@@ -62,7 +63,8 @@ local function pick(player: Player, me: Body): Body?
 		end
 		seen[model] = true
 		local target = body(model)
-		if not target or busy(model) or not CombatService.CanDamage(player, model) then
+		-- Aturdido sí vale: así se encadena combo y ulti.
+		if not target or model:GetAttribute("InUltimate") or not CombatService.CanDamage(player, model) then
 			continue
 		end
 		local offset = target.root.Position - me.root.Position
@@ -88,6 +90,7 @@ local function placeVictim(stage: CFrame, me: Body, foe: Body)
 end
 
 local function hold(b: Body)
+	Status.block(b.model, false)
 	b.model:SetAttribute("InUltimate", true)
 	b.root.AssemblyLinearVelocity = Vector3.zero
 	b.root.AssemblyAngularVelocity = Vector3.zero
@@ -174,7 +177,10 @@ function UltimateService.try(player: Player, slot: any): boolean
 end
 
 -- Habilidades del luchador (atributo Fighter, que solo escribe el servidor).
-local readyAt: { [Player]: { [string]: number } } = setmetatable({}, { __mode = "k" }) :: any
+local readyAt: { [Player]: { [string]: number } } = {}
+Players.PlayerRemoving:Connect(function(player: Player)
+	readyAt[player] = nil
+end)
 
 function UltimateService.skill(player: Player, index: any): boolean
 	local skill = Ultimates.skill(player:GetAttribute("Fighter"), index)

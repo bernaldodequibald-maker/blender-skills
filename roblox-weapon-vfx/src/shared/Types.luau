@@ -70,6 +70,10 @@ export type Step = {
 	hitboxOffset: Vector3, -- relativo al root; -Z es adelante
 	slam: boolean?, -- golpea el suelo aunque falle
 	finisher: boolean?,
+	-- Los completa Weapons si no los pones:
+	cancel: number, -- desde aquí se puede salir con dash o bloqueo
+	stun: number, -- aturdimiento de la víctima, sin contar el hitstop
+	push: number, -- studs/s con que sale despedida (0 = no se mueve)
 }
 
 export type Weapon = {

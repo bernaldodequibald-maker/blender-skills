@@ -143,7 +143,7 @@ function Moves.swing(weaponId: string, index: number): Clip
 end
 
 -- Reacción de la víctima. `away`: hacia dónde la empujan, en sus propios ejes. side: ±1.
-function Moves.react(away: Vector3, side: number, heavy: boolean): Clip
+function Moves.react(away: Vector3, side: number, heavy: boolean, stun: number?): Clip
 	local a = V(away.X, 0, away.Z)
 	a = if a.Magnitude > 0.05 then a.Unit else V(0, 0, 1)
 	local k = if heavy then 1.35 else 1
@@ -162,8 +162,9 @@ function Moves.react(away: Vector3, side: number, heavy: boolean): Clip
 		RL = V(52, 0, 10), RK = V(-58, 0, 0), LL = V(-20, 0, -14), LK = V(-44, 0, 0), RF = V(6, 0, 0), LF = V(-10, 0, 0), PS = a * 1.1 * k,
 	}
 	if not heavy then
-		return { dur = 0.5, keys = {
-			{ t = 0, pose = GUARD }, { t = 0.05, pose = whip, ease = "Out" }, { t = 0.2, pose = fold }, { t = 0.5, pose = GUARD },
+		local dur = math.clamp(stun or 0.5, 0.35, 1) -- encogida mientras dura el aturdimiento
+		return { dur = dur, keys = {
+			{ t = 0, pose = GUARD }, { t = 0.05, pose = whip, ease = "Out" }, { t = 0.2, pose = fold }, { t = dur * 0.7, pose = fold, ease = "Linear" }, { t = dur, pose = GUARD },
 		} }
 	end
 	-- Remate: sale despedida girando, cae sobre una rodilla y se rehace.
@@ -179,6 +180,28 @@ function Moves.react(away: Vector3, side: number, heavy: boolean): Clip
 	return { dur = 1.25, keys = {
 		{ t = 0, pose = GUARD }, { t = 0.05, pose = whip, ease = "Out" }, { t = 0.26, pose = air, ease = "Out" },
 		{ t = 0.5, pose = knee, ease = "In" }, { t = 0.85, pose = knee, ease = "Linear" }, { t = 1.25, pose = rest },
+	} }
+end
+
+-- Antebrazos cruzados delante de la cara, rodillas flexionadas y barbilla abajo.
+local SHELL: Pose = {
+	RT = V(-8, 0, 0), WS = V(-16, 0, 0), HD = V(6, 0, 0),
+	RA = V(62, 0, -26), RE = V(98, 0, 0), RW = V(0, 0, 0), LA = V(70, 0, 26), LE = V(98, 0, 0), LW = V(0, 0, 0),
+	RL = V(-14, 0, 12), RK = V(-40, 0, 0), RF = V(22, 0, 0), LL = V(38, 0, -10), LK = V(-52, 0, 0), LF = V(12, 0, 0), PS = V(0, 0, 0.3),
+}
+Moves.Guard = { dur = math.huge, keys = {
+	{ t = 0, pose = GUARD }, { t = 0.07, pose = SHELL, ease = "Out" }, { t = 3600, pose = SHELL, ease = "Linear" },
+} } :: Clip
+
+-- El tronco se tumba hacia donde va (`d` en sus propios ejes) y los brazos quedan atrás.
+function Moves.dash(d: Vector3): Clip
+	local lean: Pose = {
+		RT = V(d.Z * 22, 0, -d.X * 22), WS = V(d.Z * 20, -d.X * 24, -d.X * 12), HD = V(-d.Z * 26, d.X * 18, d.X * 14),
+		RA = V(-52, 0, 26), RE = V(28, 0, 0), RW = V(-10, 0, 0), LA = V(-52, 0, -26), LE = V(28, 0, 0),
+		RL = V(58, 0, 8), RK = V(-74, 0, 0), RF = V(8, 0, 0), LL = V(-46, 0, -8), LK = V(-26, 0, 0), LF = V(-24, 0, 0), PS = V(0, -0.3, 0),
+	}
+	return { dur = 0.4, keys = {
+		{ t = 0, pose = GUARD }, { t = 0.11, pose = lean, ease = "InOut" }, { t = 0.24, pose = lean, ease = "Linear" }, { t = 0.4, pose = GUARD },
 	} }
 end
 

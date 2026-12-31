@@ -17,16 +17,17 @@ Weapons.Profiles = {
 } :: { [string]: Types.Profile }
 
 local V = Vector3.new
+local F = 1 / 60 -- un cuadro a 60 fps
 
 Weapons.List = {
 	Espada = {
 		id = "Espada",
 		comboReset = 1.1,
 		steps = {
-			{ profile = "SwordArc", radius = 8, roll = 24, windup = 0.1, active = 0.12, recover = 0.16, damage = 5, hitstop = 0.05, hitboxSize = V(9, 6, 7), hitboxOffset = V(0, 0, -4) },
-			{ profile = "SwordArc", radius = 8, roll = 208, windup = 0.09, active = 0.12, recover = 0.16, damage = 5, hitstop = 0.05, hitboxSize = V(9, 6, 7), hitboxOffset = V(0, 0, -4) },
-			{ profile = "SwordArc", radius = 8.5, roll = 320, windup = 0.1, active = 0.12, recover = 0.18, damage = 6, hitstop = 0.06, hitboxSize = V(8, 7, 7.5), hitboxOffset = V(0, 0, -4.2) },
-			{ profile = "SwordArc", radius = 11, roll = 42, windup = 0.18, active = 0.13, recover = 0.45, damage = 11, hitstop = 0.12, hitboxSize = V(10, 8, 9), hitboxOffset = V(0, 0, -5), finisher = true },
+			{ profile = "SwordArc", radius = 8, roll = 24, windup = 8 * F, active = 5 * F, recover = 14 * F, cancel = 17 * F, stun = 38 * F, damage = 5, hitstop = 3 * F, hitboxSize = V(9, 6, 7), hitboxOffset = V(0, 0, -4) },
+			{ profile = "SwordArc", radius = 8, roll = 208, windup = 8 * F, active = 5 * F, recover = 16 * F, cancel = 18 * F, stun = 41 * F, damage = 5, hitstop = 3 * F, hitboxSize = V(9, 6, 7), hitboxOffset = V(0, 0, -4) },
+			{ profile = "SwordArc", radius = 8.5, roll = 320, windup = 9 * F, active = 5 * F, recover = 16 * F, cancel = 19 * F, stun = 43 * F, damage = 6, hitstop = 4 * F, hitboxSize = V(8, 7, 7.5), hitboxOffset = V(0, 0, -4.2) },
+			{ profile = "SwordArc", radius = 11, roll = 42, windup = 10 * F, active = 6 * F, recover = 32 * F, cancel = 34 * F, stun = 60 * F, damage = 11, hitstop = 8 * F, hitboxSize = V(10, 8, 9), hitboxOffset = V(0, 0, -5), finisher = true },
 		},
 	},
 	Hacha = {
@@ -59,12 +60,24 @@ Weapons.List = {
 			{ profile = "SpearThrust", radius = 15, roll = 45, windup = 0.22, active = 0.1, recover = 0.5, damage = 12, hitstop = 0.12, hitboxSize = V(5, 6, 15), hitboxOffset = V(0, 0, -8), finisher = true },
 		},
 	},
-} :: { [string]: Types.Weapon }
+} :: any
+
+-- Lo que falte se deduce: el aturdimiento cubre hasta el último cuadro activo del golpe
+-- siguiente, más 0,1 s de margen de red. Así cualquier arma encadena los cuatro golpes.
+for _, weapon in Weapons.List do
+	for i, step in weapon.steps do
+		local following = weapon.steps[i % #weapon.steps + 1]
+		local strike = step.windup + step.active
+		step.cancel = step.cancel or strike + step.recover * (if step.finisher then 0.55 else 0.35)
+		step.stun = step.stun or if step.finisher then 1 else step.active + step.recover + following.windup + following.active + 0.1
+		step.push = step.push or if step.finisher then 42 else 0
+	end
+end
 
 Weapons.Default = "Espada"
 
 function Weapons.get(id: any): Types.Weapon
-	return (type(id) == "string" and Weapons.List[id]) or Weapons.List[Weapons.Default]
+	return (type(id) == "string" and (Weapons.List :: any)[id]) or Weapons.List[Weapons.Default]
 end
 
 return Weapons

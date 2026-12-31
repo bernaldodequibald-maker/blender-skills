@@ -13,6 +13,8 @@ pids=()
 for rig in R6 R15; do for half in 1 2; do
   lune run tests/ultis "$rig" "$half" >"$log/$rig.$half" 2>&1 & pids+=($!)
 done; done
+lune run tests/combo >"$log/combo" 2>&1 & pids+=($!)
+lune run tests/markers >"$log/markers" 2>&1 & pids+=($!)
 code=0
 lune run tests/run || code=1
 for pid in "${pids[@]}"; do wait "$pid" || code=1; done

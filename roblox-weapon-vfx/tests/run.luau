@@ -28,15 +28,16 @@ local Gate = Env.require(Env.server.ComboGate)
 local steps, reset = Weapons.List.Espada.steps, Weapons.List.Espada.comboReset
 local g = Gate.new()
 check("seq inválidos", not Gate.validSeq(0 / 0) and not Gate.validSeq("1") and not Gate.validSeq(1.5) and not Gate.validSeq(-1) and not Gate.validSeq(math.huge))
-check("acepta el primero", Gate.try(g, 1, 10, steps, reset) == 1)
-check("rechaza spam", Gate.try(g, 2, 10.05, steps, reset) == nil)
-check("rechaza seq repetido", Gate.try(g, 1, 20, steps, reset) == nil)
-check("encadena", Gate.try(g, 3, 10.4, steps, reset) == 2)
-check("reinicia tras pausa", Gate.try(g, 4, 20, steps, reset) == 1)
+check("acepta el primero", Gate.try(g, 1, 1, 10, steps, reset) == 1)
+check("rechaza spam", Gate.try(g, 2, 2, 10.05, steps, reset) == nil)
+check("rechaza seq repetido", Gate.try(g, 1, 1, 20, steps, reset) == nil)
+check("encadena", Gate.try(g, 3, 2, 10.45, steps, reset) == 2)
+check("reinicia tras pausa", Gate.try(g, 4, 1, 20, steps, reset) == 1)
+check("no acepta saltarse golpes", Gate.try(g, 5, 4, 20.5, steps, reset) == nil and Gate.try(g, 6, "2", 20.5, steps, reset) == nil and Gate.try(g, 7, 0 / 0, 20.5, steps, reset) == nil)
 local spam, accepted, t = Gate.new(), 0, 50
 for i = 1, 6000 do
 	t += 0.001
-	if Gate.try(spam, i, t, steps, reset) then accepted += 1 end
+	if Gate.try(spam, i, spam.step % 4 + 1, t, steps, reset) then accepted += 1 end
 end
 local cycle = 0
 for _, s in steps do cycle += s.windup + s.active + s.recover end
@@ -45,7 +46,7 @@ check("adelantarse no regala DPS", accepted <= 6 / cycle * 4 + 2, accepted)
 Env.require(Env.server["Main"])
 local remotes = Env.game:GetService("ReplicatedStorage"):FindFirstChild("CombatVFXRemotes")
 local request = remotes.SwingRequest
-request.OnServerEvent:Fire(me, 1)
+request.OnServerEvent:Fire(me, 1, 1)
 Env.run(0.5)
 local function count(name)
 	local n = 0
@@ -54,8 +55,8 @@ local function count(name)
 end
 check("un golpe daña una sola vez", #log.damage == 1 and log.damage[1] == 5, #log.damage)
 check("avisa a atacante y víctima", count("HitFXReliable") == 2 and count("SwingFX") == 1)
-request.OnServerEvent:Fire(me, "hack")
-request.OnServerEvent:Fire(me, 0 / 0)
+request.OnServerEvent:Fire(me, "hack", 2)
+request.OnServerEvent:Fire(me, 0 / 0, 2)
 Env.run(0.3)
 check("basura del cliente no daña", #log.damage == 1)
 
@@ -69,7 +70,9 @@ local folder = Env.workspace:FindFirstChild("CombatVFX_Runtime")
 Env.now += 5
 local before = #log.sent
 Env.actions.CombatVFX_Attack(nil, Env.roblox.Enum.UserInputState.Begin)
-check("atacar envía solo la secuencia", #log.sent == before + 1 and #log.sent[#log.sent] == 3)
+Env.actions.CombatVFX_Attack(nil, Env.roblox.Enum.UserInputState.End)
+Env.run(1 / 60)
+check("atacar envía solo la secuencia y el golpe", #log.sent == before + 1 and #log.sent[#log.sent] == 4)
 Env.run(3)
 
 local seq = 1000
@@ -176,9 +179,10 @@ do
 			check(`{id} {index}: cubre el golpe entero y en orden`, ordered and clip.dur >= step.windup + step.active)
 		end
 	end
+	Motion.enabled = false
 	Motion.swing(mover, "Espada", 1, 0)
 	Motion.react(target, mover, "Hacha", 4, 1)
-	check("los golpes normales no tocan el cuerpo por defecto", Motion.count() == 0)
+	check("apagado no toca el cuerpo", Motion.count() == 0)
 	Motion.enabled = true
 	Motion.swing(mover, "Espada", 1, 0)
 	Env.run(0.12)

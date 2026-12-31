@@ -122,9 +122,30 @@ method("Players", "GetPlayerFromCharacter", function(_, m)
 	for _, p in Env.players do if p.Character == m then return p end end
 	return nil
 end)
-method("RemoteEvent", "FireServer", function(self, ...) table.insert(log.sent, { "server", self.Name, ... }) end)
+-- Env.wire = función que da el retraso (s) de cada mensaje: une cliente y servidor de verdad.
+-- Sin ella los remotos solo se apuntan. Los fiables llegan en orden, como en Roblox.
+local lastArrival = {}
+local function deliver(self, way, event, ...)
+	if not Env.wire then return end
+	local delay = Env.wire()
+	if self.ClassName == "RemoteEvent" then
+		lastArrival[way] = math.max(lastArrival[way] or 0, Env.now + delay)
+		delay = lastArrival[way] - Env.now
+	end
+	Env.task.delay(delay, function(...) event:Fire(...) end, ...)
+end
+Env.ping = 0
+method("Player", "GetNetworkPing", function() return Env.ping end)
+method("Debris", "AddItem", function(_, item, t) Env.task.delay(t, function() item:Destroy() end) end)
+method("RemoteEvent", "FireServer", function(self, ...)
+	table.insert(log.sent, { "server", self.Name, ... })
+	deliver(self, "up", self.OnServerEvent, Env.player, ...)
+end)
 for _, class in { "RemoteEvent", "UnreliableRemoteEvent" } do
-	method(class, "FireClient", function(self, player, ...) table.insert(log.sent, { "client", self.Name, player, ... }) end)
+	method(class, "FireClient", function(self, player, ...)
+		table.insert(log.sent, { "client", self.Name, player, ... })
+		if player == Env.player then deliver(self, "down", self.OnClientEvent, ...) end
+	end)
 end
 method("ContextActionService", "BindAction", function(_, name, fn) Env.actions[name] = fn end)
 method("ContextActionService", "SetTitle", function() end)
@@ -294,6 +315,8 @@ function Env.character(name, position)
 	model:FindFirstChild("HumanoidRootPart").AssemblyLinearVelocity = Vector3.zero -- sin esto Lune falla al leerla
 	local humanoid = Instance.new("Humanoid")
 	humanoid.Health = 100
+	humanoid.WalkSpeed, humanoid.JumpPower, humanoid.JumpHeight = 16, 50, 7.2
+	humanoid.MoveDirection = Vector3.zero
 	humanoid.RigType = Enum.HumanoidRigType[Env.rig]
 	humanoid.HipHeight = if Env.rig == "R15" then 2 else 0
 	humanoid.Parent = model
@@ -352,8 +375,13 @@ local function requireModule(module)
 		end }, { __index = CFrame })
 		globals.__fuzzy = function(a, b, eps) return (a.Position - b.Position).Magnitude < eps end
 		globals.__ancestor = ancestor
+		globals.__character = function(player) -- misma idea: una sola referencia por personaje
+			local model = player.Character
+			return model and data(model).canon or model
+		end
 		local source = module.Source:gsub("([%w%.]+):FuzzyEq%(", "__fuzzy(%1, ")
 		source = source:gsub("([%w%.]+):FindFirstAncestorWhichIsA%(", "__ancestor(%1, ")
+		source = source:gsub("([%w%.]+)%.Character(%W)", "__character(%1)%2")
 		local chunk = luau.load(source, { debugName = path, environment = globals })
 		loaded[path] = { chunk() }
 	end

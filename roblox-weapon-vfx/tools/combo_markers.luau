@@ -21,7 +21,7 @@ function Tool.times(step)
 		WindupEnd = snap(on * 0.8),
 		HitboxOn = snap(on), -- mismo instante que el tajo visual
 		HitboxOff = snap(off),
-		CancelOpen = snap(off + step.recover * 0.3),
+		CancelOpen = snap(step.cancel or off + step.recover * 0.3),
 		End = snap(off + step.recover),
 	}
 end
