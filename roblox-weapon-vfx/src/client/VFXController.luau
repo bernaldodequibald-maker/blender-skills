@@ -159,6 +159,20 @@ local function playCamera(info: Types.HitInfo, ctx: Layers.Context, spec: Types.
 	end
 end
 
+-- El mismo contexto, llevado a donde está ahora la víctima: tras el remate ha salido volando.
+-- Se copia para no mover las capas del primer impacto que aún estén en marcha.
+local function follow(ctx: Layers.Context, victim: Model): Layers.Context
+	local body = victim:FindFirstChild("UpperTorso") or victim:FindFirstChild("Torso") or victim:FindFirstChild("HumanoidRootPart")
+	local old = ctx.impact
+	if not old or not body or not body:IsA("BasePart") or not victim.Parent then
+		return ctx
+	end
+	local moved = table.clone(ctx)
+	moved.impact = old.Rotation + body.Position
+	moved.ground = World.ground(body.Position + Vector3.new(0, 1, 0), 40)
+	return moved
+end
+
 function VFXController.hit(info: Types.HitInfo)
 	if #info.positions == 0 then
 		return
@@ -231,9 +245,10 @@ function VFXController.hit(info: Types.HitInfo)
 					if not ctx.root.Parent then
 						return
 					end
-					Layers.play(ctx, climax, tl.clock)
+					local there = follow(ctx, info.victims[1])
+					Layers.play(there, climax, tl.clock)
 					if spec then
-						playCamera(info, ctx, spec)
+						playCamera(info, there, spec)
 					end
 				end)
 			end

@@ -112,6 +112,37 @@ Env.run(2.5)
 check("se recupera y camina como antes", human.WalkSpeed == 16 and human.JumpPower == 50 and not his:GetAttribute("Stunned") and not his:GetAttribute("Downed"))
 check("el empuje no se queda puesto", his.HumanoidRootPart:FindFirstChild("CombatLaunch") == nil)
 
+print("Segundo estallido")
+for _, gone in { false, true } do
+	rest()
+	Env.wire = nil
+	local info = { character = Env.data(mine).canon, weaponId = "Espada", skinId = "Acero", step = 4, seq = 900000 + (if gone then 1 else 0), victims = { Env.data(his).canon }, positions = { Vector3.new(0, 3.3, -4.1) } }
+	Controller.swing(info)
+	Env.run(0.2)
+	Controller.hit(info)
+	Env.run(0.5)
+	local root = his.HumanoidRootPart
+	local home = root.CFrame
+	root.CFrame = home + Vector3.new(0, 0, -20) -- ha salido volando
+	Env.solve(his)
+	if gone then his.Parent = nil end
+	local before = #log.emits
+	Env.run(0.7)
+	local nearest, away = 0, 0
+	for i = before + 1, #log.emits do
+		local z = log.emits[i].cframe.Position.Z
+		if z < -18 then nearest += 1 elseif z > -10 then away += 1 end
+	end
+	if gone then
+		check("si ya no está, estalla donde recibió el golpe", nearest == 0 and away > 0, `{nearest}/{away}`)
+		his.Parent = Env.workspace
+	else
+		check("sigue a la víctima", nearest > 0, `{nearest}/{away}`)
+	end
+	root.CFrame = home
+end
+ping(0.08)
+
 print("Contra una pared")
 rest()
 local damagedWall = #log.damage
