@@ -1,0 +1,304 @@
+--!strict
+-- Reproduce una ulti: poses, cámara, pantalla y golpes de efecto comparten un Timeline,
+-- así que un hitstop congela la escena entera. Solo atacante y víctima ven la cámara;
+-- los demás ven los efectos en el mapa.
+-- API: play(info), cancel(character), prepare(skinId)
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
+local Types = require(Shared:WaitForChild("Types"))
+local Ultimates = require(Shared:WaitForChild("Ultimates"))
+
+local CameraFX = require(script.Parent.CameraFX)
+local Layers = require(script.Parent.Layers)
+local MotionController = require(script.Parent.MotionController)
+local Poser = require(script.Parent.Poser)
+local Quality = require(script.Parent.Quality)
+local ScreenFX = require(script.Parent.ScreenFX)
+local ShapeMath = require(script.Parent.ShapeMath)
+local Shapes = require(script.Parent.Shapes)
+local Timeline = require(script.Parent.Timeline)
+local World = require(script.Parent.World)
+
+local UltimateController = {}
+
+type Actor = { model: Model, root: BasePart, rig: Poser.Rig, keys: { Types.PoseKey }, pose: Poser.Pose, motion: Poser.Motion }
+type Scene = {
+	spec: Types.Ultimate,
+	tl: Timeline.Timeline,
+	stage: CFrame,
+	attacker: Actor,
+	victim: Actor,
+	mine: boolean,
+}
+
+local rng = Random.new()
+local scenes: { [Model]: Scene } = {}
+local camera: { scene: Scene, kind: Enum.CameraType, fov: number }? = nil
+
+local function actor(model: Model, keys: { Types.PoseKey }, snap: number?): Actor?
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return nil
+	end
+	local resolved = Poser.resolve(keys, snap)
+	return { model = model, root = root, rig = Poser.rig(model), keys = resolved, pose = resolved[1].pose, motion = Poser.motion(snap) }
+end
+
+-- Dónde se VE el torso (el root real está quieto y anclado).
+local function seen(a: Actor): Vector3
+	return a.root.CFrame * (a.pose.PS or Vector3.zero)
+end
+
+local function limb(model: Model, names: { string }): BasePart?
+	for _, name in names do
+		local part = model:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			return part
+		end
+	end
+	return nil
+end
+
+-- Marcos extra para los layers: attacker, victim (sin giro), torso, weapon, stage.
+local function resolver(scene: Scene): (string) -> CFrame?
+	local turn = scene.stage - scene.stage.Position
+	return function(name: string): CFrame?
+		if name == "stage" then
+			return scene.stage
+		elseif name == "attacker" then
+			return turn + seen(scene.attacker)
+		elseif name == "victim" then
+			return turn + seen(scene.victim)
+		elseif name == "torso" then
+			local torso = limb(scene.attacker.model, { "Torso", "UpperTorso" })
+			return if torso then torso.CFrame else nil
+		elseif name == "weapon" then
+			local hand = limb(scene.attacker.model, { "RightHand", "Right Arm" })
+			return if hand then hand.CFrame * CFrame.new(0, -hand.Size.Y / 2, -3) else nil
+		end
+		return nil
+	end
+end
+
+local function point(scene: Scene, value: any): Vector3
+	if value == "attacker" then
+		return seen(scene.attacker)
+	elseif value == "victim" then
+		return seen(scene.victim)
+	elseif value == "both" then
+		return (seen(scene.attacker) + seen(scene.victim)) / 2
+	end
+	return scene.stage * (value or Vector3.zero)
+end
+
+local function playBeat(scene: Scene, beat: Types.UltBeat, tier: number)
+	local tl = scene.tl
+	local at = point(scene, beat.pos or "victim")
+	local turn = scene.stage - scene.stage.Position
+	local ctx: Layers.Context = {
+		tl = tl,
+		character = scene.attacker.model,
+		root = scene.attacker.root,
+		step = {
+			profile = "SwordArc", radius = beat.radius or 10, roll = beat.roll or 0, windup = 0, active = 0.16, recover = 0,
+			damage = 0, hitstop = 0, hitboxSize = Vector3.zero, hitboxOffset = Vector3.zero, finisher = true,
+			cancel = 0, stun = 0, push = 0,
+		},
+		stepIndex = 1,
+		tier = tier,
+		involved = scene.mine,
+		state = { suspended = {} },
+		impact = turn + at,
+		ground = World.ground(at + Vector3.new(0, 2, 0), 60),
+		resolve = resolver(scene),
+	}
+	Layers.play(ctx, beat.layers, tl.clock)
+	local spec = beat.camera
+	if not spec then
+		return
+	end
+	if (spec.hitstop or 0) > 0 then
+		tl:at(tl.clock + 0.017, function()
+			tl:freeze(spec.hitstop or 0)
+		end)
+	end
+	local distance = (Workspace.CurrentCamera.CFrame.Position - at).Magnitude
+	CameraFX.shake((spec.shake or 0) * (if scene.mine then 1 else 0.6 * math.clamp(1 - distance / 120, 0, 1)), spec.roughness or 9)
+	if scene.mine then
+		CameraFX.punch(spec.fov or 0)
+		CameraFX.impactFrames(spec.frames or {}, scene.attacker.model, scene.victim.model)
+		if spec.vignette then
+			CameraFX.vignette(spec.vignette, spec.vignetteColor)
+		end
+	end
+end
+
+-- CÁMARA -------------------------------------------------------------------------------
+
+local function calm(): boolean
+	return Players.LocalPlayer:GetAttribute("ReduceFlashes") == true or GuiService.ReducedMotionEnabled
+end
+
+local function shotCFrame(scene: Scene, t: number): (CFrame, number)
+	local shots = scene.spec.shots
+	local index = 1
+	for i, shot in shots do
+		if t >= shot.at then
+			index = i
+		end
+	end
+	local shot = shots[index]
+	local finish = if shots[index + 1] then shots[index + 1].at else scene.spec.dur
+	local k = Poser.ease(shot.ease or "InOut", (t - shot.at) / math.max(finish - shot.at, 0.01))
+	local origin = if shot.rel then point(scene, shot.rel) - scene.stage.Position else Vector3.zero
+	local from = shot.from:Lerp(shot.to or shot.from, k)
+	local eye = scene.stage * from + origin
+	local look = point(scene, shot.look):Lerp(point(scene, shot.lookTo or shot.look), k) + (shot.lift or Vector3.zero)
+	-- Si hay una pared en medio, la cámara se acerca en vez de atravesarla.
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { scene.attacker.model, scene.victim.model, World.Folder }
+	params.RespectCanCollide = true
+	local hit = Workspace:Raycast(look, eye - look, params)
+	if hit then
+		eye = hit.Position + hit.Normal * 0.5
+	end
+	local roll = (shot.roll or 0) + ((shot.rollTo or shot.roll or 0) - (shot.roll or 0)) * k
+	local fov = (shot.fov or 60) + ((shot.fovTo or shot.fov or 60) - (shot.fov or 60)) * k
+	return CFrame.lookAt(eye, look) * CFrame.Angles(0, 0, math.rad(roll)), fov
+end
+
+RunService:BindToRenderStep("CombatVFX_Ultimate", Enum.RenderPriority.Camera.Value, function()
+	local held = camera
+	if held then
+		local scene = held.scene
+		local cf, fov = shotCFrame(scene, scene.tl.clock)
+		Workspace.CurrentCamera.CFrame = cf
+		Workspace.CurrentCamera.FieldOfView = fov
+	end
+end)
+
+-- Va después de la sacudida para que el telón acompañe a la cámara final.
+RunService:BindToRenderStep("CombatVFX_UltimateScreen", Enum.RenderPriority.Camera.Value + 2, function()
+	for _, scene in scenes do
+		if scene.mine then
+			ScreenFX.update(scene.spec.screen, scene.tl.clock, scene.spec.dur, scene.attacker.model, scene.victim.model)
+		end
+	end
+end)
+
+-- PreSimulation corre después del Animator: lo que se escribe aquí es lo que se ve.
+RunService.PreSimulation:Connect(function()
+	for _, scene in scenes do
+		for i, a in { scene.attacker, scene.victim } do
+			a.pose = Poser.live(a.motion, a.keys, scene.tl.clock)
+			local shown = a.pose
+			if scene.tl.frozen > 0 then -- hitstop: todo quieto, pero la víctima vibra
+				local shake = if i == 2 then 0.16 else 0.03
+				shown = table.clone(shown)
+				shown.PS += rng:NextUnitVector() * shake
+			end
+			Poser.apply(a.rig, shown, nil, nil, a.motion.smear)
+		end
+	end
+end)
+
+local function finish(scene: Scene)
+	if scenes[scene.attacker.model] ~= scene then
+		return
+	end
+	scenes[scene.attacker.model] = nil
+	Poser.release(scene.attacker.rig)
+	Poser.release(scene.victim.rig)
+	local held = camera
+	if held and held.scene == scene then
+		camera = nil
+		Workspace.CurrentCamera.CameraType = held.kind
+		Workspace.CurrentCamera.FieldOfView = held.fov
+	end
+	if scene.mine then
+		ScreenFX.finish()
+	end
+end
+
+function UltimateController.play(info: Types.UltInfo)
+	local spec = Ultimates.get(info.skinId)
+	UltimateController.cancel(info.attacker)
+	MotionController.stop(info.attacker, true)
+	MotionController.stop(info.victim, true)
+	local attacker, victim = actor(info.attacker, spec.attacker, spec.snap), actor(info.victim, spec.victim, spec.snap)
+	if not attacker or not victim then
+		return
+	end
+	local me = Players.LocalPlayer.Character
+	local mine = me ~= nil and (me == info.attacker or me == info.victim)
+	local tier = Quality.tierFor(info.stage.Position, mine)
+	if tier == 0 then
+		return
+	end
+	local tl = Timeline.new(math.clamp(info.elapsed or 0, 0, 0.5))
+	local scene: Scene = { spec = spec, tl = tl, stage = info.stage, attacker = attacker, victim = victim, mine = mine }
+	scenes[info.attacker] = scene
+	if mine then
+		ScreenFX.begin()
+		if not calm() then -- con "reducir movimiento" la cámara se queda con el jugador
+			local current = Workspace.CurrentCamera
+			camera = { scene = scene, kind = current.CameraType, fov = current.FieldOfView }
+			current.CameraType = Enum.CameraType.Scriptable
+		end
+	end
+	tl:clip(spec.dur - tl.clock, function()
+		-- Alguien salió del juego o murió: se devuelve todo al instante.
+		return not attacker.root:IsDescendantOf(Workspace) or not victim.root:IsDescendantOf(Workspace)
+	end, function()
+		finish(scene)
+	end)
+	for _, beat in spec.beats do
+		tl:at(beat.at, function()
+			if scenes[info.attacker] == scene then
+				playBeat(scene, beat, tier)
+			end
+		end)
+	end
+end
+
+function UltimateController.cancel(attacker: Model)
+	local scene = scenes[attacker]
+	if scene then
+		scene.tl:cancel()
+	end
+end
+
+function UltimateController.prepare(skinId: string, fighterId: string?)
+	Shapes.prepare("Spike", nil, 1)
+	Shapes.prepare("Spike", nil, 2)
+	Shapes.prepare("Needle", nil, 1)
+	local scenes = { Ultimates.forSkin(skinId, 1), Ultimates.forSkin(skinId, 2) }
+	local fighter = if fighterId then Ultimates.Fighters[fighterId] else nil
+	for _, skill in if fighter then fighter.skills else {} do
+		table.insert(scenes, skill)
+	end
+	for _, spec in scenes do
+		for _, beat in spec.beats do
+			for _, layer in beat.layers do
+				local name = layer.shape
+				if layer.kind == "Flurry" then
+					Shapes.prepare(name or "Brush", "SwordArc", 1)
+					Shapes.prepare(name or "Brush", "SwordArc", 2)
+				elseif layer.kind == "Wings" then
+					Shapes.prepare("Feather", nil, 1)
+				elseif layer.kind == "Mesh" and ShapeMath.exists(name) then
+					Shapes.prepare(name, "SwordArc", 1)
+				end
+			end
+		end
+	end
+end
+
+return UltimateController

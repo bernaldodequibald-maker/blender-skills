@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Tipos + pruebas. Requiere rojo, luau-lsp y lune en PATH, y GLOBAL_TYPES apuntando a
+# globalTypes.d.luau (github.com/JohnnyMorganz/luau-lsp/tree/main/scripts).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+map="$(mktemp)"
+rojo sourcemap default.project.json -o "$map" >/dev/null
+luau-lsp analyze --definitions="$GLOBAL_TYPES" --sourcemap="$map" src
+echo "tipos: OK"
+# Las baterías no comparten nada: van a la vez. Las ultis, en R6 y en R15, por mitades.
+log="$(mktemp -d)"
+pids=()
+for rig in R6 R15; do for half in 1 2; do
+  lune run tests/ultis "$rig" "$half" >"$log/$rig.$half" 2>&1 & pids+=($!)
+done; done
+lune run tests/combo >"$log/combo" 2>&1 & pids+=($!)
+lune run tests/markers >"$log/markers" 2>&1 & pids+=($!)
+code=0
+lune run tests/run || code=1
+for pid in "${pids[@]}"; do wait "$pid" || code=1; done
+cat "$log"/*
+exit "$code"

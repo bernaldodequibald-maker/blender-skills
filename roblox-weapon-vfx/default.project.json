@@ -1,0 +1,17 @@
+{
+  "name": "CombatVFX",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "CombatVFX": { "$path": "src/shared" },
+      "CombatVFXAssets": {
+        "$className": "Folder",
+        "Meshes": { "$className": "Folder" }
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": { "CombatVFXClient": { "$path": "src/client" } }
+    },
+    "ServerScriptService": { "CombatVFXServer": { "$path": "src/server" } }
+  }
+}

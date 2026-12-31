@@ -1,0 +1,323 @@
+# CombatVFX: VFX de combate por arma + skin para Roblox
+
+El **arma** decide movimiento, tiempos y alcance. La **skin** decide la gramática visual.
+Una skin es solo datos: añadir una no toca lógica.
+
+![Remate de espada con las 6 skins](docs/remates.png)
+
+*Previa generada fuera de Studio, con las texturas propias ya puestas. Brillo, partículas y
+bloom son aproximados.*
+
+## Probarlo
+
+1. Abre `dist/CombatVFX_Prueba.rbxl` y pulsa **Play**. Clic izquierdo = combo (mantén para encadenar), Q = dash, F = bloqueo; los botones
+   de arriba cambian arma y skin; hay tres muñecos delante.
+2. En **Game Settings > Security** activa **Allow Mesh / Image APIs**. Sin eso, en el juego
+   publicado no se crean los arcos (Studio avisa en Output).
+
+Para tu juego, inserta los cuatro `.rbxm` de `dist/` donde indica su nombre
+(clic derecho en el servicio > *Insert from File*), o usa `default.project.json` con Rojo.
+
+## Ultis
+
+![Las 6 ultis](docs/ultis.png)
+
+| Skin | Ulti | Qué pasa |
+|---|---|---|
+| Acero | Corte Serio | primer plano, carga lenta, un tajo, cuadro de tinta y el suelo abierto en V |
+| Magma | Ocaso | enciende el arma, tres giros de fuego con la víctima en el aire y estalla un sol |
+| Sombra | Singularidad | esfera entre las manos, dos disparos, cuadro rojo y un domo que se la traga |
+| Escarcha | Tornado Terrible | agarre, mundo negro con rayos y un tornado que arranca el suelo |
+| Cristal | Rebote Prismático | aro de cristales, siete rebotes en el cielo y caída clavada |
+| OroReal | Juicio Estoico | salta fuera de cuadro, cae con columnas de luz, aros en tensión y estallido |
+
+### Segunda ulti: mucho movimiento
+
+![Las 6 ultis de movimiento](docs/ultis2.png)
+
+| Skin | Ulti | Qué pasa |
+|---|---|---|
+| Acero | Cortes Infinitos | la lanza al cielo, salta detrás y la cruza 22 veces vista desde arriba; caída en columna |
+| Magma | Último Aliento | brasa en el pecho, la arrolla 32 studs en carrera, zigzag aéreo y atardecer en siluetas |
+| Sombra | Caída del Dios | aparece a su espalda, patada al cielo, 11 rebotes entre rocas y baja como un meteoro |
+| Escarcha | Corte Relámpago | ocho cruces a ras de suelo, el mundo se queda en tinta y los cortes estallan a la vez |
+| Cristal | Galaxia Fracturada | carrera por el cielo, salto, 14 golpes entre estrellas, el aire se agrieta y túnel |
+| OroReal | Patada Relámpago | zigzag de rayos, patada al cielo, silencio, caída en diagonal, combo aéreo y remate |
+
+**G** lanza la primera y **H** la segunda (arriba y abajo en la cruceta, botones ULTI y ULTI 2
+en táctil) con la carga llena; comparten carga. El panel de Studio tiene un botón para cada una que
+la llena y la lanza. Pegar y recibir golpes sube el atributo `UltCharge`
+(0-100) del Player: úsalo para tu barra. No hace falta ninguna animación subida: las poses
+son código y sirven para R6 y R15. En R15 se mueven 15 articulaciones (cintura, codos, muñecas,
+rodillas y tobillos incluidos); en R6 no existen codo ni rodilla y el miembro entero gira en su
+lugar. Para verlas como están pensadas pon tu juego en R15 (Game Settings > Avatar).
+
+- El cliente solo pide la ulti. El servidor comprueba carga, suelo, alcance y línea de
+  visión, sujeta a los dos y aplica el daño a su hora. Al aire no gasta carga.
+- Durante la ulti ambos llevan el atributo `InUltimate`: son inmunes al combo. Haz que tus
+  otros sistemas de daño y movimiento lo respeten.
+- El vuelo es solo visual: los `HumanoidRootPart` no se mueven, así nadie queda atascado en el mapa.
+  La imagen sí puede cruzar una pared cercana: las de movimiento recorren hasta 100 studs.
+
+Cada ulti es un ModuleScript de datos en `CombatVFX/Ultimates` (`Magma` es la primera, `MagmaII` la segunda):
+
+| Campo | Qué es |
+|---|---|
+| `attacker`, `victim` | poses `{ t, pose, ease }`. Grados por articulación (`RA` 90 = brazo al frente, 180 = arriba), `RT` giro del cuerpo, `YW` hacia dónde mira, `PS` desplazamiento en studs |
+| `shots` | planos de cámara: `at`, `from`/`to`, `look`/`lookTo`, `fov`, `roll` |
+| `screen` | `Void` (telón y siluetas), `Lines`, `Fill`, `Dim`, `Grade`, `Card` |
+| `beats` | capas de VFX, las mismas de las skins, más `Orbit`, `Ridge`, `Bolt` y `Slash` (tajo curvo afilado; ver `Kit.slash`) |
+| `hits` | daño y momento. Solo el último puede matar |
+
+`UltKit` trae poses base y efectos comunes. Para moverse: `Kit.go` lleva a un actor a un punto,
+`Kit.rush` encadena cargas con recta y silueta, `Kit.run` es la zancada y `Kit.line` la recta de luz. `Ultimates.Range` y `ChargePerDamage` regulan
+el alcance y la carga.
+
+## Ibis, luchador a mano vacía
+
+Personaje original con cuatro habilidades y una ulti. Cada una es una escena completa (cuerpo, cámara,
+pantalla y efectos) en `src/shared/Fighters/Ibis.luau`.
+
+| Tecla | Habilidad | Qué hace | Daño | Recarga |
+|---|---|---|---|---|
+| 1 | Paso de Junco | tres esquivas a ras de suelo, barrido y doble palma | 18 | 8 s |
+| 2 | Mil Plumas | doce patadas sobre un pie, giro y hachazo de talón | 22 | 12 s |
+| 3 | Espejo de Tinta | desvía el puño, lo lanza por encima y cae con la rodilla | 20 | 14 s |
+| 4 | Caída de Garza | lo sube al cielo, lo remata arriba y baja en barrena | 23 | 16 s |
+| 5 | Cielo de Tinta | catorce cruces en el aire, silencio y una sola palma | 42 | barra llena |
+
+Las escenas se escriben con tiempos cómodos y `finish(...)` las comprime: cambia sus pares
+`{ escrito, final }` para acelerar o frenar un tramo. `snap` tensa los muelles del cuerpo.
+Texturas propias (en `assets/textures`; pega cada ID en `src/shared/Assets.luau`): `TX_Stroke` (pincelada), `TX_Feather` (plumas),
+`TX_Ink_4x4` (salpicadura), `TX_InkCloud_4x4` (tinta que se arremolina), `TX_Splat` (charco), `TX_Enso` (anillo) y `TX_Crane_2x2`
+(grulla, flipbook 2x2). Llevan el dibujo en gris: el color de la capa tiñe el borde y el cuerpo queda negro. Sin ID, cada una usa
+su versión de malla o humo, menos la grulla y los anillos de golpe, que no salen.
+Alas, espirales y charcos son mallas y no necesitan subir nada.
+
+Actívalo **desde el servidor**: `player:SetAttribute("Fighter", "Ibis")`. El servidor valida objetivo,
+recarga y barra; `Skill1ReadyAt`..`Skill5ReadyAt` (hora del servidor) sirven para tu interfaz.
+Las cinco necesitan un rival delante, a menos de 14 studs. La 3 es una escena: no espera a que te ataquen.
+Para otro luchador, copia el archivo en `Fighters` con otro `id`.
+
+## Estructura
+
+```
+ReplicatedStorage
+├─ CombatVFX
+│  ├─ Weapons          tiempos, arcos, hitbox y daño de cada golpe
+│  ├─ Skins            registro + una skin por ModuleScript hijo
+│  │  └─ Acero, Cristal, Escarcha, Sombra, Magma, OroReal
+│  ├─ Ultimates        dos ultis por skin; UltKit = poses y capas comunes
+│  ├─ Fighters         luchadores con habilidades propias (Ibis)
+│  ├─ Assets           ÚNICO sitio donde pegas IDs (texturas, sonidos, animaciones)
+│  ├─ Beats            soltada, viento, humo y escombro comunes a los remates
+│  ├─ Curves, Types
+│  └─ DevPanel         solo Studio, borrable
+├─ CombatVFXAssets/Meshes     mallas tuyas (opcional)
+└─ CombatVFXRemotes           lo crea el servidor
+StarterPlayerScripts
+└─ CombatVFXClient (LocalScript)   entrada + predicción visual
+   ├─ VFXController    orquesta las 5 capas
+   ├─ UltimateController, Poser, ScreenFX   cámara, poses y pantalla de las ultis
+   ├─ Moves, MotionController   el cuerpo en los golpes normales (apagado)
+   ├─ Timeline         reloj congelable por golpe
+   ├─ Layers           Mesh, Flurry, Shards, Detonate, Emit, Beam, Trail, Ghost, Crater, Cracks,
+   │                   Cuts, Spikes, Debris, Decal, Light, Sound, Orbit, Ridge, Bolt
+   ├─ Hitstop, CameraFX           desacoplados: se pueden usar solos
+   ├─ Pool, Quality, World
+   └─ ShapeMath, Shapes           mallas procedurales
+ServerScriptService
+└─ CombatVFXServer
+   ├─ Main, CombatService          cadencia, hitbox, daño
+   ├─ UltimateService              carga, objetivo y daño de las ultis
+   ├─ ComboGate                    anti-spam
+   ├─ VFXBroadcaster               única salida de VFX
+   └─ DevTools                     solo Studio, borrable
+```
+
+## Movimiento
+
+El movimiento de las ultis es código, sin animaciones subidas. `Poser` añade sobre las poses:
+
+- **inercia:** cada articulación es un muelle que se pasa de largo al frenar y se asienta (`SPRING`);
+- **cadena:** la cadera arranca antes y la muñeca llega tarde (`LEAD`);
+- **anticipación:** antes de un gesto rápido el cuerpo se va al lado contrario (`ANTICIPATION`);
+- **pies en el suelo:** la altura se calcula cada cuadro para que ni floten ni se hundan;
+- **estirón** de brazos y piernas a mucha velocidad, **respiración** en las pausas y **rebote** al caer tendido.
+
+**Golpes normales.** `Moves` calcula los 16 golpes a partir de `Weapons` (la mano sigue el mismo arco que el VFX) y las
+reacciones de la víctima. `STYLE` decide cuánto gira, avanza y encoge el codo cada arma. Al caminar mandan
+las piernas de tu animación. Para que sea más o menos exagerado, toca `STYLE` y `SPRING`.
+
+Para revisar poses de cerca y sin efectos: `lune run tests/film <carpeta> Acero Hacha CUERPO`
+(o `<Skin> ULTI CUERPO`) y luego `tools/preview/film.js`.
+
+## Las 5 capas
+
+| Capa | Cuándo | Dónde se define |
+|---|---|---|
+| 1. Anticipation | `t = 0` | `phases.anticipation` |
+| 2. Slash | `t = step.windup` | `phases.slash` |
+| 3. Impact | al confirmar el servidor | `phases.impact` |
+| 4. Linger / aftermath | impacto + 0.07 s; suelo en remates y slams | `phases.linger`, `phases.ground` |
+| 5. Cámara / hitstop | impacto; congela 1 frame después del destello | `camera.light`, `camera.finisher` |
+
+## En qué se diferencian (sin contar el color)
+
+| Skin | El tajo | Memoria del combo | Suelo | Impact frame |
+|---|---|---|---|---|
+| Cristal | Aparece entero, sin barrido, y se queda quieto | Golpes 1-3 dejan agujas suspendidas; el 4 las detona | Agujas y grietas en zigzag | Blanco + dispersión |
+| Escarcha | Láminas paralelas que siguen girando tras el golpe | - | Niebla rasante, onda lenta | Velo lechoso |
+| Sombra | Jirones negros huecos, con eco retrasado y cruzado | Afterimages del atacante | Vacío que se abre y se cierra; sin escombro | Negativo + viñeta |
+| Magma | Núcleo líquido bajo placas que se desprenden y caen | - | Cráter y grietas que se enfrían | Naranja de alto contraste |
+| Oro Real | Tres arcos concéntricos exactos | El sello gana un lado por golpe: 3, 4, 5, mandala | Mandala y pilares equidistantes | Destello cálido |
+| Acero | Pincelada blanca con hebras (el look base del video) | - | Losas que vuelan, cortes rectos y humo | Negro / blanco |
+
+## Ritmo de los remates (sacado del video)
+
+| Momento | Qué pasa | Layer |
+|---|---|---|
+| Soltada | Anillo de humo oscuro + anillo claro en el piso, 0.2 s | `Beats.release` |
+| Impacto | Destello y congelado | `impact`, `camera.finisher` |
+| +0.04 a 0.75 s | Ráfaga: un corte nuevo cada 36-100 ms en ángulos al azar | `Flurry` |
+| +0 a 1.2 s | Losas del piso girando (una pasa junto a la cámara) | `Debris` con `slab` |
+| +0 a 1.7 s | Cortes en el piso que se enfrían (Magma: rejilla en #) | `Cuts` |
+| +0.8 s | **Clímax** propio de cada skin (ver abajo) | fase `climax`, `climaxAt`, `camera.climax` |
+| Hasta 3.8 s | Humo que sube, cráter doble y cascotes en el piso | `Beats.smoke`, `Beats.rubble` |
+
+El clímax no está en el video; es el cierre que diferencia a cada skin:
+
+| Skin | Clímax |
+|---|---|
+| Acero | Negativo y un tajo gigante que parte el humo |
+| Cristal | Todas las agujas revientan en lluvia de esquirlas |
+| Escarcha | Tornado de láminas |
+| Sombra | Agujero negro que traga todo y suelta un destello |
+| Magma | Erupción: columna de fuego, bombas y humo negro |
+| Oro Real | Pilar de luz con sellos apilados hasta el cielo |
+
+Es solo visual: el daño ya se aplicó en el impacto. Para quitarlo, borra `climax` de la skin.
+
+Los golpes 1-3 son discretos a propósito: así pesa el remate. Para cambiar la ráfaga de una
+skin edita `count`, `every`, `radius` y `needles` (proporción de cortes rectos).
+
+## Añadir una skin
+
+Duplica un módulo de `Skins`, cambia `id` y edita sus listas. Si escribes mal un `kind`,
+una textura o una fase, la skin se rechaza al arrancar con un aviso que dice qué falla.
+
+```lua
+{ kind = "Mesh", shape = "Torn", at = 0.05, dur = 0.2, spin = 60, scale = { 1, 1.1 },
+  color = { WHITE, RED }, trans = { 0, 1 }, tier = 2, only = "finisher" }
+```
+
+- `tier`: 1 siempre, 2 media/alta, 3 solo alta. `only`: `"light"` o `"finisher"`.
+- Filos: `Brush Clean Core Faceted Laminar Torn Crust`. Formas: `Ring ThinRing TornRing
+  Polygon3..6 Mandala Spike Needle Ball`. Una lista en `shape` o `count` elige por golpe.
+- `missing = "TX_..."`: capa de repuesto que solo sale si esa textura aún no tiene ID.
+- `frame`: `swing`, `impact`, `ground` o `root`.
+
+## Combo: tiempos y estados
+
+Todo sale de `Weapons` (`F` = un cuadro a 60 fps): `windup`, `active`, `recover`, `cancel` (desde cuándo se puede salir con dash o
+bloqueo), `stun`, `push` y `hitstop`. Si no pones `cancel`, `stun` o `push`, se deducen para que los cuatro golpes encadenen.
+
+- **Servidor** (`CombatService`, `Status`): cadencia, daño, aturdimiento, derribo, dash y bloqueo. Adelanta la hitbox lo que mide de
+  ping (0,1 s como mucho). Los tres atributos `Stunned`, `Blocking` y `Downed` los escribe él, y también `WalkSpeed` y los saltos
+  mientras duran: si tu juego cambia esa velocidad (sprint), hazlo cuando no esté en ninguno de ellos.
+- **Cliente** (`CombatInput`): dibuja el golpe y el impacto sin esperar al ping, con la misma caja que el servidor (`shared/Hitbox`).
+  Guarda una pulsación adelantada hasta 0,25 s. El hitstop retrasa el golpe siguiente.
+- **Bloqueo:** para los golpes 1 a 3 de frente; el remate rompe la guardia. **Derribado:** no recibe golpes normales hasta levantarse.
+
+Prueba con red simulada: `lune run tests/combo`. Vídeo de una partida: `lune run tests/film <carpeta> Acero Espada COMBO [CUERPO]`.
+
+## Marcadores en tus animaciones
+
+`tools/combo_markers.luau` (barra de comandos de Studio) pone SFX, WindupEnd, HitboxOn, HitboxOff, CancelOpen y End en el
+KeyframeSequence seleccionado, con los tiempos de `Weapons`, y avisa de fallos (sin hold, brazo antes que cadera, Linear...).
+Prueba: `lune run tests/markers`.
+
+## Usar tu propia hitbox
+
+Borra `CombatService` y su uso en `Main`, y desde tu sistema llama a:
+
+```lua
+VFXBroadcaster.swing(player, stepIndex, seq)          -- al aceptar el ataque
+VFXBroadcaster.hit(player, stepIndex, seq, victims)   -- al confirmar el daño
+```
+
+`seq` es el número que manda el cliente en `SwingRequest`. Con el `CombatService` incluido,
+conecta bloqueos e i-frames en `CombatService.CanDamage` y pon el atributo `Stunned` al
+personaje para impedir ataques (`Status.stun(personaje, segundos)` lo hace por ti). **Quien equipa es el servidor:**
+`player:SetAttribute("WeaponId", "Hacha")` y `player:SetAttribute("SkinId", "Magma")`.
+
+## Rendimiento
+
+- Todo sale de un pool con tope por tipo; si se agota, el layer se omite.
+- Calidad automática por FPS (baja a los 1.5 s por debajo de 42 FPS, sube tras 12 s buenos).
+  Para fijarla: atributo `VFXQuality` = 1, 2 o 3 en el Player.
+- LOD por distancia y máximo de golpes ajenos simultáneos: 5 / 10 / 18.
+- Remate más caro (medido en `tests/run`): 67 / 114 / 157 piezas en baja / media / alta.
+- Ulti más cara (medida en `tests/ultis`): 106 / 198 / 269 piezas.
+- Atributo `ReduceFlashes = true` (o "reducir movimiento" del sistema): sin impact frames
+  y sacudida al 25 %. En las ultis quita además destellos, líneas y cámara cinematográfica.
+
+## Checklist de assets
+
+Sin importar nada ya funciona, con texturas y sonidos incluidos en Roblox. Por orden de
+impacto visual:
+
+**Texturas:** ya dibujadas en `assets/textures`. Súbelas (Asset Manager > Bulk Import) y
+pega cada ID en `Assets.Textures`.
+
+- [ ] `TX_Impact_Spiky`, `TX_Flare4`, `TX_Glow`: destellos
+- [ ] `TX_Smoke_4x4`, `TX_Slash_4x4`, `TX_Burst_4x4`, `TX_ShockRing`, `TX_WindArc`: humo
+      simulado, trazos que se deshacen, estallido, soltada y aire. Sin ellas el remate pierde casi todo el parecido con el video
+- [ ] `TX_Fog_4x4`, `TX_Dust_4x4`, `TX_Fire_4x4`: flipbooks 4x4 de 1024 px, no redimensionar
+- [ ] `TX_SpeedLines`: líneas de velocidad de las ultis (sin ID no salen)
+- [ ] `TX_Streak`: Beams y Trails (tira vertical)
+- [ ] `TX_Shard`, `TX_Wisp`, `TX_Tear`, `TX_Ember`, `TX_Square`: partículas
+- [ ] `TX_Decal_Frost`, `TX_Decal_Scorch`, `TX_Decal_Cut`: suelo (sin ID se omiten)
+
+![Texturas](docs/texturas.png)
+
+**Sonidos:** IDs en `Assets.Sounds`. Debes conseguirlos tú.
+
+- [ ] `SFX_Swing`, `SFX_Swing_Heavy`, `SFX_Hit`, `SFX_Hit_Heavy` (tienen sustituto)
+- [ ] `SFX_Cristal_Form`, `SFX_Cristal_Shatter`, `SFX_Escarcha_Wind`, `SFX_Escarcha_Freeze`,
+      `SFX_Sombra_Implode`, `SFX_Sombra_Tear`, `SFX_Magma_Burst`, `SFX_Magma_Sizzle`,
+      `SFX_Oro_Chime`, `SFX_Oro_Impact` (mudos hasta que pongas ID)
+
+**Animaciones:** cuatro IDs por arma en `Assets.Animations` para los golpes normales.
+
+- [ ] El filo debe cruzar el frente entre `windup` y `windup + active` de `Weapons`
+
+**Arma:** dos Attachments en tu modelo, para que la estela siga la hoja real.
+
+- [ ] `TrailBase` (junto a la guarda) y `TrailTip` (punta). Si faltan, se simula el recorrido.
+
+**Mallas (opcional):** se generan solas. Para esculpir una en Blender, parte del `.obj` de
+`assets/meshes`, conserva la orientación (adelante -Z, arriba +Y), impórtala y ponla en
+`CombatVFXAssets/Meshes` con el mismo nombre. Se ajusta sola al tamaño.
+
+- [ ] Filos: `MESH_<Estilo>_<Perfil>`, p. ej. `MESH_Crust_AxeArc`. Perfiles: `SwordArc`,
+      `AxeArc`, `DaggerArc`, `SpearArc`, `SpearThrust`
+- [ ] Formas: `MESH_Ring`, `MESH_ThinRing`, `MESH_TornRing`, `MESH_Polygon3`..`6`,
+      `MESH_Mandala`, `MESH_Spike`, `MESH_Needle`
+
+## Qué está comprobado y qué no
+
+`node tools/preview/film.js` renderiza el combo en video a partir de `tests/film.luau`
+(`lune run tests/film <carpeta> <Skin> ULTI` para una ulti).
+
+`tools/check.sh` pasa tipos estrictos y ejecuta el sistema en un motor simulado (Lune):
+6 skins x 4 armas, daño único por golpe, anti-spam, retorno al pool y hitstop. De las ultis: reglas y daño en el
+servidor, y que cámara, luz, poses y pool vuelvan a su sitio al acabar o al cancelar.
+
+Falta verlo **en Studio**, donde hay que ajustar a ojo:
+
+- brillo según el Bloom de tu mapa (el place de prueba trae uno: copia sus valores);
+- el negativo de Sombra (`contrast = -2`);
+- la refracción del vidrio (depende de la calidad gráfica);
+- las poses de las ultis con tu avatar y tu arma en la mano (aquí se vieron en un R15 de bloques);
+- FPS reales en móvil y sensación del hitstop con tus animaciones.
