@@ -23,8 +23,8 @@ do -- a mano: el lookAt de Lune no coincide con el de Roblox
 	local right = V3.yAxis:Cross(back).Unit
 	Env.camera.CFrame = CF.fromMatrix(eye, right, back:Cross(right), back)
 end
-for _, def in Env.require(Env.shared.Assets).Textures do
-	def.id = "1"
+for name, def in Env.require(Env.shared.Assets).Textures do
+	def.id = name
 end
 Env.require(Env.server.VFXBroadcaster)
 Env.require(Env.client)
@@ -104,7 +104,7 @@ local function snap()
 			local a, b = p.Attachment0.WorldCFrame, p.Attachment1.WorldCFrame
 			local kp = p.Color.Keypoints
 			table.insert(ribbons, { z = p.ZOffset, p0 = vec(a.Position), p1 = vec(b.Position), c0 = vec(a.Position + a.RightVector * p.CurveSize0), c1 = vec(b.Position - b.RightVector * p.CurveSize1),
-				w0 = r(p.Width0), w1 = r(p.Width1), t = numbers(p.Transparency), color = rgb(kp[1].Value), color1 = rgb(kp[#kp].Value), bright = p.Brightness, le = p.LightEmission })
+				w0 = r(p.Width0), w1 = r(p.Width1), tex = p.Texture, t = numbers(p.Transparency), color = rgb(kp[1].Value), color1 = rgb(kp[#kp].Value), bright = p.Brightness, le = p.LightEmission })
 		elseif p:IsA("Highlight") and p.Enabled then
 			table.insert(shot.fills, { who = if p.Adornee == me.Character then 0 else 1, fill = rgb(p.FillColor), outline = rgb(p.OutlineColor) })
 		end
@@ -135,13 +135,14 @@ local function snap()
 end
 
 local clock = 0
+local STEP = 120 // (tonumber(process.env.FPS) or 30)
 local function run(seconds, before)
 	for _ = 1, math.round(seconds * 120) do
 		if before then before() end
 		Env.frame(1 / 120)
 		advance(1 / 120)
 		clock += 1
-		if clock % 4 == 0 then snap() end
+		if clock % STEP == 0 then snap() end
 	end
 end
 

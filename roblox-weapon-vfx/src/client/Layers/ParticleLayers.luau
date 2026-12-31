@@ -34,7 +34,9 @@ local function build(layer: Types.Layer): Rig?
 	end
 	emitter.Texture = texture
 	if flipbook then
-		emitter.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+		emitter.FlipbookLayout = if Assets.Textures[layer.texture].grid == 2
+			then Enum.ParticleFlipbookLayout.Grid2x2
+			else Enum.ParticleFlipbookLayout.Grid4x4
 		emitter.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
 	end
 	emitter.Parent = attachment

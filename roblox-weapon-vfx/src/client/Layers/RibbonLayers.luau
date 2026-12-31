@@ -162,20 +162,22 @@ end
 -- Perfil del trazo: { posición, grueso }. La cabeza pesa más que la cola.
 local BODY = { { 0, 0 }, { 0.3, 0.72 }, { 0.68, 1 }, { 1, 0 } }
 local HAIR = { { 0, 0 }, { 0.6, 1 }, { 1, 0 } }
-type Stroke = { rigs: { BeamRig }, form: { { number } }, width: number, side: number, from: number, to: number }
+-- Pincelada dibujada (TX_Stroke): la textura ya trae la forma, las cerdas y el borde claro.
+local WHOLE = { { 0, 1 }, { 1, 1 } }
+type Stroke = { rigs: { BeamRig }, kind: string, form: { { number } }, width: number, side: number, from: number, to: number }
 
-local function takeStroke(core: boolean): BeamRig?
-	return Pool.take(if core then "Slash:core" else "Slash:halo", 150, function()
+local function takeStroke(kind: string): BeamRig?
+	return Pool.take("Slash:" .. kind, 150, function()
 		local a0, a1, beam = newAttachment(), newAttachment(), Instance.new("Beam")
 		beam.Enabled = false
 		beam.Attachment0, beam.Attachment1 = a0, a1
-		beam.Texture = Assets.texture("TX_Streak") or ""
+		beam.Texture = Assets.texture(if kind == "drawn" then "TX_Stroke" else "TX_Streak") or ""
 		beam.TextureMode = Enum.TextureMode.Stretch
 		beam.TextureSpeed = 0
 		beam.LightInfluence = 0
 		beam.FaceCamera = true
-		beam.Segments = 10
-		beam.ZOffset = if core then 0.4 else 0
+		beam.Segments = if kind == "drawn" then 28 else 10
+		beam.ZOffset = if kind == "halo" then 0 elseif kind == "drawn" then 0.5 else 0.4
 		beam.Parent = World.Folder
 		return { a0 = a0, a1 = a1, beam = beam }
 	end)
@@ -192,21 +194,31 @@ function RibbonLayers.Slash(ctx: Context.Context, layer: Types.Layer)
 	local arc: number = layer.arc or 0
 	local hairs = if ctx.tier == 1 then 0 else math.ceil((layer.hairs or 3) * (if ctx.tier == 2 then 0.6 else 1))
 	local strokes: { Stroke } = {}
-	local function add(form: { { number } }, core: boolean, w: number, side: number, from: number, to: number)
+	local function add(form: { { number } }, kind: string, w: number, side: number, from: number, to: number)
 		local pair = {}
 		for _ = 2, #form do
-			local rig = takeStroke(core)
+			local rig = takeStroke(kind)
 			if rig then
 				table.insert(pair, rig)
 			end
 		end
-		table.insert(strokes, { rigs = pair, form = form, width = w, side = side, from = from, to = to })
+		table.insert(strokes, { rigs = pair, kind = kind, form = form, width = w, side = side, from = from, to = to })
 	end
-	add(BODY, false, width * 2.2, 0, 0, 1)
-	add(BODY, true, width * 0.7, 0, 0.02, 0.98)
+	if layer.stroke and Assets.texture("TX_Stroke") then
+		if not layer.matte then
+			add(BODY, "halo", width * 1.7, 0, 0, 1)
+		end
+		add(WHOLE, "drawn", width * 1.15, 0, 0, 1)
+		for i = 1, math.ceil(hairs / 3) do -- segundas cerdas, más finas y desplazadas
+			add(WHOLE, "drawn", width * rng:NextNumber(0.25, 0.45), width * rng:NextNumber(0.6, 1.1) * (if i % 2 == 0 then 1 else -1), rng:NextNumber(0, 0.25), rng:NextNumber(0.7, 0.95))
+		end
+	else
+		add(BODY, "halo", width * 2.2, 0, 0, 1)
+		add(BODY, "core", width * 0.7, 0, 0.02, 0.98)
+	end
 	for _ = 1, hairs do
 		local from = rng:NextNumber(0, 0.4)
-		add(HAIR, rng:NextNumber() < 0.5, width * rng:NextNumber(0.12, 0.34), width * rng:NextNumber(-1.7, 1.7), from, from + rng:NextNumber(0.35, 0.6))
+		add(HAIR, if rng:NextNumber() < 0.5 then "core" else "halo", width * rng:NextNumber(0.12, 0.34), width * rng:NextNumber(-1.7, 1.7), from, from + rng:NextNumber(0.35, 0.6))
 	end
 	-- Hacia dónde se comba: perpendicular al trazo, girado con `lean` (radianes).
 	local along = reach.Unit
@@ -235,6 +247,7 @@ function RibbonLayers.Slash(ctx: Context.Context, layer: Types.Layer)
 				local k0, k1 = stroke.form[i], stroke.form[i + 1]
 				local a, b = u0 + (u1 - u0) * k0[1], u0 + (u1 - u0) * k1[1]
 				local beam = rig.beam
+				local drawn = stroke.kind == "drawn"
 				beam.Enabled = shown
 				if shown then
 					local p, q = frame * point(a), frame * point(b)
@@ -245,13 +258,13 @@ function RibbonLayers.Slash(ctx: Context.Context, layer: Types.Layer)
 					rig.a1.WorldCFrame = CFrame.fromMatrix(q, d1, if n1.Magnitude > 0.05 then n1.Unit else d1:Cross(Vector3.yAxis).Unit)
 					local handle = (q - p).Magnitude / 3
 					beam.CurveSize0, beam.CurveSize1 = handle, handle
-					local w = stroke.width * thin
+					local w = stroke.width * (if drawn then 0.55 + 0.45 * thin else thin)
 					beam.Width0, beam.Width1 = w * k0[2], w * k1[2]
-					local isCore = beam.ZOffset > 0
-					beam.Color = ColorSequence.new(if isCore then core else halo)
-					beam.LightEmission = if (isCore and layer.ink) or layer.matte then 0 else 1
-					beam.Brightness = if isCore then 2.2 else 1.8
-					beam.Transparency = NumberSequence.new(if isCore then 0 else 0.35 + 0.45 * rest)
+					local isCore = stroke.kind ~= "halo"
+					beam.Color = ColorSequence.new(if isCore and not drawn then core else halo)
+					beam.LightEmission = if drawn or (isCore and layer.ink) or layer.matte then 0 else 1
+					beam.Brightness = if drawn then 3 elseif isCore then 2.2 else 1.8
+					beam.Transparency = NumberSequence.new(if drawn then rest ^ 2.2 elseif isCore then 0 elseif layer.stroke then 0.72 + 0.25 * rest else 0.35 + 0.45 * rest)
 				end
 			end
 		end
@@ -260,8 +273,87 @@ function RibbonLayers.Slash(ctx: Context.Context, layer: Types.Layer)
 		for _, stroke in strokes do
 			for _, rig in stroke.rigs do
 				rig.beam.Enabled = false
-				Pool.give(if rig.beam.ZOffset > 0 then "Slash:core" else "Slash:halo", rig)
+				Pool.give("Slash:" .. stroke.kind, rig)
 			end
+		end
+	end)
+end
+
+-- Beam suelto con textura propia, para las capas que dibujan plumas y espirales.
+function RibbonLayers.ribbon(texture: string, cap: number): (BeamRig?, string)
+	local key = "Ribbon:" .. texture
+	return Pool.take(key, cap, function()
+		local a0, a1, beam = newAttachment(), newAttachment(), Instance.new("Beam")
+		beam.Enabled = false
+		beam.Attachment0, beam.Attachment1 = a0, a1
+		beam.Texture = Assets.texture(texture) or ""
+		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.TextureSpeed = 0
+		beam.LightInfluence = 0
+		beam.LightEmission = 0
+		beam.FaceCamera = true
+		beam.Segments = 12
+		beam.Parent = World.Folder
+		return { a0 = a0, a1 = a1, beam = beam }
+	end), key
+end
+
+-- Espiral de pinceladas alrededor del eje +Y del marco: se abre, gira y se deshace.
+-- strands, arcs (tramos por hebra), radius (final), tall, turns, spin (vueltas), width, color, dur, follow
+function RibbonLayers.Coil(ctx: Context.Context, layer: Types.Layer)
+	local base = Context.frame(ctx, layer, "impact")
+	if not base then
+		return
+	end
+	local strands: number, arcs: number = if ctx.tier == 1 then 2 else layer.strands or 3, layer.arcs or 5
+	local texture = if Assets.texture("TX_Stroke") then "TX_Stroke" else "TX_Streak"
+	local rigs: { { rig: BeamRig, u0: number, u1: number, phase: number, wide: number } } = {}
+	local key = ""
+	for s = 1, strands do
+		for i = 1, arcs do
+			local rig, name = RibbonLayers.ribbon(texture, 90)
+			key = name
+			if rig then
+				local from = (i - 1 + (s - 1) / strands) / arcs
+				table.insert(rigs, { rig = rig, u0 = from * 0.86, u1 = from * 0.86 + 0.3, phase = s / strands * 2 * math.pi, wide = if s % 2 == 0 then 0.6 else 1 })
+			end
+		end
+	end
+	local radius: number, tall: number, turns: number = layer.radius or 4, layer.tall or 10, layer.turns or 1.6
+	local width: number = layer.width or 1.4
+	ctx.tl:clip(layer.dur or 0.5, function(alpha)
+		local frame: CFrame = if layer.follow then Context.frame(ctx, layer, "impact") or base else base
+		local e = 1 - (1 - alpha) ^ 3
+		local r0, high = radius * (0.35 + 0.65 * e), tall * (0.3 + 0.7 * e)
+		local turn = e * (layer.spin or 1.2) * 2 * math.pi
+		local function point(u: number, phase: number): Vector3
+			local a = u * turns * 2 * math.pi + phase + turn
+			local r = r0 * (0.25 + 0.75 * u)
+			return Vector3.new(math.sin(a) * r, u * high, math.cos(a) * r)
+		end
+		for _, it in rigs do
+			local span = it.u1 - it.u0
+			local p, q = point(it.u0, it.phase), point(it.u1, it.phase)
+			local t0 = (point(it.u0 + 0.004, it.phase) - p) / 0.004
+			local t1 = (q - point(it.u1 - 0.004, it.phase)) / 0.004
+			local d0, d1 = frame:VectorToWorldSpace(t0.Unit), frame:VectorToWorldSpace(t1.Unit)
+			local up = frame.UpVector
+			it.rig.a0.WorldCFrame = CFrame.fromMatrix(frame * p, d0, d0:Cross(up).Unit)
+			it.rig.a1.WorldCFrame = CFrame.fromMatrix(frame * q, d1, d1:Cross(up).Unit)
+			local beam = it.rig.beam
+			beam.CurveSize0, beam.CurveSize1 = t0.Magnitude * span / 3, t1.Magnitude * span / 3
+			beam.Width0 = width * it.wide * (0.5 + it.u0) * (1 - 0.4 * alpha)
+			beam.Width1 = width * it.wide * (0.5 + it.u1) * (1 - 0.4 * alpha)
+			beam.Color = ColorSequence.new(Context.color(layer.color, alpha))
+			beam.Brightness = 3
+			beam.Transparency = NumberSequence.new(math.clamp((alpha - 0.35) / 0.65, 0, 1) ^ 1.5)
+			beam.Enabled = true
+		end
+		return nil
+	end, function()
+		for _, it in rigs do
+			it.rig.beam.Enabled = false
+			Pool.give(key, it.rig)
 		end
 	end)
 end

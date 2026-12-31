@@ -7,8 +7,11 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage:WaitForChild("CombatVFX"):WaitForChild("Types"))
+local Assets = require(ReplicatedStorage:WaitForChild("CombatVFX"):WaitForChild("Assets"))
 local Context = require(script.Parent.Context)
+local Pool = require(script.Parent.Parent.Pool)
 local Quality = require(script.Parent.Parent.Quality)
+local RibbonLayers = require(script.Parent.RibbonLayers)
 local Shapes = require(script.Parent.Parent.Shapes)
 local World = require(script.Parent.Parent.World)
 
@@ -203,11 +206,75 @@ end
 -- de tinta sobre otra de color.
 -- count (por ala), length, open (curva 0..1: plegadas -> abanico), sweep (curva, grados
 -- hacia delante), color, edge, trans, dur
+local function drawnWings(ctx: Context.Context, layer: Types.Layer, torso: BasePart, fixed: CFrame?)
+	local count = math.max(math.ceil((layer.count or 8) * 1.4 * Quality.PoolScale[ctx.tier]), 4)
+	type Plume = { rig: any, side: number, u: number, row: number, late: number }
+	local plumes: { Plume } = {}
+	local key = ""
+	-- Dos filas: remeras largas y, encima, coberteras cortas.
+	for row = 1, 2 do
+		local n = if row == 1 then count else math.ceil(count * 0.7)
+		for side = -1, 1, 2 do
+			for i = 1, n do
+				local rig, name = RibbonLayers.ribbon("TX_Feather", 130)
+				key = name
+				if rig then
+					rig.beam.ZOffset = row * 0.15
+					table.insert(plumes, { rig = rig, side = side, u = (i - 1) / (n - 1), row = row, late = (i * 0.618) % 1 })
+				end
+			end
+		end
+	end
+	local length: number, dur: number = layer.length or 5, layer.dur or 0.6
+	ctx.tl:clip(dur, function(alpha, t)
+		local base = fixed or torso.CFrame * CFrame.new(0, 0.5, 0.6)
+		local eye = Workspace.CurrentCamera.CFrame.Position
+		local trans = Context.number(layer.trans or { 0, 0, 0, 1 }, alpha, 0)
+		local color = Context.color(layer.edge or layer.color, alpha)
+		for _, p in plumes do
+			-- Las puntas llegan tarde: el ala se abre como un látigo, no de una pieza.
+			local a = math.clamp(alpha - 0.09 * p.u, 0, 1)
+			local open = Context.number(layer.open or { 0, 1, 1, 0.9 }, a, 1)
+			local sweep = math.rad(Context.number(layer.sweep or { -30, 25, 10 }, a, 0))
+			local angle = math.rad(-82 + (26 + 124 * p.u) * open) + math.sin(t * 22 + p.late * 6) * 0.025
+			local out = CFrame.Angles(0, -sweep * p.side * (0.4 + p.u), 0) * Vector3.new(math.cos(angle) * p.side, math.sin(angle), 0.18 - 0.1 * p.row)
+			local dir = base:VectorToWorldSpace(out).Unit
+			local drop = base:VectorToWorldSpace(Vector3.new(math.sin(angle) * p.side, -math.cos(angle), 0)).Unit -- hacia abajo del ala
+			local s = length * (0.55 + 0.45 * math.sin(math.pi * (0.16 + 0.6 * p.u))) * (0.35 + 0.65 * open) * (if p.row == 1 then 1.1 else 0.56) * (0.94 + 0.12 * p.late)
+			local root = base.Position + base:VectorToWorldSpace(Vector3.new(p.side * (0.25 + p.u * length * 0.26 * open), p.u * length * 0.17 * open, 0))
+			local near = (root + dir * s * 0.5 - eye).Magnitude
+			local hide = math.max(trans, 1 - math.clamp((near - s * 0.55 - 2) / 4, 0, 1))
+			-- Sale recta y se vence hacia abajo en la punta.
+			local d0, d1 = (dir - drop * 0.12).Unit, (dir + drop * 0.5).Unit
+			local face = d0:Cross(drop).Unit
+			p.rig.a0.WorldCFrame = CFrame.fromMatrix(root, d0, face)
+			p.rig.a1.WorldCFrame = CFrame.fromMatrix(root + dir * s + drop * s * 0.1, d1, face)
+			local beam = p.rig.beam
+			beam.CurveSize0, beam.CurveSize1 = s * 0.33, s * 0.33
+			beam.Width0, beam.Width1 = s * 0.36, s * 0.3
+			beam.Color = ColorSequence.new(color)
+			beam.Brightness = 3
+			beam.Transparency = NumberSequence.new(math.clamp(hide, 0, 1))
+			beam.Enabled = hide < 0.99
+		end
+		return nil
+	end, function()
+		for _, p in plumes do
+			p.rig.beam.Enabled = false
+			Pool.give(key, p.rig)
+		end
+	end)
+end
+
 function UltLayers.Wings(ctx: Context.Context, layer: Types.Layer)
 	local character = ctx.character
 	local found = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
 	local torso = if found and found:IsA("BasePart") then found else ctx.root
 	local fixed = if layer.frame then Context.frame(ctx, layer, "stage") else nil
+	if Assets.texture("TX_Feather") then
+		drawnWings(ctx, layer, torso, fixed)
+		return
+	end
 	local count = math.max(math.ceil((layer.count or 7) * Quality.PoolScale[ctx.tier]), 3)
 	type Quill = { ink: Shapes.Shape, rim: Shapes.Shape?, side: number, u: number }
 	local quills: { Quill } = {}

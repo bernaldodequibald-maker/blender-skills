@@ -349,73 +349,220 @@ def small(q):
     return np.asarray(Image.fromarray((np.clip(q, 0, 1) * 255).astype(np.uint8)).resize((256, 256), Image.LANCZOS)) / 255
 
 
+def sample(img, u, v):
+    """Lee img (n x n, periódica) en coordenadas de píxel con interpolación bilineal."""
+    n = img.shape[0]
+    i, j = np.floor(v).astype(int), np.floor(u).astype(int)
+    fv, fu = v - i, u - j
+    i0, i1, j0, j1 = i % n, (i + 1) % n, j % n, (j + 1) % n
+    return (img[i0, j0] * (1 - fu) + img[i0, j1] * fu) * (1 - fv) + (img[i1, j0] * (1 - fu) + img[i1, j1] * fu) * fv
+
+
+def curl(n, cells, seed):
+    f = noise(n, cells, 3, seed)
+    gy, gx = np.gradient(f)
+    k = 1 / max(np.abs(gx).max(), np.abs(gy).max())
+    return gy * k, -gx * k
+
+
+# TINTA: el color de la skin tiñe el brillo; el cuerpo queda casi negro. Así una sola
+# imagen lleva la masa oscura, el borde húmedo y los reflejos, sin rebordes borrosos.
+def wet(f, rim, detail, dark=0.035):
+    """Valor de una mancha a partir de su distancia al borde f (positiva dentro)."""
+    edge_light = np.exp(-np.clip(f, 0, None) / rim)
+    return np.clip(dark + edge_light * (0.55 + 0.6 * detail) + 0.16 * np.clip(detail - 0.62, 0, 1) / 0.38, 0, 1)
+
+
+def splash_field(x, y, seed, k, count=30, drops=60):
+    n = x.shape[0]
+    rng = np.random.default_rng(seed)
+    wob = noise(n, 4, 4, seed + 1) - 0.5
+    x, y = x + wob * 0.07, y + (noise(n, 5, 4, seed + 2) - 0.5) * 0.07
+    f = 0.05 + 0.2 * k + wob * 0.5 - np.hypot(x * 0.86 + y * 0.3, y * 1.12)
+    for _ in range(count):
+        ang, length = rng.uniform(0, 2 * np.pi), 0.34 + 0.58 * rng.random() ** 1.6
+        width, bead, bend = rng.uniform(0.03, 0.12), rng.uniform(0.006, 0.032), rng.uniform(-0.35, 0.35)
+        tip = length * k
+        p, q = x * np.cos(ang) + y * np.sin(ang), -x * np.sin(ang) + y * np.cos(ang)
+        s = np.clip(p / tip, 0, 1)
+        q = np.abs(q - bend * p * s * 0.5)
+        thin = width * (1.9 * (1 - s) ** 2 + 0.16 + 0.1 * np.sin(s * 9 + ang * 5) * s)
+        f = np.maximum(f, np.where((p > 0) & (p < tip), thin - q, -1))
+        f = np.maximum(f, bead - np.hypot((p - tip) * 0.6, q))
+    for _ in range(drops):
+        ang, far, size = rng.uniform(0, 2 * np.pi), 0.4 + 0.54 * rng.random(), 0.004 + 0.022 * rng.random() ** 2.5
+        d = far * (0.3 + 0.7 * k)
+        px, py = x - np.cos(ang) * d, y - np.sin(ang) * d
+        along, across = px * np.cos(ang) + py * np.sin(ang), -px * np.sin(ang) + py * np.cos(ang)
+        f = np.maximum(f, size - np.hypot(along * 0.45, across))
+    return f
+
+
 def ink_sheet(name):
-    """Mancha de tinta: revienta en brazos con gota en la punta y se abre en agujeros."""
-    n = 512
+    """Salpicadura: revienta, estira brazos y se abre en agujeros con borde brillante."""
+    n = 768
     x, y = grid(n)
-    wob = noise(n, 4, 4, 141) - 0.5
-    x, y = x + wob * 0.05, y + (noise(n, 4, 4, 142) - 0.5) * 0.05
+    grain, detail = noise(n, 6, 5, 144), noise(n, 14, 4, 145)
     r = np.hypot(x, y)
-    rng = np.random.default_rng(143)
-    arms = [(rng.uniform(0, 2 * np.pi), 0.34 + 0.6 * rng.random() ** 1.7, rng.uniform(0.03, 0.13), rng.uniform(0.008, 0.04)) for _ in range(30)]
-    drops = [(rng.uniform(0, 2 * np.pi), rng.uniform(0.45, 0.92), rng.uniform(0.008, 0.028)) for _ in range(46)]
-    grain = noise(n, 7, 5, 144)
     frames = []
     for i in range(16):
         t = i / 15
-        k = 1 - (1 - np.clip(t * 2.4 + 0.22, 0, 1)) ** 3
-        f = 0.06 + 0.2 * k + wob * 0.6 - np.hypot(x * 0.86 + y * 0.3, y * 1.12)
-        for ang, length, width, bead in arms:
-            tip = length * k
-            p, q = x * np.cos(ang) + y * np.sin(ang), np.abs(-x * np.sin(ang) + y * np.cos(ang))
-            s = np.clip(p / tip, 0, 1)
-            thin = width * (1.9 * (1 - s) ** 2 + 0.35) * (1 - 0.55 * t)
-            f = np.maximum(f, np.where((p > 0) & (p < tip), thin - q, -1))
-            f = np.maximum(f, bead * (1 - 0.4 * t) - np.hypot(p - tip, q))
-        for ang, far, size in drops:
-            d = far * (0.35 + 0.65 * k)
-            f = np.maximum(f, size * (1 - 0.5 * t) - np.hypot(x - np.cos(ang) * d, y - np.sin(ang) * d))
-        gone = 1.15 * np.clip((t - 0.2) / 0.8, 0, 1) ** 0.9
-        al = edge(f, 0.007) * edge(grain + 0.5 * r + 0.1 - gone, 0.03)
-        frames.append((small(al), small(0.55 + 0.45 * edge(0.02 - f, 0.012))))
+        k = 1 - (1 - np.clip(t * 2.2 + 0.25, 0, 1)) ** 3
+        f = splash_field(x, y, 143, k)
+        gone = 1.15 * np.clip((t - 0.22) / 0.78, 0, 1) ** 0.9
+        hole = (grain + 0.5 * r + 0.1 - gone) * 0.35
+        f = np.minimum(f, hole) if t > 0.22 else f
+        frames.append((small(edge(f, 0.005)), small(wet(f, 0.012, detail))))
     sheet_from(name, frames)
 
 
-def crane_sheet(name):
-    """Grulla de tinta de frente: alas arriba, aletazo y se deshace."""
+def splat(n):
+    """Charco de tinta visto desde arriba."""
+    x, y = grid(n)
+    f = splash_field(x, y, 233, 1, 34, 110)
+    mask = np.clip((0.98 - np.hypot(x, y)) / 0.05, 0, 1)
+    return edge(f, 0.003) * mask, wet(f, 0.011, noise(n, 18, 4, 236))
+
+
+def bristles(n, along, across, seed, lanes=70):
+    """Cerdas: líneas a lo largo del trazo que se cortan al secarse el pincel. 0..1"""
+    fine = noise(n, lanes, 2, seed)
+    wide = noise(n, lanes // 5, 3, seed + 1)
+    u, v = np.clip(across, 0, 0.999) * n, np.clip(along, 0, 0.999) * n
+    return np.clip((0.6 * sample(fine, u, v * 0.035) + 0.4 * sample(wide, u, v * 0.09) - 0.5) * 2.1 + 0.5, 0, 1)
+
+
+def brush_body(n, along, across, dry, seed):
+    """Alfa y valor de una pincelada: along 0 arranque..1 punta, across 0 borde claro..1."""
+    b = bristles(n, along, across, seed)
+    side = np.minimum(across, 1 - across)
+    keep = b + 0.42 - dry * (0.72 + 0.6 * np.clip(1 - side * 5, 0, 1))
+    al = edge(keep - 0.32, 0.05) * edge(side - 0.03 * b, 0.02)
+    crisp = np.exp(-np.clip(across - 0.02, 0, None) / 0.05)
+    val = 0.03 + 0.95 * crisp + 0.55 * np.clip((b - 0.6) / 0.25, 0, 1) * (0.25 + 0.75 * dry) + 0.3 * np.exp(-np.clip(1 - across, 0, None) / 0.03)
+    return al, np.clip(val, 0, 1)
+
+
+def stroke_tex(n):
+    """Pincelada completa para un Beam: arranque cargado (abajo) y punta seca (arriba)."""
+    x, y = grid(n)
+    v = (y + 1) / 2
+    half = 0.95 * np.clip(np.sin(np.pi * np.clip(v, 0, 1) ** 0.8), 0, 1) ** 1.35 + 1e-4
+    half = half * (1 - 0.07 * noise(n, 7, 4, 171))
+    across = (x / half + 1) / 2
+    dry = 0.22 + 0.78 * np.clip((np.abs(v - 0.42) - 0.08) / 0.4, 0, 1) ** 0.9
+    al, val = brush_body(n, v, across, dry, 172)
+    return al * (np.abs(x) < half), val
+
+
+def enso(n):
+    """Círculo de un solo trazo, con el final seco."""
+    x, y = grid(n)
+    r, a = np.hypot(x, y), (np.arctan2(y, x) / (2 * np.pi) + 0.12) % 1
+    width = 0.05 + 0.13 * np.sin(np.pi * np.clip(a * 1.04, 0, 1) ** 0.6) ** 0.8
+    mid = 0.79 + 0.035 * np.cos(a * 2 * np.pi)
+    across = 1 - (r - mid + width / 2) / width
+    al, val = brush_body(n, a, across, 0.12 + 0.95 * np.clip((a - 0.25) / 0.6, 0, 1), 181)
+    return al * (np.abs(across - 0.5) < 0.5) * edge(0.965 - a, 0.01), val
+
+
+def feather(n):
+    """Pluma para un Beam: raíz abajo, punta arriba. Oscura, con barbas y raquis de luz."""
+    x, y = grid(n)
+    v = (y + 1) / 2
+    shaft = 0.1 * np.sin(v * 2.2)
+    q = x - shaft
+    left = 0.52 * np.clip(np.sin(np.pi * np.clip(v, 0, 1) ** 0.72), 0, 1) ** 0.6
+    right = 0.8 * np.clip(np.sin(np.pi * np.clip(v, 0, 1) ** 0.86), 0, 1) ** 0.7
+    half = np.where(q < 0, left, right) + 1e-4
+    lane = np.abs(q) / half
+    barb = v * 1.0 - np.abs(q) * 0.62                     # las barbas salen en diagonal
+    rows = noise(n, 120, 2, 191)[(np.clip(barb, 0, 0.999) * n).astype(int), (q > 0).astype(int) * 40]
+    locks = noise(n, 13, 2, 192)[(np.clip(barb, 0, 0.999) * n).astype(int), (q > 0).astype(int) * 60]
+    reach = 1 - 0.34 * np.clip((locks - 0.52) / 0.2, 0, 1) - 0.1 * rows
+    split = edge(np.abs(locks - 0.5) - 0.012 * np.clip((lane - 0.35) * 3, 0, 1), 0.006)
+    al = edge(reach - lane, 0.02) * np.maximum(split, lane < 0.3)
+    rib = np.exp(-(np.abs(q) / (0.018 + 0.02 * (1 - v))) ** 2)
+    al = np.maximum(al, rib * (v > 0.01) * (v < 0.97))
+    val = 0.05 + 0.9 * rib + 0.95 * np.clip((lane / reach - 0.78) / 0.22, 0, 1) ** 1.6 + 0.3 * np.clip((rows - 0.55) / 0.2, 0, 1) * lane + 0.35 * np.clip((v - 0.8) / 0.2, 0, 1)
+    return al, np.clip(val, 0, 1)
+
+
+def cloud_sheet(name):
+    """Tinta en agua: filamentos que un campo de remolinos estira y disuelve."""
     n = 512
     x, y = grid(n)
-    grain, wob = noise(n, 9, 5, 151), noise(n, 5, 4, 152) - 0.5
+    fields = [curl(n, c, 201 + c) for c in (3, 6, 12)]
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    base = noise(n, 8, 5, 211)
+    seedmap = np.clip(0.62 - r * 1.25 + 0.5 * (base - 0.5) + 0.16 * np.sin(a * 7 + base * 6), 0, 1)
+    px, py = np.meshgrid(np.arange(n, dtype=float), np.arange(n, dtype=float))
+    ex, ey = (px - n / 2), (py - n / 2)
+    u, v = px.copy(), py.copy()
     frames = []
     for i in range(16):
         t = i / 15
-        beat = 1 - (1 - np.clip((i - 2) / 7, 0, 1)) ** 3
-        lift = np.radians(62 - 74 * beat)
-        dx, dy = x + wob * (0.02 + 0.12 * t * t), y + wob * 0.04
-        f = 1 - np.hypot(dx / 0.1, (dy + 0.12) / 0.24)
-        f = f * 0.1
-        f = np.maximum(f, stroke(dx, dy, [(0, 0.04), (0.045, 0.2), (-0.03, 0.34), (0.01, 0.46), (0.05, 0.47)], [0.09, 0.05, 0.036, 0.034, 0.06]))
-        f = np.maximum(f, stroke(dx, dy, [(0.05, 0.47), (0.2, 0.42)], [0.045, 0.002]))
+        for _ in range(3):
+            du = sum(w * sample(f[0], u, v) for f, w in zip(fields, (3.6, 2.6, 1.5)))
+            dv = sum(w * sample(f[1], u, v) for f, w in zip(fields, (3.6, 2.6, 1.5)))
+            u, v = u - du, v - dv
+        grow = 1.0 + 0.6 * (1 - (1 - t) ** 2)
+        su, sv = n / 2 + (u - n / 2) / grow, n / 2 + (v - n / 2) / grow
+        inside = (su > 1) & (su < n - 2) & (sv > 1) & (sv < n - 2)
+        d = sample(seedmap, su, sv) * inside
+        thread = 1 - np.abs(2 * sample(base, su * 1.5, sv * 1.5) - 1)      # crestas finas
+        dens = np.clip(d * (0.45 + 1.25 * np.clip((thread - 0.55) / 0.45, 0, 1) ** 1.5), 0, 1)
+        fade = (1 - t) ** 0.75
+        al = np.clip((dens - 0.05 * t) * 4.2, 0, 1) * fade
+        gy, gx = np.gradient(dens)
+        light = np.clip((-gx - gy) * 16, 0, 1)
+        val = 0.05 + 0.6 * light + 0.5 * np.clip(0.32 - dens, 0, 1) / 0.32 * (dens > 0.02)
+        frames.append((small(al), small(val)))
+    sheet_from(name, frames, True)
+
+
+def crane_sheet(name):
+    """Grulla de tinta en 2x2 (512 px por cuadro): alza, abre, bate y se deshace."""
+    n, cell = 1024, 512
+    x, y = grid(n)
+    grain, wob, barb = noise(n, 9, 5, 151), noise(n, 5, 4, 152) - 0.5, noise(n, 60, 2, 153)
+    alpha, value = np.zeros((cell * 2, cell * 2)), np.ones((cell * 2, cell * 2))
+    for i, (deg, melt) in enumerate(((60, 0), (24, 0), (-6, 0.12), (-16, 0.62))):
+        lift = np.radians(deg)
+        dx, dy = x + wob * (0.015 + 0.14 * melt), y + wob * 0.03
+        body = np.maximum((1 - np.hypot(dx / 0.095, (dy + 0.12) / 0.24)) * 0.09,
+                          stroke(dx, dy, [(0, 0.04), (0.04, 0.13), (0.045, 0.22), (0, 0.3), (-0.03, 0.37), (0, 0.45), (0.05, 0.47)], [0.09, 0.055, 0.044, 0.037, 0.034, 0.038, 0.056]))
+        body = np.maximum(body, stroke(dx, dy, [(0.05, 0.47), (0.2, 0.42)], [0.042, 0.002]))
         for s in (-0.03, 0.03):
-            f = np.maximum(f, stroke(dx, dy, [(s, -0.3), (s * 1.8, -0.62), (s * 1.2, -0.92)], [0.026, 0.016, 0.004]))
+            body = np.maximum(body, stroke(dx, dy, [(s, -0.3), (s * 1.8, -0.62), (s * 1.2, -0.92)], [0.022, 0.013, 0.003]))
+        f, val = body, wet(body, 0.008, barb)
         for side in (-1, 1):
             elbow = np.array([0.07 + 0.3 * np.cos(lift), 0.02 + 0.3 * np.sin(lift)])
             tipa = lift * 0.75 - 0.1
             wrist = elbow + 0.22 * np.array([np.cos(tipa), np.sin(tipa)])
-            arm = [np.array([0.05, 0.0]), elbow, wrist]
-            f = np.maximum(f, stroke(dx * side, dy, arm, [0.12, 0.1, 0.05]))
-            for q in range(13):
-                u = q / 12
-                at = arm[0] + (elbow - arm[0]) * u * 2 if u < 0.5 else elbow + (wrist - elbow) * (u - 0.5) * 2
-                ang = -1.75 + (tipa + 1.72) * u ** 1.5
-                length = 0.2 + 0.24 * u ** 0.8
-                end = at + length * np.array([np.cos(ang), np.sin(ang)])
-                bend = (at + end) / 2 + 0.03 * np.array([-np.sin(ang), np.cos(ang)])
-                f = np.maximum(f, stroke(dx * side, dy, [at, bend, end], [0.05, 0.062, 0.004]))
-        gone = 1.2 * np.clip((t - 0.5) / 0.5, 0, 1)
-        al = edge(f, 0.006) * edge(grain + 0.14 - gone, 0.04)
-        frames.append((small(al), small(0.6 + 0.4 * edge(0.012 - f, 0.01))))
-    sheet_from(name, frames)
+            for row, count, scale in ((0, 17, 1.0), (1, 12, 0.5)):        # remeras y coberteras
+                for q in range(count):
+                    u = q / (count - 1)
+                    at = np.array([0.05, 0.0]) + (elbow - [0.05, 0.0]) * u * 2 if u < 0.5 else elbow + (wrist - elbow) * (u - 0.5) * 2
+                    ang = -1.75 + (tipa + 1.72) * u ** 1.5
+                    length = (0.2 + 0.25 * u ** 0.8) * scale
+                    d = np.array([np.cos(ang), np.sin(ang)])
+                    end = at + length * d
+                    bend = (at + end) / 2 + 0.03 * scale * np.array([-d[1], d[0]])
+                    one = stroke(dx * side, dy, [at, bend, end], [0.04, 0.056 * (0.7 + 0.3 * scale), 0.003])
+                    over = one > 0                                       # cada pluma tapa a la anterior
+                    rib = np.exp(-(np.abs(one - one.max()) / 0.006) ** 2) * 0
+                    val = np.where(over, np.maximum(wet(one, 0.0045, barb), rib), val)
+                    f = np.maximum(f, one)
+            arm = stroke(dx * side, dy, [(0.05, 0.0), elbow, wrist], [0.1, 0.075, 0.035])
+            val, f = np.where(arm > 0, wet(arm, 0.006, barb), val), np.maximum(f, arm)
+        hole = (grain + 0.12 - 1.05 * melt) * 0.3
+        val = np.where((f > 0) & (hole < 0.012) & (melt > 0), 1, val)
+        al = edge(f, 0.003) * (edge(hole, 0.006) if melt else 1)
+        r, c = divmod(i, 2)
+        for dst, src in ((alpha, al), (value, val)):
+            dst[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell] = np.asarray(Image.fromarray((np.clip(src, 0, 1) * 255).astype(np.uint8)).resize((cell, cell), Image.LANCZOS)) / 255
+    save(name, alpha, value, cell * 2)
 
 
 def shock_ring(n):
@@ -496,16 +643,18 @@ def decal_cut(n):
     return edge(f, 0.008) * (np.hypot(x, y) < 0.98)
 
 
+BIG = {"TX_SpeedLines", "TX_Splat", "TX_Enso", "TX_Stroke"}  # se ven muy grandes
 SINGLES = {"TX_Impact_Spiky": impact_spiky, "TX_Flare4": flare4, "TX_Glow": glow, "TX_Shard": shard, "TX_Wisp": wisp,
            "TX_Tear": tear, "TX_Ember": ember, "TX_Square": square, "TX_Streak": streak, "TX_ShockRing": shock_ring, "TX_WindArc": wind_arc, "TX_SpeedLines": speed_lines,
-           "TX_Decal_Frost": decal_frost, "TX_Decal_Scorch": decal_scorch, "TX_Decal_Cut": decal_cut}
+           "TX_Decal_Frost": decal_frost, "TX_Decal_Scorch": decal_scorch, "TX_Decal_Cut": decal_cut,
+           "TX_Splat": splat, "TX_Stroke": stroke_tex, "TX_Enso": enso, "TX_Feather": feather}
 SHEETS = {"TX_Fog_4x4": fog_sheet, "TX_Dust_4x4": dust_sheet, "TX_Fire_4x4": fire_sheet, "TX_Smoke_4x4": smoke_sheet,
-          "TX_Slash_4x4": slash_sheet, "TX_Burst_4x4": burst_sheet, "TX_Ink_4x4": ink_sheet, "TX_Crane_4x4": crane_sheet}
+          "TX_Slash_4x4": slash_sheet, "TX_Burst_4x4": burst_sheet, "TX_Ink_4x4": ink_sheet, "TX_InkCloud_4x4": cloud_sheet, "TX_Crane_2x2": crane_sheet}
 
 
 def make(name):
     if name in SINGLES:
-        size = 1024 if name == "TX_SpeedLines" else 512  # va a pantalla completa
+        size = 1024 if name in BIG else 512
         out = SINGLES[name](size * SS)
         save(name, *(out if isinstance(out, tuple) else (out, None)), size)
     else:

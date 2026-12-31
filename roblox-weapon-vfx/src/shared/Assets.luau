@@ -3,7 +3,7 @@
 -- Roblox) y todo sigue funcionando, con menos personalidad.
 -- flipbook = true: la hoja es 4x4 de 1024x1024; el fallback se trata como imagen suelta.
 
-export type Texture = { id: string, fallback: string?, flipbook: boolean? }
+export type Texture = { id: string, fallback: string?, flipbook: boolean?, grid: number? }
 export type SoundDef = { id: string, fallback: string? }
 
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
@@ -29,7 +29,12 @@ Assets.Textures = {
 	TX_Slash_4x4 = { id = "", flipbook = true }, -- sin id la ráfaga usa solo mallas
 	TX_Burst_4x4 = { id = "", flipbook = true },
 	TX_Ink_4x4 = { id = "", fallback = SMOKE, flipbook = true }, -- mancha de tinta (Ibis)
-	TX_Crane_4x4 = { id = "", flipbook = true }, -- grulla de los remates; sin id quedan las alas de malla
+	TX_InkCloud_4x4 = { id = "", fallback = SMOKE, flipbook = true }, -- tinta que se arremolina
+	TX_Crane_2x2 = { id = "", flipbook = true, grid = 2 }, -- grulla de los remates; sin id no sale
+	TX_Stroke = { id = "" }, -- pincelada entera para Slash; sin id, banda lisa con halo
+	TX_Feather = { id = "" }, -- pluma de las alas; sin id, plumas de malla
+	TX_Splat = { id = "" }, -- charco; sin id, mancha de malla
+	TX_Enso = { id = "" }, -- círculo de pincel; sin id, anillo de malla
 	TX_ShockRing = { id = "" }, -- sin id la soltada usa una malla (ver Beats.release)
 	TX_WindArc = { id = "" },
 	TX_Fog_4x4 = { id = "", fallback = SMOKE, flipbook = true },

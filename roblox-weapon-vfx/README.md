@@ -88,7 +88,10 @@ pantalla y efectos) en `src/shared/Fighters/Ibis.luau`.
 
 Las escenas se escriben con tiempos cómodos y `finish(...)` las comprime: cambia sus pares
 `{ escrito, final }` para acelerar o frenar un tramo. `snap` tensa los muelles del cuerpo.
-Dos texturas son suyas: `TX_Ink_4x4` (manchas) y `TX_Crane_4x4` (la grulla de los remates; sin ID no sale).
+Texturas propias (en `assets/textures`; pega cada ID en `src/shared/Assets.luau`): `TX_Stroke` (pincelada), `TX_Feather` (plumas),
+`TX_Ink_4x4` (salpicadura), `TX_InkCloud_4x4` (tinta que se arremolina), `TX_Splat` (charco), `TX_Enso` (anillo) y `TX_Crane_2x2`
+(grulla, flipbook 2x2). Llevan el dibujo en gris: el color de la capa tiñe el borde y el cuerpo queda negro. Sin ID, cada una usa
+su versión de malla o humo, menos la grulla y los anillos de golpe, que no salen.
 Alas, espirales y charcos son mallas y no necesitan subir nada.
 
 Actívalo **desde el servidor**: `player:SetAttribute("Fighter", "Ibis")`. El servidor valida objetivo,

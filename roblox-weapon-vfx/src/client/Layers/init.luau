@@ -26,6 +26,7 @@ local Handlers: { [string]: (Context.Context, Types.Layer) -> () } = {
 	Beam = RibbonLayers.Beam,
 	Trail = RibbonLayers.Trail,
 	Slash = RibbonLayers.Slash,
+	Coil = RibbonLayers.Coil,
 	Crater = GroundLayers.Crater,
 	Cracks = GroundLayers.Cracks,
 	Cuts = GroundLayers.Cuts,

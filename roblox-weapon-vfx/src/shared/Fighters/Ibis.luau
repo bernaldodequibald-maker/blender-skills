@@ -45,12 +45,29 @@ end
 local function splash(count: number, size: number): any
 	return { kind = "Emit", texture = "TX_Smoke_4x4", count = count, props = { Lifetime = range(0.35, 0.7), Speed = range(10, 34), Drag = 5, SpreadAngle = Vector2.new(180, 180), Rotation = range(-180, 180), Size = num(size * 0.3, size, size * 1.2), Transparency = num(0.05, 0.35, 1), Color = col(INK, DEEP), LightEmission = 0, Brightness = 1 } }
 end
--- Mancha dibujada: tinta con reborde de color, detrás del destello.
-local function blot(size: number, rim: Color3, at: number?): { any }
-	local function layer(scale: number, a: Color3, b: Color3, z: number, glow: number): any
-		return { kind = "Emit", at = at, texture = "TX_Ink_4x4", props = { Lifetime = range(0.42), Speed = range(0), Rotation = range(-180, 180), Size = num(size * 0.75 * scale, size * scale, size * 1.06 * scale), Transparency = num(0, 0, 0.1), Color = col(a, b), LightEmission = glow, Brightness = 1.4, ZOffset = z } }
+-- Sprite suelto con la tinta ya dibujada: masa negra y borde húmedo del color `hue`.
+local function drawn(texture: string, hue: any, size: NumberSequence, dur: number, extra: { [string]: any }?, more: { [string]: any }?): any
+	local props: any = { Lifetime = range(dur), Speed = range(0), Rotation = range(-180, 180), Size = size, Transparency = num(0, 0, 0, 1), Color = if typeof(hue) == "Color3" then col(hue, hue) else hue, LightEmission = 0, Brightness = 3, ZOffset = 1 }
+	for key, value in more or {} do
+		props[key] = value
 	end
-	return { layer(1.16, PAPER, rim, 0.4, 0.5), layer(1, INK, INK, 1, 0) }
+	local layer: any = { kind = "Emit", texture = texture, props = props }
+	for key, value in extra or {} do
+		layer[key] = value
+	end
+	return layer
+end
+local TOP, FRONT, FLAT = Enum.NormalId.Top, Enum.NormalId.Front, Enum.ParticleOrientation.VelocityPerpendicular
+-- Tinta que se queda flotando, se enrosca y se aclara.
+local function drift(count: number, size: number, dur: number, extra: { [string]: any }?): any
+	return drawn("TX_InkCloud_4x4", col(JADE, DEEP), num(size * 0.5, size, size * 1.35), dur, Beats.with({ count = count }, extra), { Lifetime = range(dur * 0.65, dur), Speed = range(size * 0.4, size * 1.3), Drag = 3, SpreadAngle = Vector2.new(180, 180), RotSpeed = range(-35, 35), Transparency = num(0, 0.1, 0.5, 1), Acceleration = V(0, 1.5, 0), ZOffset = -0.5, Brightness = 2 })
+end
+-- Anillo de pincel de cara al golpe.
+local function halo(size: number, hue: Color3, dur: number, extra: { [string]: any }?): any
+	return drawn("TX_Enso", col(PAPER, hue), num(size * 0.2, size * 0.8, size), dur, extra, { Speed = range(0.01), EmissionDirection = FRONT, Orientation = FLAT, RotSpeed = range(120, 200), Transparency = num(0, 0.1, 0.45, 1), ZOffset = 0 })
+end
+local function blot(size: number, rim: Color3, at: number?): { any }
+	return { drawn("TX_Ink_4x4", col(PAPER, rim, rim), num(size * 0.85, size * 1.2, size * 1.28), 0.46, { at = at }, { Transparency = num(0, 0, 0.1) }) }
 end
 -- Gotas estiradas que salen disparadas y caen.
 local function spray(count: number, speed: number, a: Color3, b: Color3, size: number): any
@@ -60,19 +77,21 @@ end
 local function strike(size: number, pitch: number?, tint: Color3?): { any }
 	local hue = tint or JADE
 	return Beats.join(blot(size, hue), {
-		{ kind = "Emit", texture = "TX_Burst_4x4", props = { Lifetime = range(0.16), Speed = range(0), Rotation = range(-180, 180), Size = num(size * 0.35, size * 0.6, size * 0.7), Transparency = num(0, 0.2, 0.7), Color = col(PAPER, hue), Brightness = 1.2, LightEmission = 0.2, ZOffset = 2 } },
-		{ kind = "Emit", texture = "TX_Flare4", props = { Lifetime = range(0.1), Speed = range(0), Rotation = range(-20, 20), Size = num(size * 0.4, size * 1.1, size * 0.1), Color = col(PAPER, PAPER), LightEmission = 1, Brightness = 3, ZOffset = 3 } },
+		{ kind = "Emit", texture = "TX_Glow", props = { Lifetime = range(0.3), Speed = range(0), Size = num(size * 1.2, size * 2.2, size * 2.4), Transparency = num(0.55, 0.78, 1), Color = col(hue, DEEP), LightEmission = 1, ZOffset = -2 } },
+		drift(math.clamp(math.floor(size * 0.22), 1, 5), size * 0.6, 0.85),
+		{ kind = "Emit", texture = "TX_Burst_4x4", props = { Lifetime = range(0.13), Speed = range(0), Rotation = range(-180, 180), Size = num(size * 0.28, size * 0.42, size * 0.46), Transparency = num(0, 0.2, 0.7), Color = col(PAPER, hue), Brightness = 1.2, LightEmission = 0.2, ZOffset = 2 } },
+		{ kind = "Emit", texture = "TX_Flare4", props = { Lifetime = range(0.1), Speed = range(0), Rotation = range(-20, 20), Size = num(size * 0.35, size * 0.9, size * 0.05), Color = col(PAPER, PAPER), LightEmission = 1, Brightness = 3, ZOffset = 3 } },
 		spray(math.ceil(size * 1.1), 20 + size * 1.6, INK, DEEP, 0.5 + size * 0.045), spray(math.ceil(size * 0.6), 26 + size * 1.8, PAPER, hue, 0.4 + size * 0.03),
-		splash(math.ceil(size * 0.25), size * 0.3), feathers(math.ceil(size * 0.4), 34),
+		feathers(math.ceil(size * 0.4), 34),
 		Kit.lamp("impact", hue, { math.min(size * 0.14, 3.5), 0 }, { 8 + size * 0.5, 12 + size * 0.5 }, 0.2),
 		{ kind = "Sound", sound = "SFX_Hit", pitch = pitch or 1, volume = 0.9 },
 	})
 end
--- Charco: la mancha se queda en el piso.
+-- Charco: la mancha se queda en el piso y su borde se apaga al secarse.
 local function puddle(size: number, stay: number, turn: number): { any }
 	return {
-		{ kind = "Mesh", shape = "Splat", frame = "ground", offset = V(0, 0.04, 0), rot = V(0, turn, 0), dur = stay, hold = 0.12, scale = { size * 0.25, size * 1.07 }, flat = 0.1, color = { PAPER, JADE, DEEP }, trans = { 0, 0.3, 1 } },
-		{ kind = "Mesh", shape = "Splat", frame = "ground", offset = V(0, 0.1, 0), rot = V(0, turn, 0), dur = stay, hold = 0.75, scale = { size * 0.2, size }, flat = 0.1, color = INK, trans = { 0, 1 } },
+		drawn("TX_Splat", col(PAPER, JADE, DEEP, INK), NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.6), NumberSequenceKeypoint.new(0.06, size * 2), NumberSequenceKeypoint.new(1, size * 2.15) }), stay, { frame = "ground", offset = V(0, 0.12, 0), rot = V(0, turn, 0) }, { Speed = range(0.01), EmissionDirection = TOP, Orientation = FLAT, Transparency = num(0, 0, 0.05, 1), ZOffset = 0 }),
+		{ kind = "Mesh", missing = "TX_Splat", shape = "Splat", frame = "ground", offset = V(0, 0.1, 0), rot = V(0, turn, 0), dur = stay, hold = 0.75, scale = { size * 0.2, size }, flat = 0.1, color = INK, trans = { 0, 1 } },
 	}
 end
 -- Alas de tinta que se abren de golpe a la espalda.
@@ -83,28 +102,24 @@ local function wings(length: number, dur: number, extra: { [string]: any }?): an
 	end
 	return layer
 end
--- La grulla que aparece sobre los remates.
+-- La grulla que aparece sobre los remates, con un soplo de tinta detrás.
 local function crane(size: number, dur: number, up: number, at: number?): { any }
-	local function layer(scale: number, a: Color3, b: Color3, z: number, glow: number): any
-		return { kind = "Emit", at = at, offset = V(0, up, 0), texture = "TX_Crane_4x4", props = { Lifetime = range(dur), Speed = range(0), Size = num(size * 0.8 * scale, size * scale, size * 1.1 * scale), Transparency = num(0, 0, 0.2), Color = col(a, b), LightEmission = glow, Brightness = 1.5, ZOffset = z } }
-	end
-	return { layer(1.05, PAPER, JADE, -2.2, 0.6), layer(1, INK, INK, -2, 0) }
+	return {
+		{ kind = "Emit", at = at, offset = V(0, up, 0), texture = "TX_Glow", props = { Lifetime = range(dur * 0.8), Speed = range(0), Size = num(size * 0.5, size * 1.1, size * 1.2), Transparency = num(0.72, 0.8, 1), Color = col(JADE, DEEP), LightEmission = 1, ZOffset = -3 } },
+		drift(5, size * 0.36, dur * 1.5, { at = at, offset = V(0, up, 0) }),
+		drawn("TX_Crane_2x2", col(PAPER, JADE, JADE), num(size * 0.8, size * 1.02, size * 1.12), dur * 1.25, { at = at, offset = V(0, up, 0) }, { Rotation = range(0), Transparency = num(0, 0, 0, 0.5), ZOffset = -2 }),
+	}
 end
--- Espiral de tinta y jade alrededor de un eje. rot (-90,0,0) la tumba hacia delante.
-local function twist(frame: string, size: number, tall: number, dur: number, extra: { [string]: any }?): { any }
-	local list = {}
-	for i, color in { { INK, INK }, { PAPER, JADE } } do
-		local layer: any = { kind = "Mesh", shape = "Helix", frame = frame, dur = dur, spin = 540 + i * 160, scale = { size * 0.35, size * (0.86 + i * 0.1) }, flat = tall, color = color, trans = { 0, 0, 1 } }
-		for key, value in extra or {} do
-			layer[key] = value
-		end
-		table.insert(list, layer)
-	end
-	return list
+-- Espiral de pinceladas alrededor de un eje. rot (-90,0,0) la tumba hacia delante.
+local function twist(frame: string, size: number, tall: number, dur: number, extra: { [string]: any }?): any
+	return Beats.with({ kind = "Coil", frame = frame, dur = dur * 1.15, radius = size * 1.05, tall = size * tall, width = size * 0.24, strands = 3, arcs = 5, turns = 1.7, spin = 1.3, color = { PAPER, JADE, JADE, DEEP } }, extra)
 end
--- Aro de tinta en el suelo, como un trazo de pincel cerrado.
+-- Aro de tinta en el suelo: un trazo de pincel cerrado, con el final seco.
 local function enso(size: number, dur: number): any
-	return { kind = "Mesh", shape = "TornRing", frame = "ground", offset = V(0, 0.3, 0), dur = dur, spin = 120, scale = { size * 0.2, size }, color = { INK, DEEP }, trans = { 0, 0.1, 1 } }
+	return {
+		drawn("TX_Enso", col(PAPER, JADE, DEEP), num(size * 0.5, size * 1.75, size * 2), dur * 1.5, { frame = "ground", offset = V(0, 0.25, 0) }, { Speed = range(0.01), EmissionDirection = TOP, Orientation = FLAT, RotSpeed = range(40, 90), Transparency = num(0, 0, 0.3, 1), ZOffset = 0 }),
+		{ kind = "Mesh", missing = "TX_Enso", shape = "TornRing", frame = "ground", offset = V(0, 0.3, 0), dur = dur, spin = 120, scale = { size * 0.2, size }, color = { INK, DEEP }, trans = { 0, 0.1, 1 } },
+	}
 end
 local function step(m: Kit.Move, t: number, spot: Vector3, base: { [string]: Vector3 }, ease: string?, face: Vector3?)
 	Kit.go(m, t, spot, base, ease, face)
@@ -115,7 +130,7 @@ local function quake(size: number): { any }
 	table.remove(rubble, 1) -- sin las losas gigantes: cruzaban por delante de la cámara
 	return Beats.join(Beats.shock(PAPER, DUST), rubble, Beats.smoke(DUST, SHADE), puddle(15 * size, 2.6, 40), {
 		enso(24 * size, 0.7),
-		{ kind = "Cracks", at = 0.03, branches = 8, nodes = 5, length = 22 * size, width = 0.8, dur = 1.8, color = { PAPER, JADE, DEEP }, trans = { 0, 0, 0.1, 1 } },
+		{ kind = "Cracks", at = 0.03, branches = 11, nodes = 6, length = 22 * size, width = 0.42, dur = 1.8, color = { PAPER, JADE, DEEP }, trans = { 0, 0, 0.1, 1 } },
 		{ kind = "Sound", sound = "SFX_Hit_Heavy", pitch = 0.6, volume = 1 },
 	})
 end
@@ -160,9 +175,9 @@ local function reed(): any
 	end
 	table.insert(beats, { at = 0.06, pos = "attacker", layers = { wings(4.5, 0.3), Kit.gust("attacker", DUST, 10, 0.1), { kind = "Sound", sound = "SFX_Escarcha_Wind", pitch = 1.6, volume = 0.6 } } })
 	table.insert(beats, { at = SWEEP, pos = V(0, -2, -6), camera = { shake = 0.5, roughness = 14, hitstop = 0.05 }, layers = Beats.join(strike(10, 1.2), puddle(8, 1.6, 20), { enso(14, 0.45), brush(V(-6, -2.4, -4), V(5, -2.4, -7), 1.3, -5) }) })
-	table.insert(beats, { at = PALM, pos = V(0, 0.6, -6.4), camera = { shake = 0.9, roughness = 11, hitstop = 0.1, fov = 14 }, layers = Beats.join(strike(17, 0.8), Beats.shock(PAPER, DUST), twist("impact", 7, 2.6, 0.55, { rot = V(-90, 0, 0) }), crane(26, 0.6, 5, 0.1), { wings(6.5, 0.55) }, Kit.line(V(0, 0.6, -6), V(0, 1, -36), { PAPER, JADE }, 4, 0.5, INK), {
-		{ kind = "Mesh", shape = "ThinRing", rot = V(90, 0, 0), dur = 0.5, scale = { 1, 13 }, color = { PAPER, JADE }, trans = { 0, 1 } },
-		{ kind = "Mesh", shape = "ThinRing", at = 0.07, offset = V(0, 0, -7), rot = V(90, 0, 0), dur = 0.5, scale = { 1, 9 }, color = { JADE, DEEP }, trans = { 0, 1 } },
+	table.insert(beats, { at = PALM, pos = V(0, 0.6, -6.4), camera = { shake = 0.9, roughness = 11, hitstop = 0.1, fov = 14 }, layers = Beats.join(strike(17, 0.8), Beats.shock(PAPER, DUST), { twist("impact", 7, 2.6, 0.55, { rot = V(-90, 0, 0) }) }, crane(26, 0.6, 5, 0.1), { wings(6.5, 0.55) }, Kit.line(V(0, 0.6, -6), V(0, 1, -36), { PAPER, JADE }, 4, 0.5, INK), {
+		halo(26, JADE, 0.5),
+		halo(18, JADE, 0.5, { at = 0.07, offset = V(0, 0, -7) }),
 		Kit.wake("victim", "TX_Smoke_4x4", { INK, DEEP }, 24, 0.5, 3), { kind = "Sound", sound = "SFX_Hit_Heavy", pitch = 0.9, volume = 1 },
 	}) })
 	table.insert(beats, { at = 2.35, pos = V(0, 0, -31), camera = { shake = 0.5, roughness = 8 }, layers = Beats.join(Beats.shock(PAPER, DUST), { { kind = "Debris", floor = true, count = 16, speed = 22, up = 26, size = 0.9, dur = 1.4 } }) })
@@ -237,7 +252,7 @@ local function plumes(): any
 	table.insert(hits, { at = SPIN, damage = 3 })
 	table.insert(hits, { at = AX + 0.05, damage = 7 })
 	table.insert(beats, { at = 0.1, pos = "attacker", layers = { wings(5, 0.42), feathers(20, 14), Kit.gust("attacker", DUST, 14, 0.3), enso(9, 0.6), { kind = "Sound", sound = "SFX_Escarcha_Wind", pitch = 1.4, volume = 0.6 } } })
-	table.insert(beats, { at = SPIN, pos = V(0, 0.6, -7), camera = { shake = 0.7, roughness = 13, hitstop = 0.07 }, layers = Beats.join(strike(13, 0.9), twist("victim", 4, 1.6, 0.4), { wings(5.5, 0.4), brush(V(-5, -1, -3), V(5, 2, -8), 2, -4), Kit.wake("victim", "TX_Smoke_4x4", { INK, DEEP }, 14, 0.35, 2.4) }) })
+	table.insert(beats, { at = SPIN, pos = V(0, 0.6, -7), camera = { shake = 0.7, roughness = 13, hitstop = 0.07 }, layers = Beats.join(strike(13, 0.9), { twist("victim", 4, 1.6, 0.4) }, { wings(5.5, 0.4), brush(V(-5, -1, -3), V(5, 2, -8), 2, -4), Kit.wake("victim", "TX_Smoke_4x4", { INK, DEEP }, 14, 0.35, 2.4) }) })
 	table.insert(beats, { at = SPIN + 0.55, pos = "attacker", layers = { wings(9, 0.34, { open = { 0.1, 1, 0.5 } }), Kit.glow("attacker", PAPER, JADE, num(2, 7, 1), 0.14), Kit.ghost(JADE, 0.3), { kind = "Sound", sound = "SFX_Swing_Heavy", pitch = 1, volume = 1 } } })
 	table.insert(beats, { at = AX + 0.05, pos = V(0, 0, -8.4), camera = { shake = 1, roughness = 9, hitstop = 0.1, fov = 15 }, layers = Beats.join(strike(18, 0.7), quake(0.9), crane(30, 0.65, 8, 0.12), { brush(V(0, 13, -4.4), V(0, -2.4, -8.8), 3, 3), feathers(40, 46) }) })
 	return {
@@ -300,10 +315,10 @@ local function mirror(): any
 			{ at = 0.12, pos = "attacker", layers = { enso(12, 1.1), Kit.gather("attacker", JADE, DEEP, 30, 0.6), feathers(10, 8), { kind = "Sound", sound = "SFX_Oro_Chime", pitch = 1.3, volume = 0.6 } } },
 			{ at = BLOCK, pos = V(0.2, 1, -1.6), camera = { shake = 0.6, roughness = 16, hitstop = 0.16 }, layers = Beats.join(strike(9, 1.4, AMBER), {
 				wings(5, 0.4, { edge = { PAPER, AMBER, JADE } }),
-				{ kind = "Mesh", shape = "ThinRing", rot = V(90, 0, 0), dur = 0.4, scale = { 0.6, 8 }, color = { AMBER, PAPER }, trans = { 0, 1 } },
+				halo(16, AMBER, 0.4),
 				Kit.lamp("impact", AMBER, { 9, 0 }, { 18, 22 }, 0.3), Kit.ghost(AMBER, 0.4), { kind = "Sound", sound = "SFX_Oro_Impact", pitch = 1.5, volume = 0.8 },
 			}) },
-			{ at = 1.3, pos = "victim", layers = { twist("victim", 4, 1.4, 0.35), brush(V(0, 0, -4), V(0, -2, 5), 2.2, 6), Kit.wake("victim", "TX_Smoke_4x4", { INK, DEEP }, 14, 0.3, 2.4), { kind = "Sound", sound = "SFX_Swing_Heavy", pitch = 1.1, volume = 0.9 } } },
+			{ at = 1.3, pos = "victim", layers = { { twist("victim", 4, 1.4, 0.35) }, brush(V(0, 0, -4), V(0, -2, 5), 2.2, 6), Kit.wake("victim", "TX_Smoke_4x4", { INK, DEEP }, 14, 0.3, 2.4), { kind = "Sound", sound = "SFX_Swing_Heavy", pitch = 1.1, volume = 0.9 } } },
 			{ at = SLAM, pos = V(0, 0, 4), camera = { shake = 0.8, roughness = 11, hitstop = 0.08 }, layers = Beats.join(strike(13, 0.9), puddle(9, 1.8, 70), Beats.shock(PAPER, DUST), { { kind = "Debris", floor = true, count = 20, speed = 15, up = 24, size = 0.8, dur = 1.6 } }) },
 			{ at = KNEE, pos = V(0, 0, 4.4), camera = { shake = 1, roughness = 9, hitstop = 0.1, fov = 14 }, layers = Beats.join(strike(18, 0.7), quake(0.85), crane(28, 0.65, 8, 0.12), { wings(8, 0.5), brush(V(0, 11, 2), V(0, -2, 4.6), 2.6, 2), feathers(30, 40) }) },
 		} :: { any },
@@ -361,11 +376,11 @@ local function heron(): any
 		id = "Ibis4", displayName = "Caída de Garza", cooldown = 16, dur = 4.1, attacker = me.keys, victim = foe.keys,
 		hits = { { at = RISE, damage = 4 }, { at = HOOK, damage = 5 }, { at = LAND, damage = 14 } },
 		beats = {
-			{ at = RISE, pos = V(0, 1, -6), camera = { shake = 0.7, roughness = 13, hitstop = 0.08 }, layers = Beats.join(strike(13), puddle(8, 1.5, 10), twist("impact", 5, 3, 0.5), Beats.shock(PAPER, DUST), Kit.line(V(0, -2, -5.6), V(0, 24, -8), { PAPER, JADE }, 2.4, 0.5, INK), { Kit.wake("victim", "TX_Smoke_4x4", { INK, DEEP }, 20, 0.5, 2.6) }) },
+			{ at = RISE, pos = V(0, 1, -6), camera = { shake = 0.7, roughness = 13, hitstop = 0.08 }, layers = Beats.join(strike(13), puddle(8, 1.5, 10), { twist("impact", 5, 3, 0.5) }, Beats.shock(PAPER, DUST), Kit.line(V(0, -2, -5.6), V(0, 24, -8), { PAPER, JADE }, 2.4, 0.5, INK), { Kit.wake("victim", "TX_Smoke_4x4", { INK, DEEP }, 20, 0.5, 2.6) }) },
 			{ at = 0.88, pos = V(0, 0, -3), camera = { shake = 0.5, roughness = 14, fov = 8 }, layers = Beats.join(Beats.shock(PAPER, DUST), Kit.line(V(0, -3, -3), V(2, 24, -7), { PAPER, JADE }, 1.4, 0.45, INK), { wings(6, 0.4, { open = { 1, 0.3, 0.15 } }), Kit.ghost(JADE, 0.4), { kind = "Sound", sound = "SFX_Swing_Heavy", pitch = 1.3, volume = 0.9 } }) },
 			{ at = HOOK, pos = SKY, camera = { shake = 0.7, roughness = 13, hitstop = 0.09 }, layers = Beats.join(strike(14, 0.9), { wings(5, 0.3), brush(V(7, 24, -6), V(-6, 20, -9), 2.2, 4), feathers(30, 40) }) },
 			{ at = DIVE - 0.22, pos = "attacker", layers = { wings(7.5, 0.3, { count = 10 }), Kit.gather("attacker", PAPER, JADE, 30, 0.2), Kit.glow("attacker", PAPER, JADE, num(2, 8, 2), 0.24), { kind = "Sound", sound = "SFX_Oro_Chime", pitch = 0.9, volume = 0.8 } } },
-			{ at = DIVE + 0.06, pos = "attacker", camera = { shake = 0.5, roughness = 15 }, layers = Beats.join(Kit.line(V(0, 36, -8), V(0, -2, -8), { PAPER, JADE }, 5, 0.6, INK), Kit.rays(V(0, 34, -8), V(0, 0, -8), 10, 3, { INK, JADE, PAPER }, 0.6, 0.2), twist("attacker", 4.5, 2.6, 0.3, { follow = true }), { Kit.ghost(JADE, 0.4), { kind = "Sound", sound = "SFX_Swing_Heavy", pitch = 0.8, volume = 1 } }) },
+			{ at = DIVE + 0.06, pos = "attacker", camera = { shake = 0.5, roughness = 15 }, layers = Beats.join(Kit.line(V(0, 36, -8), V(0, -2, -8), { PAPER, JADE }, 5, 0.6, INK), Kit.rays(V(0, 34, -8), V(0, 0, -8), 10, 3, { INK, JADE, PAPER }, 0.6, 0.2), { twist("attacker", 4.5, 2.6, 0.3, { follow = true }) }, { Kit.ghost(JADE, 0.4), { kind = "Sound", sound = "SFX_Swing_Heavy", pitch = 0.8, volume = 1 } }) },
 			{ at = LAND, pos = V(0, 0, -8), camera = { shake = 1, roughness = 8, hitstop = 0.12, fov = 18 }, layers = Beats.join(strike(24, 0.6), quake(1.25), crane(38, 0.7, 11, 0.14), { feathers(50, 60), Kit.dome("impact", { PAPER, JADE, DEEP }, { 2, 13, 15 }, 0.35, { 0.1, 0.5, 1 }) }) },
 		} :: { any },
 		shots = {
@@ -454,15 +469,15 @@ local function sky(): any
 			Kit.gather("attacker", JADE, DEEP, 60, 0.7), Kit.aura("TX_Wisp", JADE, DEEP, 40, 0.9, 3), Kit.lamp("attacker", JADE, { 1, 5 }, { 12, 24 }, 0.9), { kind = "Sound", sound = "SFX_Escarcha_Wind", pitch = 0.7, volume = 0.9 },
 		} },
 		{ at = 0.8, pos = "attacker", camera = { shake = 0.8, roughness = 10, fov = 14 }, layers = Beats.join(Beats.shock(PAPER, DUST), puddle(17, 1.5, 0), crane(30, 0.6, 8), { wings(11, 0.5, { count = 11 }), enso(34, 1), splash(26, 7), feathers(60, 50), Kit.dome("attacker", { PAPER, JADE }, { 1, 20, 24 }, 0.4, { 0.2, 0.6, 1 }), { kind = "Sound", sound = "SFX_Oro_Impact", pitch = 0.8, volume = 1 } }) },
-		{ at = LIFT, camera = { shake = 0.8, roughness = 12, hitstop = 0.08 }, layers = Beats.join(strike(14, 0.8), twist("impact", 6, 3, 0.5), Beats.shock(PAPER, DUST), Kit.line(V(0, -3, -6), V(0, 24, -15), { PAPER, JADE }, 3, 0.6, INK)) },
+		{ at = LIFT, camera = { shake = 0.8, roughness = 12, hitstop = 0.08 }, layers = Beats.join(strike(14, 0.8), { twist("impact", 6, 3, 0.5) }, Beats.shock(PAPER, DUST), Kit.line(V(0, -3, -6), V(0, 24, -15), { PAPER, JADE }, 3, 0.6, INK)) },
 		-- Lo dibujado queda flotando alrededor del rival.
 		{ at = STILL + 0.1, pos = HEART, layers = Beats.join(Kit.swarm(HEART, 9, 9, 0.5, INK, JADE, 0.9, 11), {
-			{ kind = "Mesh", shape = "ThinRing", rot = V(80, 0, 14), dur = 1, spin = 90, scale = { 14, 10, 2 }, color = { JADE, PAPER }, trans = { 0.5, 0.1, 0 } }, feathers(40, 16), { kind = "Sound", sound = "SFX_Oro_Chime", pitch = 0.6, volume = 1 },
+			drawn("TX_Enso", col(JADE, JADE, PAPER), num(26, 17, 3), 1, nil, { RotSpeed = range(420), Transparency = num(0.6, 0.1, 0), ZOffset = 0 }), feathers(40, 16), { kind = "Sound", sound = "SFX_Oro_Chime", pitch = 0.6, volume = 1 },
 		}) },
-		{ at = SEAL, pos = V(0, 1, -7), camera = { shake = 1, roughness = 9, hitstop = 0.16, fov = 20 }, layers = Beats.join(strike(24, 0.6), quake(0.8), twist("impact", 13, 3.4, 0.8, { rot = V(-90, 0, 0) }), crane(46, 0.8, 12, 0.18), { wings(10, 0.8, { count = 11 }) }, Kit.line(V(0, 1, -6), V(0, 2, -100), { PAPER, JADE }, 9, 0.9, INK), Kit.rays(V(0, 1, -8), V(0, 2, -90), 14, 6, { INK, JADE, AMBER }, 1, 0.3), {
-			{ kind = "Mesh", shape = "ThinRing", rot = V(90, 0, 0), dur = 0.6, scale = { 2, 20 }, color = { PAPER, JADE }, trans = { 0, 1 } },
-			{ kind = "Mesh", shape = "ThinRing", at = 0.08, offset = V(0, 0, -20), rot = V(90, 0, 0), dur = 0.6, scale = { 2, 15 }, color = { JADE, INK }, trans = { 0, 1 } },
-			{ kind = "Mesh", shape = "ThinRing", at = 0.16, offset = V(0, 0, -44), rot = V(90, 0, 0), dur = 0.6, scale = { 2, 11 }, color = { AMBER, INK }, trans = { 0, 1 } },
+		{ at = SEAL, pos = V(0, 1, -7), camera = { shake = 1, roughness = 9, hitstop = 0.16, fov = 20 }, layers = Beats.join(strike(24, 0.6), quake(0.8), { twist("impact", 13, 3.4, 0.8, { rot = V(-90, 0, 0) }) }, crane(46, 0.8, 12, 0.18), { wings(10, 0.8, { count = 11 }) }, Kit.line(V(0, 1, -6), V(0, 2, -100), { PAPER, JADE }, 9, 0.9, INK), Kit.rays(V(0, 1, -8), V(0, 2, -90), 14, 6, { INK, JADE, AMBER }, 1, 0.3), {
+			halo(40, JADE, 0.6),
+			halo(30, JADE, 0.6, { at = 0.08, offset = V(0, 0, -20) }),
+			halo(22, AMBER, 0.6, { at = 0.16, offset = V(0, 0, -44) }),
 			Kit.wake("victim", "TX_Smoke_4x4", { INK, DEEP }, 40, 0.6, 7), feathers(60, 80),
 		}) },
 		{ at = CRASH + 0.12, pos = V(0, 0, -86), camera = { shake = 0.7, roughness = 7 }, layers = Beats.join(strike(30, 0.5), crane(60, 0.8, 22, 0.05), Beats.shock(PAPER, DUST), Beats.smoke(DUST, INK), Beats.rubble(1.8)) },
@@ -532,6 +547,12 @@ local function finish(skill: any, marks: { { number } }): any
 			key.t = map(key.t)
 		end
 	end
+	-- Los cuadros de silueta llevan trazos radiales: el fondo plano solo se veía vacío.
+	for _, item in table.clone(skill.screen) do
+		if item.kind == "Void" and item.dist == 2 then
+			table.insert(skill.screen, { kind = "Lines", at = item.at, dur = item.dur, color = if item.color == INK then JADE else INK, trans = { 0, 0.15 } })
+		end
+	end
 	for _, item in skill.screen do
 		item.dur = math.max(map(item.at + item.dur) - map(item.at), math.min(item.dur, 0.1))
 	end
@@ -544,9 +565,17 @@ local function finish(skill: any, marks: { { number } }): any
 		local flat = {}
 		for _, layer in beat.layers do
 			if layer.kind then
+				if layer.kind == "Slash" and layer.ink then
+					layer.stroke = true -- pincelada dibujada
+				end
 				table.insert(flat, layer)
 			else
-				table.move(layer, 1, #layer, #flat + 1, flat)
+				for _, part in layer do
+					if part.kind == "Slash" and part.ink then
+						part.stroke = true
+					end
+					table.insert(flat, part)
+				end
 			end
 		end
 		beat.layers = flat

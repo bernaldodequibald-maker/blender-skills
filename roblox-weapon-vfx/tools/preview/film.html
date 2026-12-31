@@ -8,10 +8,10 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 T.ColorManagement.enabled=false;
-const data=await (await fetch('/film.json')).json(), W=854,H=480;
+const data=await (await fetch('/film.json')).json(), W=1280,H=720;
 const r=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true}); r.setSize(W,H); r.outputColorSpace=T.LinearSRGBColorSpace;
 r.shadowMap.enabled=true; r.shadowMap.type=T.PCFSoftShadowMap; document.body.append(r.domElement);
-const tl=new T.TextureLoader(), tex={}; for(const n of data.tex){tex[n]=await tl.loadAsync('/tex/'+n+'.png');tex[n].generateMipmaps=true}
+const tl=new T.TextureLoader(), tex={}; for(const n of data.tex){tex[n]=await tl.loadAsync('/tex/'+n+'.png');tex[n].generateMipmaps=true;tex[n].anisotropy=8}const white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true;
 const geo=data.meshes.map(m=>{let g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(m.v),3));g.setIndex(m.t);g=g.toNonIndexed();g.computeVertexNormals();return g});
 const box=new T.BoxGeometry(1,1,1), ball=new T.SphereGeometry(.5,40,28), quad=new T.PlaneGeometry(1,1);
 const cf=c=>new T.Matrix4().set(c[3],c[4],c[5],c[0],c[6],c[7],c[8],c[1],c[9],c[10],c[11],c[2],0,0,0,1);
@@ -70,12 +70,12 @@ window.shot=i=>{
   const m=new (L?T.MeshLambertMaterial:T.MeshBasicMaterial)({color:new T.Color(p.color[0]*k,p.color[1]*k,p.color[2]*k),transparent:p.t>0,opacity:1-p.t,depthWrite:p.t<.02,side:T.DoubleSide,fog:!neon});
   const g=p.m?geo[p.m-1]:p.ball?ball:box,q=p.m?p.size.map((v,j)=>v/Math.max(p.base[j],1e-6)):p.size;
   const o=add(g,m,cf(p.cf).multiply(new T.Matrix4().makeScale(...q)));o.castShadow=L&&p.t<.05;o.receiveShadow=L}
- for(const b of s.beams){const q=new T.CubicBezierCurve3(...['p0','c0','c1','p1'].map(k=>new T.Vector3(...b[k]))),n=24,v=[],col=[],k=1+(b.bright-1)*.12;
-  for(let j=0;j<=n;j++){const u=j/n,p=q.getPoint(u),t=q.getTangent(u),side=t.cross(camP.clone().sub(p)).normalize(),w=(b.w0+(b.w1-b.w0)*u)/2,al=w<.04?0:1-curve(b.t,u)[0];
-   for(const [e,a] of [[1,0],[.45,1],[-.45,1],[-1,0]]){v.push(...p.clone().addScaledVector(side,e*w).toArray());col.push(...b.color.map((c,h)=>(c+(b.color1[h]-c)*u)*k*al*a),al*a*(1-b.le))}}
-  const g=new T.BufferGeometry(),ix=[];for(let j=0;j<n;j++)for(let e=0;e<3;e++){const a=j*4+e;ix.push(a,a+1,a+4,a+1,a+5,a+4)}
-  g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('col',new T.Float32BufferAttribute(col,4));g.setIndex(ix);
-  const o=add(g,new T.ShaderMaterial({vertexShader:'attribute vec4 col;varying vec4 c;void main(){c=col;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}',fragmentShader:'varying vec4 c;void main(){gl_FragColor=c;}',transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor}),new T.Matrix4());o.userData.own=true;o.renderOrder=1+b.z}
+ for(const b of s.beams){const q=new T.CubicBezierCurve3(...['p0','c0','c1','p1'].map(k=>new T.Vector3(...b[k]))),n=24,v=[],col=[],uv=[],k=1+(b.bright-1)*.12;
+  for(let j=0;j<=n;j++){const u=j/n,p=q.getPoint(u),t=q.getTangent(u),side=t.cross(camP.clone().sub(p)).normalize(),w=(b.w0+(b.w1-b.w0)*u)/2,al=w<.015?0:1-curve(b.t,u)[0];
+   for(const e of [1,-1]){v.push(...p.clone().addScaledVector(side,e*w).toArray());uv.push((e+1)/2,u);col.push(...b.color.map((c,h)=>(c+(b.color1[h]-c)*u)*k),al)}}
+  const g=new T.BufferGeometry(),ix=[];for(let j=0;j<n;j++){const a=j*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}
+  g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('col',new T.Float32BufferAttribute(col,4));g.setIndex(ix);
+  const o=add(g,new T.ShaderMaterial({uniforms:{map:{value:tex[b.tex]||white},le:{value:b.le}},vertexShader:'attribute vec4 col;varying vec4 c;varying vec2 q;void main(){c=col;q=uv;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}',fragmentShader:'varying vec4 c;varying vec2 q;uniform sampler2D map;uniform float le;void main(){vec4 t=texture2D(map,q);float a=t.a*c.a;gl_FragColor=vec4(t.rgb*c.rgb*a,a*(1.-le));}',transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor}),new T.Matrix4());o.userData.own=true;o.renderOrder=1+b.z}
  let used=0;
  for(const [id,age] of s.emits){const e=data.emitters[id-1];let seed=id*7919+13;const rnd=()=>{seed=seed*48271%2147483647;return seed/2147483647};rnd();
   const M=cf(e.cf),R=new T.Matrix4().extractRotation(M),d0=new T.Vector3(...dirs[e.dir]),ax=Math.abs(d0.y)>.5?new T.Vector3(1,0,0):new T.Vector3(0,1,0),ax2=d0.clone().cross(ax);
@@ -89,7 +89,7 @@ window.shot=i=>{
    if(flat)q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),dir).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),ang));
    else{if(e.orient==='VelocityParallel'){const vv=vel.clone().applyQuaternion(camQ.clone().invert());ang=Math.atan2(vv.y,vv.x)-Math.PI/2}q.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),ang))}
    const m=quads[used]||(quads[used]=Object.assign(new T.Mesh(quad,pmat()),{matrixAutoUpdate:false}));used++;m.userData.q=true;const U=m.material.uniforms;U.map.value=tex[e.name];
-   const f=Math.min(15,Math.floor(u*16));e.name.endsWith('4x4')?U.cell.value.set(f%4*.25,.75-Math.floor(f/4)*.25,.25,.25):U.cell.value.set(0,0,1,1);
+   const G=e.name.endsWith('4x4')?4:e.name.endsWith('2x2')?2:1,f=Math.min(G*G-1,Math.floor(u*G*G));U.cell.value.set(f%G/G,1-1/G-Math.floor(f/G)/G,1/G,1/G);
    const k=(1+(e.bright-1)*.1)*(1-.12*e.li),c=curve(e.color,u);U.col.value.set(c[0]*k,c[1]*k,c[2]*k);U.al.value=al;U.le.value=e.le;U.soft.value=flat?0:1;
    m.matrix.compose(p,q,new T.Vector3(size,size,size));m.position.copy(p).addScaledVector(camP.clone().sub(p).normalize(),e.z);if(e.z)m.matrix.setPosition(m.position);m.matrixWorldNeedsUpdate=true;sc.add(m);live.push(m)}}
  const g=s.grade;post.uniforms.g.value.set(g?g.b:0,g?g.c:0,g?g.s:0);post.uniforms.tint.value.set(...(g?g.tint:[1,1,1]));

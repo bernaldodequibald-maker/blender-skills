@@ -76,6 +76,15 @@ function Beats.rubble(scale: number): { any }
 	}
 end
 
+-- Copia una capa con campos cambiados.
+function Beats.with(layer: any, extra: { [string]: any }?): any
+	local copy = table.clone(layer)
+	for key, value in extra or {} do
+		copy[key] = value
+	end
+	return copy
+end
+
 -- Une varias listas de layers en una fase.
 function Beats.join(...: { any }): { any }
 	local all = {}
