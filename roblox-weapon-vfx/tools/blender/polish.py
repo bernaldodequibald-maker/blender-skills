@@ -254,6 +254,10 @@ def clear(body, clip, moves, world, lock):
         ways = np.stack([half[2] + local[..., 2], half[0] - local[..., 0], half[0] + local[..., 0]], -1)
         cost = np.where(deep[..., None] > 0, ways, 0).max(1)
         cost = cost * (np.array([1.6, 0.4, 3]) if name == 'Lanza' else np.array([1, 1, 1.3]))
+        if name == 'Lanza' and r15:  # apartarla a lo largo de sí misma no sirve de nada
+            along = local[:, -1] - local[:, 0]
+            along = np.abs(along / np.linalg.norm(along, axis=1, keepdims=True))
+            cost = cost / np.maximum(1 - along[:, [2, 0, 0]] ** 2, 0.05)
         pick = smooth(np.eye(3)[cost.argmin(1)] * (deep.max(1) > 0)[:, None], 2)
         pick /= np.maximum(pick.sum(1, keepdims=True), 1e-6)
         need = np.where(deep[..., None] > 0, ways / (1 - s / tip)[None, :, None].clip(0.35), 0).max(1)
