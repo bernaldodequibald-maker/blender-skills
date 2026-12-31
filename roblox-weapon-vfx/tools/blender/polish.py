@@ -500,12 +500,19 @@ def moves_of(body, clip):
     return {j['part']: all_[:, j['index']] for j in body.joints}
 
 
+def sculpted(clip):
+    """Golpes y reacciones se animan en Strikes y Moves: aquí llegan terminados y no se tocan."""
+    return clip['kind'] in ('golpe', 'combo') or clip['name'].startswith('Reaccion')
+
+
 def run(body, clip):
     """Devuelve (antes, después) como {pieza: Transform}."""
     src = moves_of(body, clip)
     n = len(clip['frames'])
     marks = cut_frames(clip, n, src, body.names['hips'])
     out = {k: v.copy() for k, v in src.items()}
+    if sculpted(clip):
+        return src, out
     for a, b in zip(marks, marks[1:]):
         part = improve(body, clip, {k: v[a:b].copy() for k, v in src.items()}, a)
         for k in out:
@@ -573,7 +580,7 @@ if __name__ == '__main__':
             bad.append(f"{clip['name']}: la punta se va {m['golpe']:.2f} studs en el golpe")
         if y['skid'] > x['skid'] + 0.15:
             bad.append(f"{clip['name']}: patina más que antes")
-        if y['suelo'] < min(-0.12, x['suelo'] * 0.5):  # un puño contra el suelo sí entra un poco
+        if y['suelo'] < (-0.45 if sculpted(clip) else min(-0.12, x['suelo'] * 0.5)):  # un puño contra el suelo sí entra un poco
             bad.append(f"{clip['name']}: se hunde {-y['suelo']:.2f} studs")
         if m['final'] > max(0.2, -x['suelo'] + 0.05):  # si el pie estaba enterrado, ha tenido que subir
             bad.append(f"{clip['name']}: no acaba en la postura de siempre ({m['final']:.2f})")

@@ -119,7 +119,7 @@ StarterPlayerScripts
 └─ CombatVFXClient (LocalScript)   entrada + predicción visual
    ├─ VFXController    orquesta las 5 capas
    ├─ UltimateController, Poser, ScreenFX   cámara, poses y pantalla de las ultis
-   ├─ Moves, MotionController   el cuerpo en los golpes normales
+   ├─ Strikes, Moves, MotionController   el cuerpo en los golpes normales: poses, ritmo y reproducción
    ├─ Timeline         reloj congelable por golpe
    ├─ Layers           Mesh, Flurry, Shards, Detonate, Emit, Beam, Trail, Ghost, Crater, Cracks,
    │                   Cuts, Spikes, Debris, Decal, Light, Sound, Orbit, Ridge, Bolt
@@ -147,11 +147,12 @@ El movimiento de las ultis es código, sin animaciones subidas. `Poser` añade s
 - **pies en el suelo:** la altura se calcula cada cuadro para que ni floten ni se hundan;
 - **estirón** de brazos y piernas a mucha velocidad, **respiración** en las pausas y **rebote** al caer tendido.
 
-**Golpes normales.** `Moves` calcula los 16 golpes a partir de `Weapons`. No guarda ángulos de brazos y piernas, sino a dónde van
-las manos y los pies; `Poser` dobla codos y rodillas para que lleguen (en R6 apunta el miembro entero). Los pies están plantados y solo
-cambian de sitio dando un paso, la mano sigue el arco del VFX y cada golpe sale de la postura que tenga el cuerpo. `STYLE` ajusta cada
-arma: `turn` (giro del tronco), `sink` (cuánto se agacha), `reach` y `grip` (dos manos). Con `MotionController.enabled = false` se apaga.
-`lune run tests/natural [R6|R15]` falla si algo salta entre dos cuadros o si un pie patina. `lune run tests/fluid [R6|R15]` mide lo mismo en las 12 ultis y las habilidades de Ibis.
+**Golpes normales.** Las poses están esculpidas a mano en `Strikes`: tres siluetas por golpe (carga, impacto y rebote) para las 4 armas.
+Para retocar uno, cambia sus números ahí: Roblox y Blender salen del mismo sitio. `Moves` pone el ritmo, a propósito desigual: llega rápido a la
+carga, aprieta, revienta en 5 cuadros, se pasa de largo y se asienta; cadera, pecho, mano y hoja salen un cuadro después cada uno. El arma sigue el
+arco del VFX. `Poser` dobla codos y rodillas (en R6 el tronco hace también el giro de la cintura, que ese rig no tiene).
+Cada golpe sale de la postura del anterior, sin pasar por la guardia. Con `MotionController.enabled = false` se apaga.
+`lune run tests/natural [R6|R15]` falla si algo salta entre dos cuadros, si un pie patina o si el tronco casi no se mueve. `lune run tests/fluid [R6|R15]` mide lo mismo en las 12 ultis y las habilidades de Ibis.
 
 ## Animaciones en Blender
 
@@ -165,10 +166,10 @@ python3 tools/blender/to_roblox.py CombatVFX_R15.blend k.json   # también lo qu
 lune run tools/blender/pack k.json Animaciones_R15.rbxm         # KeyframeSequence para subir
 ```
 
-`polish.py` pone lo que las curvas del juego no tienen: peso tras el impacto, cabeza y brazo libre con masa, muñecas que llegan tarde,
+Los golpes y las reacciones pasan tal cual. A las ultis e Ibis, `polish.py` les pone lo que sus curvas no tienen: peso tras el impacto, cabeza y brazo libre con masa, muñecas que llegan tarde,
 talón y punta en cada paso, respiración en las pausas y armas que no atraviesan el pecho. En los cuadros activos el arma vuelve a su arco.
 `python3 tools/blender/polish.py mot.json` lo mide y falla si un golpe se mueve de sitio, un pie patina o alguien se hunde.
-Es una versión aparte: el juego sigue usando `Moves` y `Poser` hasta que pegues los ID en `Assets.Animations` (solo golpes normales).
+Los golpes ya se mueven así en el juego, sin subir nada; pega ID en `Assets.Animations` solo si retocas uno en Blender.
 
 Para revisar poses de cerca y sin efectos: `lune run tests/film <carpeta> Acero Hacha CUERPO`
 (o `<Skin> ULTI CUERPO`) y luego `tools/preview/film.js`.

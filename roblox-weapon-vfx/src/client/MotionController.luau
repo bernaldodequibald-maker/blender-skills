@@ -20,7 +20,7 @@ local MotionController = {
 }
 
 local RANGE = 160
-local FADE_IN, FADE_OUT = 0.08, 0.25
+local FADE_IN, FADE_OUT = 0.035, 0.25
 
 local BLEND = 0.1 -- fundido entre animaciones que no comparten canales
 

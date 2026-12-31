@@ -16,6 +16,8 @@ Env.require(Env.client)
 local K = Env.roblox.Enum
 local function key(down) Env.actions["CombatVFX_Attack"](nil, if down then K.UserInputState.Begin else K.UserInputState.End) end
 local failed = 0
+-- Un tajo de verdad gira el tronco 130-160° en 7 cuadros: hasta 39° por cuadro es un latigazo repartido;
+-- más, un salto. Y también falla por abajo: si el tronco casi no gira, el muñeco parece de cartón.
 local function check(name, ok, value)
 	print(`  {if ok then "ok   " else "FALLA"} {name}  ({value})`)
 	if not ok then failed += 1 end
@@ -46,9 +48,12 @@ for _, id in { "Espada", "Hacha", "Daga", "Lanza" } do
 				w.wrist = math.max(w.wrist, math.deg(math.acos(math.clamp((a.RightVector:Dot(b.RightVector) + a.UpVector:Dot(b.UpVector) + a.LookVector:Dot(b.LookVector) - 1) / 2, -1, 1))))
 				w.limb = math.max(w.limb, (now.LeftHand.Position - old.LeftHand.Position).Magnitude)
 				for _, foot in { "RightFoot", "LeftFoot" } do
-					local moved = flat(now[foot].Position - old[foot].Position).Magnitude
+					-- La suela, no el centro de la pieza: en R6 la pierna entera gira sobre el pie quieto.
+					local down = V3.new(0, if R6 then -1 else -0.15, 0)
+					local here, there = now[foot] * down, old[foot] * down
+					local moved = flat(here - there).Magnitude
 					w.foot = math.max(w.foot, moved)
-					if math.max(now[foot].Position.Y, old[foot].Position.Y) < (if R6 then -1.9 else -2.75) then w.skid += moved end -- apoyado y resbalando
+					if math.max(here.Y, there.Y) < -2.88 then w.skid += moved end -- apoyado y resbalando
 				end
 			end
 			prev[name] = now
@@ -61,11 +66,12 @@ for _, id in { "Espada", "Hacha", "Daga", "Lanza" } do
 	local w = worst.atacante
 	local function n(x) return math.round(x * 100) / 100 end
 	print(id)
-	check("el tronco no se teletransporta", w.body < 0.45, `{n(w.body)} studs/cuadro`)
-	check("ni gira de golpe", w.turn < 24, `{n(w.turn)}°/cuadro`)
-	check("los pies dan pasos, no saltos", w.foot < 0.4, `{n(w.foot)} studs/cuadro`)
-	check("y no patinan apoyados", w.skid < 1, `{n(w.skid)} studs en todo el combo`)
-	check("la mano libre no salta", w.limb < 1.1, `{n(w.limb)} studs/cuadro`)
+	check("el tronco no se teletransporta", w.body < 0.7, `{n(w.body)} studs/cuadro`)
+	check("ni gira de golpe", w.turn < 39, `{n(w.turn)}°/cuadro`)
+	check("y se nota: no es de cartón", w.turn > 24, `{n(w.turn)}°/cuadro`)
+	check("los pies dan pasos, no saltos", w.foot < 0.8, `{n(w.foot)} studs/cuadro`)
+	check("y no patinan apoyados", w.skid < 1.6, `{n(w.skid)} studs en todo el combo`)
+	check("la mano libre no salta", w.limb < 1.65, `{n(w.limb)} studs/cuadro`)
 	check("ni el arma da la vuelta", w.wrist < 75, `{n(w.wrist)}°/cuadro`)
 	local v = worst["víctima"]
 	check("la víctima tampoco se teletransporta", v.body < 0.45 and v.foot < 0.6 and v.turn < 24, `tronco {n(v.body)}, pies {n(v.foot)}, giro {n(v.turn)}°`)

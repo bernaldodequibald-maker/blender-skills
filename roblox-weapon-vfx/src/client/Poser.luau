@@ -461,43 +461,97 @@ local function steady(rig: Rig, turn: CFrame): CFrame
 	if before and dt < 0.15 then
 		turn = before * limit(before:Inverse() * turn, WRIST_SPEED * dt)
 	end
+	turn = turn:Orthonormalize() -- sin esto el error se acumula y el arma acaba en el infinito
 	rig.wrist, rig.wristAt = turn, now
 	return turn
 end
 
+-- Brazo de R6 con un arma, que sale perpendicular a él: el brazo se abre lo que haga falta para
+-- que la hoja apunte a `blade` y gira sobre sí mismo para encararla.
+local function wield(chest: CFrame, shoulder: Joint, tip: Vector3, target: Vector3, blade: Vector3): CFrame
+	local want = (target - (chest * shoulder.c0).Position).Unit + Vector3.new(0, -0.35, 0)
+	local arm = (want - blade * want:Dot(blade) * 0.8).Unit
+	local rest = tip - shoulder.c1.Position
+	local own = chest - chest.Position
+	return own:Inverse() * basis(arm, -blade) * basis(rest, Vector3.zAxis):Inverse()
+end
+
+-- Piernas: cada suela a su sitio. Devuelve cuánto se ha metido una rodilla en el suelo.
+local function stand(rig: Rig, pose: Pose, moves: Moves): number
+	local joints = rig.joints
+	local hips = place(CFrame.new(), joints.RT, moves.RT)
+	local scale = -rig.floor / 3
+	local sunk = 0
+	for _, side in { "R", "L" } do
+		local hip: Joint?, knee: Joint?, ankle: Joint? = joints[side .. "L"], joints[side .. "K"], joints[side .. "F"]
+		local foot: Vector3? = pose["F" .. side]
+		if not hip or not foot then
+			continue
+		end
+		local toe = pose["T" .. side] or Vector3.zero
+		local sole = CFrame.Angles(0, toe.Y * DEG, 0) * CFrame.Angles(toe.X * DEG, 0, 0)
+		local target = Vector3.new(foot.X * scale, rig.floor + foot.Y * scale, foot.Z * scale)
+		local back = CFrame.Angles(0, toe.Y * 0.6 * DEG, 0):VectorToWorldSpace(Vector3.zAxis)
+		if knee and ankle and ankle.part then
+			local size = ankle.part.Size
+			target += Vector3.new(0, ankle.c1.Position.Y + size.Y / 2, 0)
+			for _ = 1, 3 do -- si la suela no puede ir plana, sube lo justo para no atravesar el suelo
+				local thigh, shin = reach(hips, hip, knee, ankle.c0.Position, target, back, -1)
+				local leg = place(place(hips, hip, thigh), knee, shin)
+				local turn = limit((leg - leg.Position):Inverse() * sole, 70 * DEG)
+				moves[side .. "L"], moves[side .. "K"], moves[side .. "F"] = thigh, shin, turn
+				local under = rig.floor - bottom(place(leg, ankle, turn), size)
+				if knee.part then
+					sunk = math.max(sunk, rig.floor - bottom(leg, knee.part.Size))
+				end
+				if under < 0.01 then
+					break
+				end
+				target += Vector3.new(0, under, 0)
+			end
+		else
+			-- Pierna rígida (R6): pisa justo donde se pide y la cadera baja lo que toque (GR).
+			local tip = hip.c1.Position - Vector3.new(0, if hip.part then hip.part.Size.Y else 2, 0)
+			local long, base = (tip - hip.c1.Position).Magnitude, (hips * hip.c0).Position
+			local out = Vector3.new(target.X - base.X, 0, target.Z - base.Z)
+			out = if out.Magnitude > long * 0.88 then out.Unit * long * 0.88 else out
+			target = base + out - Vector3.new(0, math.sqrt(long * long - out.Magnitude ^ 2), 0)
+			moves[side .. "L"] = reach(hips, hip, nil, tip, target, back, -1)
+		end
+	end
+	return sunk
+end
+
+-- Cuánto hay que apartar la mano para que ni ella ni el arma atraviesen el pecho.
+local function aside(chest: CFrame, hand: Vector3, blade: Vector3, scale: number): Vector3
+	local push = Vector3.zero
+	for _, along in { -0.9, 0, 0.9, 1.8 } do
+		local p = chest:PointToObjectSpace(hand + blade * along * scale) / scale
+		local x, z = 1.2 - math.abs(p.X), 0.72 + p.Z
+		if x > 0 and z > 0 and p.Z < 0.72 and math.abs(p.Y) < 1.1 then
+			local side = math.clamp((math.abs(p.X) - 0.55) / 0.5, 0, 1)
+			local edge = math.clamp((1.1 - math.abs(p.Y)) / 0.25, 0, 1) -- entra y sale sin tirón
+			local out = Vector3.new(math.sign(p.X) * x * side, 0, -z * (1 - side)) * edge
+			push = if out.Magnitude > push.Magnitude then out else push
+		end
+	end
+	local world: Vector3 = chest:VectorToWorldSpace(push * scale)
+	return world
+end
+
 local function solve(rig: Rig, pose: Pose, moves: Moves)
 	local joints = rig.joints
+	local sunk = stand(rig, pose, moves)
+	if sunk > 0.01 then -- agachado de más: la cadera sube y las rodillas ya no tocan el suelo
+		moves.RT = CFrame.new(0, math.min(sunk, 0.6), 0) * moves.RT
+		stand(rig, pose, moves)
+	end
 	local hips = place(CFrame.new(), joints.RT, moves.RT)
 	local chest = hips
 	if joints.WS then
 		chest = place(hips, joints.WS, moves.WS)
 	end
 	local scale = -rig.floor / 3
-	for _, side in { "R", "L" } do
-		-- Pie
-		local hip: Joint?, knee: Joint?, ankle: Joint? = joints[side .. "L"], joints[side .. "K"], joints[side .. "F"]
-		local foot: Vector3? = pose["F" .. side]
-		if hip and foot then
-			local toe = pose["T" .. side] or Vector3.zero
-			local sole = CFrame.Angles(0, toe.Y * DEG, 0) * CFrame.Angles(toe.X * DEG, 0, 0)
-			local target = Vector3.new(foot.X * scale, rig.floor + foot.Y * scale, foot.Z * scale)
-			local tip: Vector3
-			if knee and ankle and ankle.part then
-				tip = ankle.c0.Position
-				target += Vector3.new(0, ankle.c1.Position.Y + ankle.part.Size.Y / 2, 0)
-			else
-				tip = hip.c1.Position - Vector3.new(0, if hip.part then hip.part.Size.Y else 2, 0)
-			end
-			local back = CFrame.Angles(0, toe.Y * 0.6 * DEG, 0):VectorToWorldSpace(Vector3.zAxis)
-			local thigh, shin = reach(hips, hip, knee, tip, target, back, -1)
-			moves[side .. "L"] = thigh
-			if knee and ankle then
-				moves[side .. "K"] = shin
-				local leg = place(place(hips, hip, thigh), knee, shin)
-				moves[side .. "F"] = limit((leg - leg.Position):Inverse() * sole, 70 * DEG)
-			end
-		end
-	end
 	local right, left = joints.RA, joints.LA
 	if not right or not left then
 		return
@@ -505,6 +559,11 @@ local function solve(rig: Rig, pose: Pose, moves: Moves)
 	local middle = chest * ((right.c0.Position + left.c0.Position) / 2)
 	local hand: Vector3?, free: Vector3? = pose.HR, pose.HL
 	local held: Vector3? = if hand then middle + hand * scale else nil
+	local edge: Vector3? = pose.HB
+	if held and edge then
+		local out: Vector3 = held + aside(chest, held, edge.Unit, scale)
+		held = Vector3.new(out.X, math.max(out.Y, rig.floor + 0.45 * scale), out.Z) -- ni por debajo del suelo
+	end
 	for _, side in { "R", "L" } do
 		-- Mano
 		local out = if side == "R" then 1 else -1
@@ -514,7 +573,8 @@ local function solve(rig: Rig, pose: Pose, moves: Moves)
 			target = middle + chest:VectorToWorldSpace(free * scale)
 			local grip = pose.GL or Vector3.zero
 			if held and grip.X > 0 then
-				target = (target :: Vector3):Lerp(held + pose.HB.Unit * grip.Y * scale, grip.X)
+				local on: Vector3 = (target :: Vector3):Lerp(held + pose.HB.Unit * grip.Y * scale, grip.X)
+				target = Vector3.new(on.X, math.max(on.Y, rig.floor + 0.45 * scale), on.Z)
 			end
 		end
 		if not target or not shoulder then
@@ -524,15 +584,19 @@ local function solve(rig: Rig, pose: Pose, moves: Moves)
 		local low = chest:VectorToWorldSpace(Vector3.new(0.45 * out, -0.75, 0.6)) -- codo abajo, atrás y algo abierto
 		local arm, fore = reach(chest, shoulder, elbow, tip, target, low, 1)
 		if side == "R" and not elbow then
-			arm = steady(rig, arm)
+			if pose.HB then
+				arm = wield(chest, shoulder, tip, target, (pose.HB :: Vector3).Unit)
+			end
+			local own = chest - chest.Position
+			arm = own:Inverse() * steady(rig, own * arm)
 		end
 		moves[side .. "A"], moves[side .. "E"] = arm, fore
 		if elbow and wrist then
 			local turn = CFrame.new()
 			local along: Vector3? = pose.HB
+			local forearm = place(place(chest, shoulder, arm), elbow, fore)
 			if side == "R" and along then
 				-- La muñeca gira lo justo para que el arma (que sale hacia -Z de la mano) apunte ahí.
-				local forearm = place(place(chest, shoulder, arm), elbow, fore)
 				local blade = forearm:VectorToObjectSpace(along.Unit)
 				local pivot = (-Vector3.zAxis):Cross(blade)
 				if pivot.Magnitude > 1e-3 then
@@ -540,7 +604,8 @@ local function solve(rig: Rig, pose: Pose, moves: Moves)
 				end
 			end
 			if side == "R" then
-				turn = steady(rig, turn)
+				local own = forearm - forearm.Position -- se frena el arma, no la muñeca: el codo puede ir a su aire
+				turn = limit(own:Inverse() * steady(rig, own * turn), WRIST)
 			end
 			moves[side .. "W"] = turn
 		end
@@ -657,6 +722,11 @@ function Poser.apply(rig: Rig, pose: Pose, weight: number?, legs: number?, smear
 			move *= CFrame.new(0, -stretch[2] * (smear[stretch[1]] or 0), 0)
 		end
 		if channel == "RT" then
+			local waist: Vector3? = pose.WS
+			if pose.FR and not joints.WS and waist then -- R6 no tiene cintura: ese giro lo hace el tronco
+				local ws: Vector3 = waist * (0.7 * DEG)
+				move *= CFrame.Angles(ws.X, ws.Y, ws.Z)
+			end
 			-- YW gira el cuerpo entero antes de inclinarlo: sirve para correr en cualquier dirección.
 			-- El giro es sobre el centro del cuerpo; en R15 la articulación está en la cadera.
 			move = CFrame.new((pose.PS or Vector3.zero) - joint.pivot) * CFrame.Angles(0, (pose.YW or Vector3.zero).Y * DEG, 0) * move * CFrame.new(joint.pivot)

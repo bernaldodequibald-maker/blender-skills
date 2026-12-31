@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
 local Weapons = require(Shared:WaitForChild("Weapons"))
 local ShapeMath = require(script.Parent.ShapeMath)
+local Strikes = require(script.Parent.Strikes)
 
 local Moves = {}
 local V = Vector3.new
@@ -27,12 +28,13 @@ type Tracks = { [string]: { Key } }
 -- at(t): la postura en ese instante. planted: usa manos y pies como objetivos.
 export type Clip = { dur: number, planted: boolean, at: (number) -> Pose }
 
--- turn: cuánto gira el tronco. sink: cuánto se agacha. grip: separación de las manos si usa dos.
-local STYLE: { [string]: { turn: number, sink: number, reach: number, grip: number? } } = {
-	Espada = { turn = 1, sink = 1, reach = 1 },
-	Hacha = { turn = 1.1, sink = 1.25, reach = 0.92, grip = 0.7 },
-	Daga = { turn = 0.9, sink = 1.1, reach = 0.9 },
-	Lanza = { turn = 1, sink = 1.05, reach = 0.95, grip = 0.9 },
+-- reach: cuánto estira el brazo en el tajo. grip: separación de las manos si usa dos.
+-- Las poses de cada golpe están en Strikes.
+local STYLE: { [string]: { reach: number, grip: number? } } = {
+	Espada = { reach = 1 },
+	Hacha = { reach = 0.9, grip = 0.7 },
+	Daga = { reach = 0.95 },
+	Lanza = { reach = 0.95, grip = 0.9 },
 }
 
 -- Pie izquierdo delante, derecho atrás y abierto, rodillas flojas, arma delante del pecho.
@@ -113,7 +115,7 @@ local function walk(tracks: Tracks, channel: string, from: number, to: number, t
 		table.insert(keys, { t = from, v = start })
 	end
 	if far > 0.06 then
-		table.insert(keys, { t = (from + to) / 2, v = start:Lerp(target, 0.5) + V(0, math.min(0.12 + far * 0.35, 0.5), 0) })
+		table.insert(keys, { t = (from + to) / 2, v = start:Lerp(target, 0.5) + V(0, math.min(0.3 + far * 0.35, 0.65), 0) })
 	end
 	table.insert(keys, { t = to, v = target })
 end
@@ -135,12 +137,32 @@ end
 
 -- GOLPES -------------------------------------------------------------------------------
 
+-- Ritmo, en cuadros a 60 fps. Es a propósito desigual: llega rápido a la carga, se queda ahí
+-- apretando, revienta en el tajo, se pasa de largo y vuelve un poco. La cadera tira del pecho,
+-- el pecho de la mano y la mano de la hoja: cada uno sale un cuadro después.
+local F = 1 / 60
+local LATE = { hips = 0, chest = 1 * F, head = 1.6 * F, free = 3 * F }
+
+local function shaped(a: Strikes.Shape, b: Strikes.Shape, k: number): Strikes.Shape
+	local out: any = { toe = { a.toe[1] + (b.toe[1] - a.toe[1]) * k, a.toe[2] + (b.toe[2] - a.toe[2]) * k } }
+	for _, name in { "hip", "chest", "lean", "bow", "tilt" } do
+		local x: number, y: number = (a :: any)[name], (b :: any)[name]
+		out[name] = x + (y - x) * k
+	end
+	for _, name in { "at", "L", "R", "free" } do
+		local x: Vector3, y: Vector3 = (a :: any)[name], (b :: any)[name]
+		out[name] = x + (y - x) * k
+	end
+	return out
+end
+
 function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 	local weapon = Weapons.get(weaponId)
 	local step = weapon.steps[index]
 	local style = STYLE[weapon.id] or STYLE.Espada
+	local strike = Strikes.get(weapon.id, index)
+	local load, hit, follow = strike.load, strike.hit, strike.follow
 	local thrust = Weapons.Profiles[step.profile].kind == "line"
-	local power = if step.finisher then 1.3 else 1
 	local frame = CFrame.fromOrientation((step.pitch or 0) * DEG, (step.yaw or 0) * DEG, 0) * CFrame.Angles(0, 0, step.roll * DEG)
 	local function dir(u: number): Vector3
 		return if thrust then V(0, 0, -1) else frame:VectorToWorldSpace(ShapeMath.path(step.profile, u, 1)).Unit
@@ -150,56 +172,67 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 	local dur = stop + step.recover + 0.3
 	local tracks = begin(from)
 
-	-- Cadera, luego pecho, luego brazo: cada uno arranca un poco después que el anterior.
-	local open = dir(0)
-	local side = if thrust then 1 else math.clamp(open.X * 1.4, -1, 1) -- de qué lado sale el golpe
-	local rise = if thrust then 0 else open.Y -- y desde qué altura
-	local k = style.turn * power
-	local lean = -9 - math.max(rise, 0) * 12 + math.max(-rise, 0) * 10
-	local function trunk(rt: Vector3, ws: Vector3, tr: number, tw: number)
-		add(tracks, tr, { RT = rt })
-		add(tracks, tw, { WS = ws, HD = gaze(rt, ws) })
+	local function body(t: number, s: Strikes.Shape)
+		local rt, ws = V(s.lean, s.hip, s.tilt * 0.5), V(s.bow, s.chest, s.tilt * 0.5)
+		add(tracks, t + LATE.hips, { RT = rt, PS = s.at })
+		add(tracks, t + LATE.chest, { WS = ws })
+		add(tracks, t + LATE.head, { HD = gaze(rt, ws) })
+		add(tracks, t + LATE.free, { HL = s.free })
 	end
-	trunk(V(rise * 5, -side * 24 * k, -side * 3), V(rise * 9, -side * 30 * k, -side * 5), w * 0.62, w * 0.75)
-	trunk(V(lean * 0.4, side * 12 * k, 0), V(lean * 0.8 * power, side * 10 * k, side * 2), w + a * 0.45, w + a * 0.62)
-	trunk(V(lean * 0.6, side * 22 * k, side * 3), V(lean * 1.2 * power, side * 28 * k, side * 5), stop + 0.02, stop + 0.045)
-	trunk(V(lean * 0.6, side * 23 * k, side * 3), V(lean * 1.25 * power, side * 31 * k, side * 5), step.cancel, step.cancel)
-	add(tracks, dur, { RT = STAND.RT, WS = STAND.WS, HD = STAND.HD })
+	local ready = w * 0.45 -- ya está cargado; hasta `go` solo aprieta un poco más
+	local go = w - 3 * F
+	local rest = math.max(step.cancel, stop + 7 * F)
+	body(ready, load)
+	body(go, shaped(load, hit, -0.07))
+	body(w + a * 0.62, hit)
+	body(stop + 2 * F, follow)
+	body(rest, shaped(follow, hit, 0.22)) -- rebota y se asienta
+	add(tracks, dur, { RT = STAND.RT, WS = STAND.WS, HD = STAND.HD, PS = STAND.PS, HL = STAND.HL })
 
-	-- El peso va al pie de atrás al cargar y al de delante al golpear.
-	local low = -0.26 - 0.1 * style.sink
-	local deep = -0.26 - 0.26 * style.sink * power
-	local ahead = -0.36 * power
-	if step.slam then -- el hacha remata cayendo de un salto corto
-		add(tracks, w * 0.22, { PS = V(0, -0.5, 0.1), GR = V(1, 0, 0) })
-		add(tracks, w * 0.85, { PS = V(0, 0.65, -0.1), GR = V(0, 0, 0) })
-		add(tracks, stop, { PS = V(0, deep, ahead), GR = V(1, 0, 0) })
-	else
-		add(tracks, w * 0.62, { PS = V(side * 0.1, low, 0.24 * power) })
-		add(tracks, w + a * 0.6, { PS = V(0, deep, ahead) })
-	end
-	add(tracks, step.cancel, { PS = V(-side * 0.08, deep + 0.04, ahead * 1.1) })
-	add(tracks, dur, { PS = STAND.PS, GR = STAND.GR })
-
-	-- Pies: el de delante entra con el golpe; el de atrás empuja y levanta el talón.
-	local front = V(-0.55, 0, if step.finisher then -1.35 elseif index % 2 == 1 then -1.1 else -0.9)
-	if step.slam then
-		for channel, target in { FL = front, FR = V(0.65, 0, 0.6) } :: Pose do
-			add(tracks, w * 0.22, { [channel] = tracks[channel][1].v })
-			add(tracks, w * 0.85, { [channel] = V(target.X, 0.65, target.Z * 0.7) })
-			add(tracks, w + a * 0.6, { [channel] = target })
-			add(tracks, step.cancel, { [channel] = target })
+	-- Pies: el que entra pisa justo antes del impacto; el otro empuja y levanta el talón.
+	local plant = w + a * 0.4
+	for _, side in { "L", "R" } do
+		local channel, toes, n = "F" .. side, "T" .. side, if side == "L" then 1 else 2
+		local s: Vector3, e: Vector3, f: Vector3 = (load :: any)[side], (hit :: any)[side], (follow :: any)[side]
+		local function toe(t: number, shape: Strikes.Shape, sole: Vector3)
+			add(tracks, t, { [toes] = V(-sole.Y * (if strike.leap and t < w then 20 else 62), shape.toe[n], 0) }) -- talón arriba, punta en el suelo
 		end
-	else
-		walk(tracks, "FL", w * 0.35, w + a * 0.4, front)
-		walk(tracks, "FR", 0, w * 0.75, V(0.62, 0, 0.62)) -- desde parado, abre la base
-		add(tracks, w + a * 0.6, { FR = V(0.62, 0.2, 0.62) })
-		add(tracks, step.cancel, { FR = V(0.62, 0.2, 0.62) })
+		local start = tracks[channel][1].v
+		local function near(p: Vector3, q: Vector3, most: number): boolean
+			return V(p.X - q.X, 0, p.Z - q.Z).Magnitude < most
+		end
+		if s.Y == 0 and start.Y < 0.1 and near(s, start, 0.4) then
+			s = V(start.X, 0, start.Z) -- ya estaba bien puesto: no se toca
+		end
+		if s.Y == 0 and near(s, e, 0.45) then
+			e = V(s.X, e.Y, s.Z) -- el que empuja solo despega el talón
+		end
+		if near(e, f, 0.45) then
+			f = V(e.X, f.Y, e.Z)
+		end
+		if s.Y > 0 and near(s, start, 0.3) then
+			add(tracks, ready, { [channel] = s })
+		else
+			walk(tracks, channel, 0, ready, s)
+		end
+		add(tracks, go, { [channel] = s })
+		if not near(s, e, 0.45) then -- la zancada va por el aire
+			add(tracks, (go + plant) / 2, { [channel] = V((s.X + e.X) / 2, math.max(s.Y, e.Y) + 0.3, (s.Z + e.Z) / 2) })
+		end
+		add(tracks, plant, { [channel] = e })
+		add(tracks, stop + 1 * F, { [channel] = f })
+		add(tracks, rest, { [channel] = f })
+		toe(ready, load, s)
+		toe(go, load, s)
+		toe(plant, hit, e)
+		toe(stop + 1 * F, follow, f)
+		toe(rest, follow, f)
 	end
-	add(tracks, w * 0.6, { TR = V(0, -40, 0) })
-	add(tracks, w + a * 0.6, { TR = V(-26, -14, 0), TL = V(0, 4, 0) })
-	add(tracks, step.cancel, { TR = V(-26, -14, 0), TL = V(0, 4, 0) })
-	walk(tracks, "FR", step.cancel + 0.03, dur - 0.16, STAND.FR)
+	add(tracks, ready, { GR = V(if strike.leap then 0 else 1, 0, 0) })
+	add(tracks, go, { GR = V(if strike.leap then 0 else 1, 0, 0) })
+	add(tracks, plant, { GR = V(1, 0, 0) })
+	add(tracks, dur, { GR = STAND.GR })
+	walk(tracks, "FR", rest + 0.03, dur - 0.16, STAND.FR)
 	walk(tracks, "FL", dur - 0.28, dur - 0.04, STAND.FL)
 	add(tracks, dur, { TR = STAND.TR, TL = STAND.TL })
 
@@ -214,42 +247,39 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 		add(tracks, t, { HR = at, HB = blade.Unit })
 	end
 	local grip = style.grip
+	local wait, back = load.hand :: Vector3, load.blade :: Vector3
+	hand(ready + 1 * F, wait, back)
 	if thrust then
-		hand(w * 0.72, V(1.1, -0.75, 0.2), V(-0.12, 0.02, -1))
-		hand(w, V(1, -0.6, -0.1), V(-0.08, 0.01, -1))
-		hand(w + a * 0.6, V(0.3, -0.08, -1.45 * power), V(0, 0.02, -1))
-		hand(stop + 0.03, V(0.28, -0.06, -1.5 * power), V(0, 0.03, -1))
-		hand(step.cancel, V(0.45, -0.2, -1.2), V(0, 0.1, -1))
+		local long = if step.finisher then 1.95 else 1.8
+		hand(w - 0.5 * F, wait + V(0.03, 0, 0.12), back)
+		hand(w + a * 0.5, V(0.25, 0, -long), V(0, 0.02, -1))
+		hand(stop, V(0.2, 0.02, -long - 0.12), V(0, 0.03, -1))
+		hand(rest, V(0.4, -0.12, -long * 0.8), V(0, 0.08, -1))
 		if grip then
-			add(tracks, w, { GL = V(1, 1.25, 0) })
-			add(tracks, w + a * 0.6, { GL = V(1, 0.3, 0) })
-			add(tracks, step.cancel, { GL = V(1, 0.45, 0) })
+			add(tracks, go, { GL = V(1, 1.25, 0) })
+			add(tracks, w + a * 0.5, { GL = V(0.2, 0.3, 0) }) -- la izquierda suelta y sale atrás
+			add(tracks, stop, { GL = V(0, 0.3, 0) })
+			add(tracks, rest, { GL = V(0, 0.3, 0) })
 		end
 	else
 		local function at(u: number, reach: number): Vector3
-			return V(0.35, -0.12, 0) + dir(u) * reach * style.reach
+			return V(0.3, -0.05, 0) + dir(u) * reach * style.reach
 		end
-		-- Al cargar la hoja se queda atrás; en el tajo va por detrás de la mano y la alcanza.
-		hand(w * 0.72, at(-0.1, 1.1) + V(math.max(side, 0) * 0.3, 0.1, -0.1), dir(-0.12) + V(0, 0.3, 0.55))
-		hand(w, at(0.06, 1.3), dir(-0.04) + V(0, 0.08, 0.12))
-		hand(w + a * 0.34, at(0.4, 1.45), dir(0.32))
-		hand(w + a * 0.67, at(0.72, 1.45), dir(0.7))
-		hand(stop, at(0.97, 1.3), dir(1))
-		hand(stop + 0.05, at(1.08, 1.15), dir(1.12) + V(0, 0, 0.15))
-		hand(step.cancel, at(1.1, 1.08) - V(0, 0.06, 0), dir(1.15) + V(0, 0, 0.2))
+		-- La hoja va por detrás de la mano hasta la mitad del tajo; ahí la alcanza y la pasa.
+		hand(w - 1 * F, wait:Lerp(at(0, 1.35), 0.25), back:Lerp(dir(-0.05), 0.25))
+		hand(w + a * 0.08, at(0.06, 1.5), dir(-0.02) + V(0, 0.04, 0.1))
+		hand(w + a * 0.36, at(0.44, 1.8), dir(0.34))
+		hand(w + a * 0.67, at(0.78, 1.7), dir(0.74))
+		hand(stop, at(1, 1.45), dir(1.03))
+		hand(stop + 2 * F, at(1.14, 1.2), dir(1.24) + V(0, 0, 0.35))
+		hand(rest + 1 * F, at(1.08, 1.15) - V(0, 0.08, 0), dir(1.16) + V(0, 0, 0.25))
 		if grip then
-			add(tracks, w, { GL = V(1, -grip, 0) })
-			add(tracks, step.cancel, { GL = V(1, -grip, 0) })
+			add(tracks, go, { GL = V(1, -grip, 0) })
+			add(tracks, rest, { GL = V(1, -grip, 0) })
 		end
 	end
 	hand(dur, STAND.HR, STAND.HB)
-
-	-- La libre apunta al rival y se recoge al golpear: tira del hombro y equilibra.
-	add(tracks, w, { HL = V(if side > 0 then -1.05 else -0.45, -0.3, if side > 0 then -0.75 else -0.95) })
-	add(tracks, stop, { HL = V(-1.05, -0.55, -0.45) })
-	add(tracks, stop + 0.1, { HL = V(-1.2, -0.6, 0.05) })
-	add(tracks, step.cancel, { HL = V(-1.15, -0.65, 0) })
-	add(tracks, dur, { HL = STAND.HL, GL = STAND.GL })
+	add(tracks, dur, { GL = STAND.GL })
 	return finish(tracks, dur)
 end
 
@@ -284,7 +314,7 @@ local function thrown(tilt: (number) -> Vector3, side: number, stun: number): Cl
 	})
 	key(stun, { RT = tilt(88), WS = tilt(0), HD = tilt(-4), LL = V(34, 0, -12), LK = V(-60, 0, 0) })
 	key(stun + 0.26, { -- se incorpora apoyándose
-		RT = tilt(30), WS = tilt(-34), HD = tilt(-8), RA = V(-24, 0, 26), RE = V(14, 0, 0), LA = V(50, 0, -12), LE = V(40, 0, 0),
+		RT = tilt(30), WS = tilt(-34), HD = tilt(-8), RA = V(-6, 0, 30), RE = V(4, 0, 0), LA = V(50, 0, -12), LE = V(40, 0, 0),
 		RL = V(58, 0, 12), RK = V(-96, 0, 0), RF = V(10, 0, 0), LL = V(78, 0, -10), LK = V(-92, 0, 0), LF = V(6, 0, 0),
 	})
 	key(stun + 0.6, rest)
@@ -307,13 +337,13 @@ function Moves.react(away: Vector3, side: number, heavy: boolean, stun: number?,
 	local dur = held + 0.25
 	local tracks = begin(from)
 	-- El pecho recibe el golpe, la cabeza lo sigue, y un pie va atrás a sujetar el peso.
-	add(tracks, 0.06, { RT = tilt(7) + V(0, 8 * side, 0), WS = tilt(15) + V(0, 18 * side, 0), PS = a * 0.2 + V(0, -0.32, 0), HR = V(1.05, -0.45, -0.75), HL = V(-0.95, -0.35, -0.8) })
-	add(tracks, 0.085, { HD = tilt(20) + V(0, 20 * side, 0) })
-	add(tracks, 0.2, { RT = tilt(-3) + V(0, 6 * side, 0), WS = tilt(-20) + V(0, 10 * side, 0), PS = a * 0.36 + V(0, -0.5, 0), HR = V(0.6, -0.6, -0.8), HL = V(-0.45, -0.55, -0.8) })
-	add(tracks, 0.23, { HD = tilt(-8) + V(0, -8 * side, 0) })
-	add(tracks, held * 0.8, { RT = tilt(-3) + V(0, 4 * side, 0), WS = tilt(-17) + V(0, 6 * side, 0), PS = a * 0.33 + V(0, -0.46, 0), HD = tilt(2), HR = V(0.6, -0.55, -0.85), HL = V(-0.45, -0.5, -0.85) })
+	add(tracks, 0.075, { RT = tilt(12) + V(0, 20 * side, 5 * side), WS = tilt(22) + V(0, 32 * side, 8 * side), PS = a * 0.4 + V(0, -0.3, 0), HR = V(1.35, -0.2, -0.95), HL = V(-1.3, -0.1, -1) })
+	add(tracks, 0.105, { HD = tilt(30) + V(0, 38 * side, 10 * side) })
+	add(tracks, 0.2, { RT = tilt(-8) + V(0, 12 * side, 0), WS = tilt(-26) + V(0, 14 * side, 0), PS = a * 0.65 + V(0, -0.65, 0), HR = V(0.6, -0.6, -0.8), HL = V(-0.45, -0.55, -0.8) })
+	add(tracks, 0.23, { HD = tilt(-16) + V(0, -10 * side, 0) })
+	add(tracks, held * 0.8, { RT = tilt(-6) + V(0, 8 * side, 0), WS = tilt(-19) + V(0, 8 * side, 0), PS = a * 0.55 + V(0, -0.52, 0), HD = tilt(2), HR = V(0.6, -0.55, -0.85), HL = V(-0.45, -0.5, -0.85) })
 	local foot, base = if side > 0 then "FR" else "FL", if side > 0 then STAND.FR else STAND.FL
-	walk(tracks, foot, 0.03, 0.19, base + a * 0.5)
+	walk(tracks, foot, 0.03, 0.17, base + a * 1.15)
 	walk(tracks, foot, held * 0.8, dur - 0.03, base)
 	add(tracks, dur, { RT = STAND.RT, WS = STAND.WS, HD = STAND.HD, PS = STAND.PS, HR = STAND.HR, HL = STAND.HL, HB = STAND.HB, GL = STAND.GL, TR = STAND.TR, TL = STAND.TL })
 	local other = if side > 0 then "FL" else "FR"
