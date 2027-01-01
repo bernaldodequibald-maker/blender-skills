@@ -83,6 +83,7 @@ local function gui()
 		bar = screen.Bar1.Size.Y.Scale,
 		fill = { rgb(fill.BackgroundColor3), r(fill.BackgroundTransparency) },
 		lines = { rgb(lines.ImageColor3), r(lines.ImageTransparency), lines.Rotation },
+		slit = { rgb(screen.Slit.BackgroundColor3), r(screen.Slit.BackgroundTransparency), screen.Slit.Rotation, screen.Slit.Size.X.Scale, screen.Slit.Size.Y.Scale },
 		card = { rgb(card.BackgroundColor3), r(card.BackgroundTransparency), rgb(card.Glyph.TextColor3), rgb(card.Glyph.UIStroke.Color), card.Glyph.Text, card.Glyph.Size.Y.Scale },
 	}
 end

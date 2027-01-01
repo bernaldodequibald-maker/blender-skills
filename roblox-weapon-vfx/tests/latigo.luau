@@ -35,6 +35,7 @@ for _, id in ids do
 	local line = {}
 	for _, hit in spec.hits do
 		if (hit.weight or hit.damage) < 3 or (id == "Escarcha" and hit.at > 3 and hit.at < 6) then continue end -- ráfagas y tornado
+		if hit.against or hit.sweep then continue end -- lo da la piedra o ya se dio: contacto comprueba que toca
 		if id == "CristalII" and hit.at > 6 or id == "EscarchaII" and hit.at > 3 then continue end -- la víctima cae sola; envaina
 		local at = math.round(hit.at * 60)
 		local turn, limbs = 0, 0

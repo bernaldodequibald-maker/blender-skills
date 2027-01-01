@@ -133,6 +133,10 @@ export type Shot = {
 	lookTo: any?,
 	lift: Vector3?, -- desplaza el punto de mira
 	rel: string?, -- "attacker" | "victim": la cámara lo acompaña
+	via: Vector3?, -- punto por el que se curva el viaje de `from` a `to`
+	orbit: number?, -- grados que gira alrededor del actor (rel) o de `pivot`
+	pivot: Vector3?,
+	sway: number?, -- studs de temblor de cámara en mano
 	fov: number?,
 	fovTo: number?,
 	roll: number?,

@@ -100,6 +100,26 @@ local function strikes(ult: any): { Strike }
 	return found
 end
 
+-- Pasa los tiempos de un decorado (`till`, `cut` y los de cada monolito) de escena a segundos desde que nace.
+function Clip.set(layer: any, from: number, map: (number) -> number): any
+	local copied = table.clone(layer)
+	local began = map(from)
+	local function since(t: number?): number?
+		return if t then map(t) - began else nil
+	end
+	copied.dur = since(layer.till) or layer.dur
+	copied.cut = since(layer.cut)
+	if layer.spots then
+		copied.spots = {}
+		for i, spot in layer.spots do
+			local moved = table.clone(spot)
+			moved.at, moved.hit, moved.cut = since(spot.at), since(spot.hit), since(spot.cut)
+			copied.spots[i] = moved
+		end
+	end
+	return copied
+end
+
 function Clip.time(source: any): any
 	local ult = table.clone(source)
 	for _, field in { "attacker", "victim", "hits", "shots", "screen", "beats", "throws" } do
@@ -167,6 +187,9 @@ function Clip.time(source: any): any
 						local long = table.clone(layer)
 						long.over = map(item.at + layer.over) - map(item.at)
 						item.layers[i] = long
+					end
+					if layer.till or layer.cut or layer.spots then -- decorado: sus tiempos son de escena
+						item.layers[i] = Clip.set(item.layers[i], item.at + (layer.at or 0), map)
 					end
 				end
 			elseif item.dur then

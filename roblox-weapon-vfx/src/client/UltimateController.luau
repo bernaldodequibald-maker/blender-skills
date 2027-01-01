@@ -170,6 +170,16 @@ local function shotCFrame(scene: Scene, t: number): (CFrame, number)
 	local k = Poser.ease(shot.ease or "InOut", (t - shot.at) / math.max(finish - shot.at, 0.01))
 	local origin = if shot.rel then point(scene, shot.rel) - scene.stage.Position else Vector3.zero
 	local from = shot.from:Lerp(shot.to or shot.from, k)
+	if shot.via then -- travelling en curva
+		from = shot.from:Lerp(shot.via, k):Lerp(shot.via:Lerp(shot.to or shot.from, k), k)
+	end
+	if shot.orbit then -- grúa: gira alrededor del actor o de `pivot`
+		local pivot = shot.pivot or Vector3.zero
+		from = pivot + CFrame.Angles(0, math.rad(shot.orbit * k), 0) * (from - pivot)
+	end
+	if shot.sway then -- cámara en mano
+		from += Vector3.new(math.sin(t * 2.3) + math.sin(t * 5.1) * 0.4, math.sin(t * 2.9 + 1) + math.sin(t * 6.3) * 0.3, 0) * shot.sway
+	end
 	local eye = scene.stage * from + origin
 	local look = point(scene, shot.look):Lerp(point(scene, shot.lookTo or shot.look), k) + (shot.lift or Vector3.zero)
 	-- Si hay una pared en medio, la cámara se acerca en vez de atravesarla.
@@ -376,6 +386,14 @@ function UltimateController.prepare(skinId: string, fighterId: string?)
 				if layer.kind == "Flurry" then
 					Shapes.prepare(name or "Brush", "SwordArc", 1)
 					Shapes.prepare(name or "Brush", "SwordArc", 2)
+				elseif layer.kind == "Moon" then
+					Shapes.prepare("Disc", nil, 1)
+					Shapes.prepare("HalfDisc", nil, 1)
+				elseif layer.kind == "Pillars" then
+					Shapes.prepare("Column", nil, 1)
+					Shapes.prepare("Obelisk", nil, 1)
+				elseif layer.kind == "Web" then
+					Shapes.prepare("Link", nil, 1)
 				elseif layer.kind == "Wings" then
 					Shapes.prepare("Feather", nil, 1)
 				elseif layer.kind == "Mesh" and ShapeMath.exists(name) then

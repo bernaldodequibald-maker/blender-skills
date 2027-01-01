@@ -222,6 +222,27 @@ local function polygon(sides: number, size: number, band: number, turn: number):
 	end
 end
 
+-- Prisma de siete caras desiguales; con `tip`, el último tercio se cierra en punta.
+local FACES = { 1, 0.86, 1.06, 0.9, 1.02, 0.82, 0.97 }
+local function prism(g: Geometry, low: number, high: number, tip: Vector3?)
+	local n, shoulder = #FACES, if tip then 0.72 else 1
+	local inside = Vector3.new(0, 0.4, 0)
+	for i = 0, n - 1 do
+		local dir = around(i / n * 2 * math.pi) * FACES[i + 1]
+		table.insert(g.verts, dir * low)
+		table.insert(g.verts, dir * high + Vector3.new(0, shoulder + (if tip then 0.06 * (i % 3) else 0), 0))
+	end
+	table.insert(g.verts, tip or Vector3.new(0, 1, 0))
+	table.insert(g.verts, Vector3.zero)
+	for i = 0, n - 1 do
+		local a, b = i * 2 + 1, ((i + 1) % n) * 2 + 1
+		addTri(g, a, b, b + 1, inside)
+		addTri(g, a, b + 1, a + 1, inside)
+		addTri(g, a + 1, b + 1, 2 * n + 1, inside)
+		addTri(g, a, b, 2 * n + 2, inside)
+	end
+end
+
 local Generic: { [string]: (Geometry, Random?) -> () } = {
 	Ring = function(g, _)
 		closed(function(): (number, number) return 0.9, 1 end, 48, 0.012)(g)
@@ -310,6 +331,33 @@ local Generic: { [string]: (Geometry, Random?) -> () } = {
 				return around((u * 2.5 + strand / 2) * 2 * math.pi) * (0.2 + 0.7 * u + v * 0.7) + Vector3.new(0, u + v * 0.7, 0)
 			end)
 		end
+	end,
+	-- Disco lleno y medio disco (hacia +X), de cara a +Y.
+	Disc = function(g, _)
+		closed(function(): (number, number) return 0.002, 1 end, 48, 0.004)(g)
+	end,
+	HalfDisc = function(g, _)
+		addRibbon(g, { u0 = 0, u1 = 1, n = 32, edge = function(): (number, number, number, number)
+			return 0.002, 1, 0, 0.004
+		end }, function(u: number, r: number): Vector3
+			return around(math.pi * u) * r
+		end)
+	end,
+	-- Monolito en dos piezas: fuste y remate con la punta torcida. Base en el origen, alto 1, radio 1.
+	Column = function(g, _)
+		prism(g, 1, 0.94, nil)
+	end,
+	Obelisk = function(g, _)
+		prism(g, 0.94, 0.66, Vector3.new(0.16, 1, -0.1))
+	end,
+	-- Eslabón: anillo alargado en Y, alto 2 y ancho 1.
+	Link = function(g, _)
+		addRibbon(g, { u0 = 0, u1 = 1, n = 16, edge = function(): (number, number, number, number)
+			return 0.6, 1, 0, 0.16
+		end }, function(u: number, r: number): Vector3
+			local a = u * 2 * math.pi
+			return Vector3.new(math.sin(a) * (r - 0.5), math.cos(a) * (0.5 + r * 0.5), 0)
+		end)
 	end,
 	-- Cristal de 5 caras con punta descentrada. Base en el origen, altura 1.
 	Spike = function(g, random)

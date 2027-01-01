@@ -8,6 +8,7 @@
 --   Dim   amount                               apaga la luz del mapa, no la de los efectos
 --   Void  color, dist, attacker, victim        telón de color; siluetas encima
 --   Grade brightness, contrast, saturation, tint
+--   Slit  color, angle, thick, reach, trans    un tajo que cruza la pantalla entera
 -- flash = true: se omite entero con ReduceFlashes.
 
 local GuiService = game:GetService("GuiService")
@@ -26,6 +27,7 @@ local World = require(script.Parent.World)
 local ScreenFX = {}
 
 local gui: ScreenGui?
+local slit: Frame
 local fill: Frame, lines: ImageLabel, card: Frame, glyph: TextLabel, stroke: UIStroke
 local bars: { Frame } = {}
 local curtain: Part
@@ -51,6 +53,9 @@ local function build()
 	gui = screen
 
 	fill = frame("Fill", 1)
+	slit = frame("Slit", 4)
+	slit.AnchorPoint = Vector2.new(0.5, 0.5)
+	slit.Position = UDim2.fromScale(0.5, 0.5)
 	lines = Instance.new("ImageLabel")
 	lines.Name = "Lines"
 	lines.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -86,7 +91,7 @@ local function build()
 
 	curtain = Instance.new("Part")
 	curtain.Name = "CombatVFX_Curtain"
-	curtain.Size = Vector3.new(900, 600, 0.2)
+	curtain.Size = Vector3.new(2000, 1400, 0.2)
 	curtain.Material = Enum.Material.Neon
 	curtain.Transparency = 1
 	World.setup(curtain)
@@ -129,6 +134,7 @@ local function hide()
 	curtain.Transparency = 1
 	curtain.CFrame = CFrame.new(0, 9000, 0)
 	fill.BackgroundTransparency = 1
+	slit.BackgroundTransparency = 1
 	lines.ImageTransparency = 1
 	card.BackgroundTransparency = 1
 	glyph.TextTransparency = 1
@@ -179,6 +185,11 @@ function ScreenFX.update(list: { Types.Layer }, t: number, length: number, attac
 				-- Salta cada 2 cuadros en vez de girar suave: se lee como dibujo a mano.
 				lines.Rotation = math.floor(t * 15) * (item.spin or 67) % 360
 			end
+		elseif item.kind == "Slit" then
+			slit.BackgroundColor3 = item.color
+			slit.BackgroundTransparency = trans
+			slit.Rotation = item.angle or 0
+			slit.Size = UDim2.fromScale(1.5 * Context.number(item.reach, a, 1), Context.number(item.thick, a, 0.01))
 		elseif item.kind == "Card" then
 			local pop = 1 + 0.35 * math.max(1 - a * 6, 0)
 			glyph.Size = UDim2.fromScale(0.9 * pop, 0.7 * pop)

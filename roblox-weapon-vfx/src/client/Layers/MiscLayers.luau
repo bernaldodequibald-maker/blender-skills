@@ -62,7 +62,7 @@ end
 
 type LightRig = { attachment: Attachment, light: PointLight }
 
--- color, brightness, range (curvas), dur
+-- color, brightness, range (curvas), dur, follow
 function MiscLayers.Light(ctx: Context.Context, layer: Types.Layer)
 	local frame = Context.frame(ctx, layer, "impact")
 	if not frame then
@@ -82,6 +82,9 @@ function MiscLayers.Light(ctx: Context.Context, layer: Types.Layer)
 	end
 	rig.attachment.WorldPosition = frame.Position
 	ctx.tl:clip(layer.dur or 0.3, function(alpha)
+		if layer.follow then
+			rig.attachment.WorldPosition = (Context.frame(ctx, layer, "impact") or frame).Position
+		end
 		rig.light.Color = Context.color(layer.color, alpha)
 		rig.light.Brightness = Context.number(layer.brightness or { 6, 0 }, alpha, 0)
 		rig.light.Range = Context.number(layer.range or { 8, 20 }, alpha, 12)

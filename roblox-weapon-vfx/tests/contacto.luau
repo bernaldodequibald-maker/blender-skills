@@ -87,7 +87,7 @@ for _, id in ids do
 	end
 	local set = if spec.chains then Chains.take(spec.chains) else nil
 	local hits = {}
-	for i, hit in spec.hits do hits[i] = { f = math.round(hit.at * 60), best = math.huge, when = 0, heavy = (hit.weight or hit.damage) >= 6, by = hit.by } end
+	for i, hit in spec.hits do hits[i] = { f = math.round(hit.at * 60), best = math.huge, when = 0, heavy = (hit.weight or hit.damage) >= 6, by = hit.by, against = hit.against, sweep = hit.sweep } end
 	local near = function(f, before, after)
 		for _, h in hits do if f >= h.f - before and f <= h.f + after then return true end end
 		return false
@@ -120,6 +120,14 @@ for _, id in ids do
 			if f >= h.f - 1 and f <= h.f + 2 then
 				local gap = math.min(touch(edge, theirs), touch(shaft, theirs), touch(chain, theirs))
 				if h.by == "pie" or h.by == "onda" then gap = 0 end
+				local body = (foe:FindFirstChild("UpperTorso") or foe.Torso).Position
+				if h.against then -- lo golpea el escenario: el rival tiene que estar pegado a esa piedra, o al suelo
+					gap = if h.against.floor then body.Y - 2 else V(body.X - h.against.x, 0, body.Z - h.against.z).Magnitude - h.against.w / 2 - 1.8
+				elseif h.sweep then -- tajo retardado: la hoja ya pasó; su camino tiene que cruzar al rival a alcance de guadaña
+					local a, b = h.sweep[1] + V(0, 3, 0), h.sweep[2] + V(0, 3, 0)
+					local k = math.clamp((body - a):Dot(b - a) / (b - a):Dot(b - a), 0, 1)
+					gap = (body - a:Lerp(b, k)).Magnitude - 7
+				end
 				if gap < h.best then h.best, h.when = gap, f - h.f end
 			end
 		end

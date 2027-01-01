@@ -13,6 +13,7 @@ local MeshLayers = require(script.MeshLayers)
 local MiscLayers = require(script.MiscLayers)
 local ParticleLayers = require(script.ParticleLayers)
 local RibbonLayers = require(script.RibbonLayers)
+local SetLayers = require(script.SetLayers)
 local UltLayers = require(script.UltLayers)
 
 export type Context = Context.Context
@@ -40,6 +41,10 @@ local Handlers: { [string]: (Context.Context, Types.Layer) -> () } = {
 	Ridge = UltLayers.Ridge,
 	Bolt = UltLayers.Bolt,
 	Wings = UltLayers.Wings,
+	Halo = SetLayers.Halo,
+	Moon = SetLayers.Moon,
+	Pillars = SetLayers.Pillars,
+	Web = SetLayers.Web,
 }
 
 local Layers = {}

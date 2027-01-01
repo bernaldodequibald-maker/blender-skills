@@ -111,7 +111,7 @@ hitstop y el temblor de la víctima ya dentro, así que se ven igual en otro jue
 | `UL_Daga` | Sombra Partida | 7,5 s | puñalada, tajo, revés, lo rodea corriendo, apuñala por la espalda, lo levanta y cae con la daga desde arriba |
 | `UL_Lanza` | Estandarte | 7,0 s | tres estocadas, barrido, lo levanta con el asta y estocada final cuando cae |
 | `UL_Guantes` | Cuenta Atrás | 9,1 s | cuerpo, gancho, gancho, uppercut, mazazo en el aire y un directo cargadísimo |
-| `UL_Guadana` | Eclipse Encadenado | 12,9 s | **fase 1**, tres tajos; **fase 2**, las cadenas: latigazo, cruce, martillazo doble, lo atan, lo voltean por encima y va a la hoja |
+| `UL_Guadana` | Eclipse: Última Siega | 22,5 s | **de cine, ocho escenas**: llamada, caza, molino, carrera, cielo, sentencia, siega y caída (abajo) |
 | `UL_Bate` | Luna Llena | 7,4 s | tres golpes, el tercero lo manda arriba, espera y batazo cuando baja |
 
 `Ultis_R15.rbxm` y `Ultis_R6.rbxm` traen 14 `KeyframeSequence` (cada una con su `_Victima`) y el módulo `UltiAnim`:
@@ -120,6 +120,21 @@ hitstop y el temblor de la víctima ya dentro, así que se ven igual en otro jue
 2. `UltiAnim.place(atacante, victima)` los deja cara a cara a 6 studs y anclados. Reproduce las dos animaciones a la vez.
 3. Las marcas `Golpe1`, `Golpe2`... (`track:GetMarkerReachedSignal`) dicen cuándo toca daño, sonido o sacudida. `Fin` es el último cuadro.
 4. El cuerpo se mueve y el `HumanoidRootPart` no: al acabar, `UltiAnim.finish(personaje, "UL_X")` lo lleva a donde quedó. La víctima termina en el suelo.
+
+**`UL_Guadana`, de cine.** Ocho escenas en sitios distintos, con más de treinta planos:
+
+1. *Llamada*: golpea el suelo con el asta, se hace de noche, sale la luna y brotan los monolitos.
+2. *Caza*: el rival huye y las dos cadenas lo alcanzan.
+3. *Molino*: lo voltea 630° a través de dos monolitos y lo suelta contra el mayor.
+4. *Carrera*: va hacia él segando piedra y lo arranca hacia el cielo.
+5. *Cielo*: ocho pasadas sobre las nubes.
+6. *Sentencia*: cadenas espectrales lo cuelgan y la luna se eclipsa.
+7. *Siega*: un solo tajo, silencio, y se parte la luna.
+8. *Caída*: cometa, cráter, todos los monolitos cortados, y vuelve el día.
+
+El decorado sale de `client/Layers/SetLayers` (`Moon`, `Pillars`, `Web`, `Halo`) y se recoge solo. En calidad baja hay menos piedras y cadenas.
+Planos nuevos en `shots`: `via` (curva), `orbit` (gira alrededor de alguien) y `sway` (cámara en mano).
+Un golpe que da el escenario lleva `against` (piedra o suelo), y uno retardado, `sweep` (camino de la hoja): `tests/contacto` comprueba las dos cosas.
 
 **Cadenas.** `UL_Guadana` mueve 46 piezas (`CadenaL_01`... y `CadenaR_01`...) colgadas del `HumanoidRootPart`. `UltiAnim.chains(personaje)` las monta y
 `UltiAnim.show(personaje, true)` las enseña; sin ellas la animación funciona, pero ataca con cadenas que no se ven. Hazlo también antes de abrirla en el editor.
