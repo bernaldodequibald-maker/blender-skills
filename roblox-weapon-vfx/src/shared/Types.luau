@@ -86,6 +86,7 @@ export type Weapon = {
 	comboReset: number,
 	carry: boolean?, -- client/Carry la dibuja en la mano durante el combate
 	gait: boolean?, -- usa la carrera de client/Gait
+	heavy: boolean?, -- arma pesada: cambia el cuerpo al correr y frenar
 	steps: { Step },
 }
 

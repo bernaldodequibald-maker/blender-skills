@@ -305,6 +305,12 @@ local function puff(count: number, size: number, speed: number): Types.Layer
 end
 local STEP_DUST, PUSH_DUST, SKID_DUST = { puff(1, 1.2, 3) }, { puff(4, 2.2, 9) }, { puff(6, 2.6, 10) }
 
+local PULL_DUST: { Types.Layer } = {
+	puff(5, 2.2, 8),
+	{ kind = "Debris", floor = true, count = 5, speed = 9, up = 16, size = 0.4, dur = 0.9 },
+	{ kind = "Sound", sound = "SFX_Hacha_Tierra", pitch = 1.7, jitter = 0.05, volume = 0.3 },
+}
+
 local function kick(model: Model, layers: { Types.Layer }, spot: Vector3)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") or Quality.tierFor(root.Position, isMine(model)) < 2 then
@@ -320,6 +326,8 @@ end
 MotionController.heard = function(model: Model, name: string)
 	if name == "FootDown_L" or name == "FootDown_R" then
 		kick(model, STEP_DUST, Vector3.new(if name == "FootDown_R" then 0.6 else -0.6, 0, -1.2))
+	elseif name == "Pull" then -- arranca el hacha del suelo
+		kick(model, PULL_DUST, Vector3.new(0, 0, -5))
 	elseif name == "Land" then
 		kick(model, SKID_DUST, Vector3.zero)
 	end

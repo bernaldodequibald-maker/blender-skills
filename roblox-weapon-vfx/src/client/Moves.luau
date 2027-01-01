@@ -205,7 +205,17 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 	body(go, shaped(load, hit, -0.04))
 	body(w + a * 0.74, hit)
 	body(stop + 2 * F, follow)
-	body(rest, shaped(follow, hit, 0.22)) -- rebota y se asienta
+	local pull = rest + 2 * F -- clavada: aguanta encima del mango, se hunde para hacer fuerza y tira
+	if strike.stuck then
+		body(pull - 11 * F, shaped(follow, hit, 0.04))
+		body(pull - 3 * F, follow)
+		local up = table.clone(follow)
+		up.lean, up.bow, up.hip, up.chest, up.tilt, up.at, up.free = 12, 10, -14, -16, -6, follow.at + V(0.1, 0.75, 0.75), V(-0.3, 0.1, -1)
+		body(pull + 6 * F, up)
+		note(pull, "Pull")
+	else
+		body(rest, shaped(follow, hit, 0.22)) -- rebota y se asienta
+	end
 	add(tracks, dur, { RT = STAND.RT, WS = STAND.WS, HD = STAND.HD, PS = STAND.PS, HL = STAND.HL })
 
 	-- Pies: el que entra pisa justo antes del impacto; el otro empuja y levanta el talón.
@@ -294,6 +304,22 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 		hand(w - 1 * F, wait:Lerp(at(0, 1.35), 0.25), back:Lerp(dir(-0.05), 0.25))
 		hand(w + a * 0.08, at(0.06, 1.5), dir(-0.02) + V(0, 0.04, 0.1))
 		hand(w + a * 0.36, at(0.44, 1.8), dir(0.34))
+		if strike.stuck then
+			-- El mango queda tumbado y media cabeza dentro del suelo.
+			local low, flat = V(0.25, -0.85, -1.35), V(0, -0.02, -1)
+			hand(w + a * 0.72, low + V(0, 0.12, 0), flat)
+			hand(stop, low, flat)
+			hand(pull - 3 * F, low, flat)
+			hand(pull + 1 * F, low + V(0.05, 0.15, 0.25), V(0.02, 0.08, -1)) -- cede
+			hand(pull + 6 * F, V(0.75, -0.15, -0.95), V(0.1, 0.75, -0.65)) -- y sale de golpe hacia arriba
+			add(tracks, go, { GL = V(1, -(grip or 0.7), 0) })
+			add(tracks, pull + 6 * F, { GL = V(1, -(grip or 0.7), 0) })
+			hand(dur, STAND.HR, STAND.HB)
+			add(tracks, dur, { GL = STAND.GL })
+			local clip = finish(tracks, dur)
+			clip.strike = { go, stop }
+			return clip
+		end
 		hand(w + a * 0.67, at(0.78, 1.7), dir(0.74))
 		hand(stop, at(1, 1.45), dir(1.03))
 		hand(stop + 2 * F, at(1.14, 1.2), dir(1.24) + V(0, 0, 0.35))
@@ -376,7 +402,7 @@ function Moves.react(away: Vector3, side: number, heavy: boolean, stun: number?,
 	if heavy then
 		return thrown(tilt, side, math.max(stun or 1, 0.7))
 	end
-	local up = math.clamp(rise or 0, -1, 1)
+	local up = math.clamp(rise or 0, -0.75, 0.75)
 	local k = if (size or 1) >= 2 then 1.15 else 1
 	local lift, press = math.max(up, 0), math.max(-up, 0)
 	local held = math.clamp(stun or 0.5, 0.35, 1) -- encogida mientras dura el aturdimiento
@@ -482,13 +508,14 @@ end
 
 -- phase 0..1 (en 0 pisa el derecho). d: hacia dónde va, en sus ejes. age: segundos desde que arrancó.
 -- El pie apoyado retrocede justo lo que avanza el cuerpo: en el mundo no se mueve.
-function Moves.run(phase: number, speed: number, d: Vector3, age: number, armed: boolean, rigid: boolean?): Pose
+function Moves.run(phase: number, speed: number, d: Vector3, age: number, armed: boolean, rigid: boolean?, heavy: boolean?): Pose
+	local mass = if heavy then 1 else 0
 	local stride, duty = Moves.stride(speed, rigid)
 	local fast = math.clamp((speed - 4) / 12, 0, 1)
 	local crouch = math.max(1 - math.abs(age / F - 3) / 5, 0) -- se agacha 4 cuadros y empuja
 	local push = math.clamp(1 - math.abs(age / F - 8) / 9, 0, 1)
 	local grow = math.clamp(age / (6 * F), 0, 1)
-	local lean = (3 + 7 * fast) * grow + 6 * push
+	local lean = (3 + (7 + 2 * mass) * fast) * grow + (6 + 4 * mass) * push
 	-- De lado giran las caderas hacia donde va y el pecho sigue al frente; de espaldas, al revés.
 	local toward = if d.Z < 0.2 then d else -d
 	local yaw = math.clamp(math.deg(math.atan2(-toward.X, -toward.Z)), -60, 60)
@@ -497,11 +524,11 @@ function Moves.run(phase: number, speed: number, d: Vector3, age: number, armed:
 		perp = -perp
 	end
 	local wave = math.cos(2 * math.pi * phase) -- 1: pie derecho delante
-	local hipY = -0.34 - 0.08 * fast - 0.42 * crouch - 0.11 * fast * math.cos(4 * math.pi * (phase - duty / 2))
+	local hipY = -0.34 - 0.08 * fast - 0.1 * mass - 0.42 * crouch - (0.11 + 0.03 * mass) * fast * math.cos(4 * math.pi * (phase - duty / 2))
 	local twist = 12 * fast * grow
 	local pose: Pose = {
 		PS = V(0, hipY, 0) + d * 0.12 * fast, GR = V(1, 0, 0),
-		RT = V(d.Z * lean * 0.55, yaw * 0.75 + twist * wave, -d.X * lean * 0.5 + 3.5 * fast * math.sin(2 * math.pi * (phase - duty / 2 + 0.25))),
+		RT = V(d.Z * lean * 0.55, yaw * 0.75 + twist * wave, -d.X * lean * 0.5 + (3.5 + 1.2 * mass) * fast * math.sin(2 * math.pi * (phase - duty / 2 + 0.25))),
 		WS = V(d.Z * lean * 0.55 - 5 * crouch, -yaw * 0.6 - twist * 2 * wave, -d.X * lean * 0.3),
 		HD = V(-d.Z * lean * 0.8 + 4 * crouch, -yaw * 0.15 + twist * wave, d.X * lean * 0.5),
 		GL = V(0, 0, 0), HB = V(0.05, 0.1, -1),
@@ -552,16 +579,17 @@ function Moves.run(phase: number, speed: number, d: Vector3, age: number, armed:
 end
 
 -- Frenada: clava un pie delante, el tronco se va atrás y luego recoge el otro. lead: el pie que pisa.
-function Moves.brake(from: Pose, d: Vector3, lead: string): Clip
+function Moves.brake(from: Pose, d: Vector3, lead: string, heavy: boolean?): Clip
+	local more = if heavy then 1.5 else 1 -- el arma sigue tirando de él
 	local tracks = begin(from)
 	local other = if lead == "R" then "L" else "R"
 	note(4 * F, "Brake")
 	local own: Vector3, rear: Vector3 = (STAND :: any)["F" .. lead], (STAND :: any)["F" .. other]
-	add(tracks, 5 * F, { PS = d * -0.1 + V(0, -0.5, 0), RT = V(-d.Z * 7, 0, d.X * 7), WS = V(-d.Z * 4, 0, d.X * 4), HD = V(d.Z * 5, 0, 0), HL = V(-1.35, -0.45, -0.7), HR = V(1.45, -0.85, 0.2), HB = V(0.3, -0.1, -1), GL = V(0, 0, 0) })
+	add(tracks, 5 * F, { PS = d * -0.1 + V(0, -0.4 - 0.1 * more, 0), RT = V(-d.Z * 7, 0, d.X * 7) * more, WS = V(-d.Z * 4, 0, d.X * 4) * more, HD = V(d.Z * 5, 0, 0), HL = V(-1.35, -0.45, -0.7), HR = V(1.45, -0.85, 0.2), HB = V(0.3, -0.1, -1), GL = V(0, 0, 0) })
 	walk(tracks, "F" .. lead, 0, 4 * F, own + d * 1.15)
 	walk(tracks, "F" .. other, 0, 7 * F, rear - d * 0.35)
 	add(tracks, 5 * F, { ["T" .. lead] = V(0, 0, 0), ["T" .. other] = V(0, 0, 0) })
-	add(tracks, 12 * F, { PS = V(0, -0.32, 0), RT = V(d.Z * 5, 0, 0), WS = V(d.Z * 4, 0, 0), HD = V(-d.Z * 5, 0, 0) }) -- el peso vuelve delante
+	add(tracks, 12 * F, { PS = V(0, -0.32, 0), RT = V(d.Z * 5 * more, 0, 0), WS = V(d.Z * 4 * more, 0, 0), HD = V(-d.Z * 5, 0, 0) }) -- el peso vuelve delante
 	walk(tracks, "F" .. lead, 12 * F, 20 * F, own)
 	walk(tracks, "F" .. other, 18 * F, 25 * F, rear)
 	add(tracks, 26 * F, { PS = STAND.PS, RT = STAND.RT, WS = STAND.WS, HD = STAND.HD, HL = STAND.HL, HR = STAND.HR, HB = STAND.HB, TR = STAND.TR, TL = STAND.TL })

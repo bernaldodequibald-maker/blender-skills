@@ -111,15 +111,18 @@ do
 	single("Guardia", Moves.guard(nil), 1.6, {}, {})
 	made = Moves.dash(V3.new(0, 0, -1))
 	single("Dash", made, made.dur, {}, {})
-	-- Carrera de la Espada, sobre el sitio: arranque, vuelta entera (en bucle) y frenada.
+	-- Carrera de las armas con `gait`, sobre el sitio: arranque, vuelta entera (en bucle) y frenada.
 	local rigid = Env.rig == "R6"
 	local stride = Moves.stride(16, rigid)
 	local ahead = V3.new(0, 0, -1)
-	local function run(t, age) return Moves.run((0.1 + t * 16 / stride) % 1, 16, ahead, age, true, rigid) end
-	single("Espada_Arranque", { dur = 0.4, planted = true, at = function(t) return run(t, t) end }, 0.4, {}, {})
-	single("Espada_Carrera", { dur = stride / 16, planted = true, at = function(t) return run(t, 9) end }, stride / 16, {}, {})
-	made = Moves.brake(run(0, 9), ahead, "L")
-	single("Espada_Frenada", made, made.dur, {}, {})
+	for _, id in { "Espada", "Hacha" } do
+		local heavy = Weapons.List[id].heavy
+		local function run(t, age) return Moves.run((0.1 + t * 16 / stride) % 1, 16, ahead, age, true, rigid, heavy) end
+		single(id .. "_Arranque", { dur = 0.4, planted = true, at = function(t) return run(t, t) end }, 0.4, {}, {})
+		single(id .. "_Carrera", { dur = stride / 16, planted = true, at = function(t) return run(t, 9) end }, stride / 16, {}, {})
+		made = Moves.brake(run(0, 9), ahead, "L", heavy)
+		single(id .. "_Frenada", made, made.dur, {}, {})
+	end
 end
 
 local scenes = {}

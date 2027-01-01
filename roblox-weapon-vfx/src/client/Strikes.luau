@@ -3,6 +3,7 @@
 --   load   carga: el cuerpo se enrosca hacia el lado CONTRARIO al que va a pegar
 --   hit    impacto: la cadera ya ha girado y el peso ha caído sobre el pie que entra
 --   follow el cuerpo se pasa de largo; de aquí sale la carga del golpe siguiente
+-- leap: carga en el aire. stuck: el arma se queda clavada en el suelo y hay que arrancarla.
 -- El recorrido del arma no está aquí: lo calcula Moves para que coincida con el VFX.
 --
 --   hip, chest  giro (+ izquierda) de la cadera, y del pecho SOBRE la cadera. Grados
@@ -18,7 +19,7 @@ export type Shape = {
 	at: Vector3, L: Vector3, R: Vector3, toe: { number }, free: Vector3,
 	hand: Vector3?, blade: Vector3?,
 }
-export type Strike = { load: Shape, hit: Shape, follow: Shape, leap: boolean? }
+export type Strike = { load: Shape, hit: Shape, follow: Shape, leap: boolean?, stuck: boolean? }
 
 local V = Vector3.new
 
@@ -46,27 +47,27 @@ local List: { [string]: { Strike } } = {
 			follow = { hip = 36, chest = 36, lean = -32, bow = -30, tilt = 12, at = V(-0.3, -1.12, -1.15), L = V(-0.8, 0, -2.15), R = V(0.85, 0.35, 0.9), toe = { 14, -10 }, free = V(-1.35, 0.45, 1.1) },
 		},
 	},
-	Hacha = {
-		{ -- hachazo desde el hombro: todo el peso atrás y luego encima
-			load = { hip = -46, chest = -44, lean = 10, bow = 8, tilt = -12, at = V(0.35, -0.6, 0.65), L = V(-0.4, 0.45, -0.4), R = V(0.85, 0, 1), toe = { -5, -60 }, free = V(0.1, 0.1, -1), hand = V(1.25, 0.6, 0.45), blade = V(0.4, 0.75, 0.55) },
-			hit = { hip = 16, chest = 14, lean = -18, bow = -18, tilt = 6, at = V(-0.15, -0.95, -0.8), L = V(-0.75, 0, -1.95), R = V(0.85, 0.3, 1.05), toe = { 6, -25 }, free = V(-0.6, -0.4, -1) },
-			follow = { hip = 44, chest = 40, lean = -24, bow = -20, tilt = 14, at = V(-0.4, -1.05, -0.95), L = V(-0.75, 0, -1.95), R = V(0.85, 0.45, 0.9), toe = { 14, 5 }, free = V(-0.8, -0.6, -0.7) },
+	Hacha = { -- base muy ancha y cadera baja: el cuerpo entero empuja el mango, no los brazos
+		{ -- del hombro al suelo: todo el peso atrás y luego encima
+			load = { hip = -46, chest = -44, lean = 12, bow = 12, tilt = -14, at = V(0.4, -0.75, 0.75), L = V(-0.5, 0.6, -0.5), R = V(0.95, 0, 1.15), toe = { -5, -60 }, free = V(0.1, 0.1, -1), hand = V(1.2, 0.65, 0.45), blade = V(0.3, 0.65, 0.7) },
+			hit = { hip = 14, chest = 14, lean = -24, bow = -22, tilt = 8, at = V(-0.15, -1.1, -0.9), L = V(-0.9, 0, -2.05), R = V(0.95, 0.3, 1.1), toe = { 8, -25 }, free = V(-0.6, -0.4, -1) },
+			follow = { hip = 42, chest = 40, lean = -32, bow = -26, tilt = 16, at = V(-0.45, -1.2, -1.05), L = V(-0.9, 0, -2.05), R = V(0.95, 0.5, 0.95), toe = { 16, 5 }, free = V(-0.8, -0.6, -0.7) },
 		},
-		{ -- barrido de vuelta con todo el cuerpo detrás del mango
-			load = { hip = 52, chest = 46, lean = -16, bow = -12, tilt = 14, at = V(-0.45, -0.97, -0.2), L = V(-0.75, 0, -1.1), R = V(0.7, 0.4, 0.2), toe = { 34, 25 }, free = V(-0.8, -0.4, -0.8), hand = V(-1, -0.35, -0.4), blade = V(-0.75, 0.05, 0.6) },
-			hit = { hip = -14, chest = -16, lean = -12, bow = -8, tilt = -6, at = V(0.25, -0.85, -0.75), L = V(-0.8, 0.25, 0.9), R = V(0.8, 0, -1.6), toe = { 35, -5 }, free = V(-0.6, -0.3, -1) },
-			follow = { hip = -46, chest = -44, lean = -6, bow = 0, tilt = -14, at = V(0.45, -0.85, -0.7), L = V(-0.8, 0.45, 0.75), R = V(0.8, 0, -1.6), toe = { 5, -18 }, free = V(-0.5, -0.2, -1) },
+		{ -- siega a ras de suelo: casi sentado, el pecho encima del muslo
+			load = { hip = 52, chest = 46, lean = -24, bow = -20, tilt = 16, at = V(-0.5, -1.18, -0.3), L = V(-0.9, 0, -1.25), R = V(0.75, 0.45, 0.2), toe = { 34, 25 }, free = V(-0.8, -0.4, -0.8), hand = V(-0.95, -0.55, -0.35), blade = V(-0.75, -0.25, 0.6) },
+			hit = { hip = -14, chest = -14, lean = -24, bow = -18, tilt = -6, at = V(0.3, -1.22, -0.8), L = V(-0.9, 0.25, 0.95), R = V(0.95, 0, -1.7), toe = { 35, -8 }, free = V(-0.6, -0.3, -1) },
+			follow = { hip = -46, chest = -44, lean = -16, bow = -8, tilt = -18, at = V(0.55, -1.15, -0.7), L = V(-0.9, 0.5, 0.8), R = V(0.95, 0, -1.7), toe = { 5, -20 }, free = V(-0.5, -0.2, -1) },
 		},
-		{ -- gancho: del suelo a la barbilla
-			load = { hip = 24, chest = 30, lean = -30, bow = -26, tilt = 12, at = V(-0.2, -1.12, 0.1), L = V(-0.75, 0.2, -0.4), R = V(0.8, 0, -0.5), toe = { 20, -20 }, free = V(-0.5, -0.8, -0.8), hand = V(-0.35, -1.15, -0.25), blade = V(-0.3, -0.75, 0.6) },
-			hit = { hip = -4, chest = -6, lean = 0, bow = 4, tilt = -2, at = V(0, -0.35, -0.75), L = V(-0.7, 0, -1.45), R = V(0.75, 0.35, 0.7), toe = { 8, -25 }, free = V(-0.5, -0.1, -1.1) },
-			follow = { hip = -26, chest = -24, lean = 16, bow = 18, tilt = -8, at = V(0.1, 0.1, -0.6), L = V(-0.7, 0.1, -1.4), R = V(0.75, 0.6, 0.6), toe = { 0, -30 }, free = V(-0.4, 0.4, -1) },
+		{ -- la arrastra por detrás y la arranca del suelo hacia arriba, hasta quedarse de puntillas
+			load = { hip = -50, chest = -44, lean = -24, bow = -18, tilt = -18, at = V(0.5, -1.2, 0.1), L = V(-0.75, 0.3, -0.5), R = V(0.95, 0, -0.5), toe = { 0, -50 }, free = V(0.2, -0.4, -1), hand = V(1.25, -0.9, 0.35), blade = V(0.4, -0.5, 0.75) },
+			hit = { hip = 10, chest = 12, lean = 2, bow = 6, tilt = 6, at = V(-0.05, -0.35, -0.8), L = V(-0.8, 0, -1.6), R = V(0.8, 0.45, 0.75), toe = { 8, -15 }, free = V(-0.5, -0.1, -1.1) },
+			follow = { hip = 34, chest = 32, lean = 18, bow = 20, tilt = 12, at = V(-0.15, 0.12, -0.65), L = V(-0.8, 0.12, -1.5), R = V(0.8, 0.75, 0.5), toe = { 16, 5 }, free = V(-0.4, 0.4, -1) },
 		},
-		{ -- remate: salto alto, arco completo y aplasta el suelo
-			leap = true,
-			load = { hip = -16, chest = -16, lean = 24, bow = 24, tilt = -5, at = V(0, 1.15, -0.1), L = V(-0.7, 1.6, -0.4), R = V(0.8, 1.05, 1.1), toe = { 0, -20 }, free = V(0, 1.2, -0.3), hand = V(0.4, 1.5, 0.55), blade = V(0.05, 0.05, 1) },
-			hit = { hip = 6, chest = 8, lean = -34, bow = -32, tilt = 3, at = V(0, -1.05, -0.85), L = V(-0.95, 0, -1.95), R = V(0.95, 0, 0.75), toe = { 10, -35 }, free = V(-0.4, -0.3, -1.1) },
-			follow = { hip = 16, chest = 16, lean = -40, bow = -34, tilt = 6, at = V(-0.1, -1.2, -0.95), L = V(-0.95, 0, -1.95), R = V(0.95, 0.15, 0.75), toe = { 14, -30 }, free = V(-0.4, -0.5, -1) },
+		{ -- remate: encogido en el aire con el hacha a la espalda; cae y la deja clavada
+			leap = true, stuck = true,
+			load = { hip = -18, chest = -18, lean = 26, bow = 26, tilt = -6, at = V(0, 1.35, 0), L = V(-0.75, 1.95, -0.5), R = V(0.85, 1.35, 1), toe = { 0, -20 }, free = V(0, 1.2, -0.3), hand = V(0.4, 1.5, 0.55), blade = V(0.05, -0.15, 1) },
+			hit = { hip = 4, chest = 6, lean = -38, bow = -34, tilt = 2, at = V(0, -1.2, -0.9), L = V(-1.05, 0, -1.9), R = V(1.05, 0, 0.7), toe = { 12, -35 }, free = V(-0.4, -0.3, -1.1) },
+			follow = { hip = 10, chest = 10, lean = -44, bow = -36, tilt = 4, at = V(-0.05, -1.35, -0.95), L = V(-1.05, 0, -1.9), R = V(1.05, 0.1, 0.7), toe = { 14, -30 }, free = V(-0.4, -0.5, -1) },
 		},
 	},
 	Daga = {

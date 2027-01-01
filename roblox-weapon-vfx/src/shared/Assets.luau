@@ -53,6 +53,9 @@ Assets.Sounds = {
 	SFX_Espada_Corte = { id = "", fallback = SLASH }, -- silbido fino de la hoja
 	SFX_Espada_Remate = { id = "", fallback = LUNGE },
 	SFX_Espada_Acero = { id = "", fallback = UNSHEATH }, -- el metal que canta al morder
+	SFX_Hacha_Corte = { id = "", fallback = LUNGE }, -- aire pesado
+	SFX_Hacha_Golpe = { id = "", fallback = THUD }, -- hierro contra cuerpo
+	SFX_Hacha_Tierra = { id = "", fallback = THUD }, -- la losa que se parte
 	SFX_Hit = { id = "", fallback = THUD },
 	SFX_Hit_Heavy = { id = "", fallback = THUD },
 	SFX_Cristal_Form = { id = "" },

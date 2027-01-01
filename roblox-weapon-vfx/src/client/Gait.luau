@@ -80,11 +80,11 @@ function Gait.step(model: Model, root: BasePart, weaponId: string, near: boolean
 		elseif before < 0.5 and state.phase >= 0.5 then
 			tell(model, "FootDown_L", state.d * 0.9 - Vector3.new(0.3, 0, 0))
 		end
-		state.pose = Moves.run(state.phase, state.speed, state.d, state.age, Gait.armed ~= nil and Gait.armed(model), rigid)
+		state.pose = Moves.run(state.phase, state.speed, state.d, state.age, Gait.armed ~= nil and Gait.armed(model), rigid, Weapons.get(weaponId).heavy)
 		state.weight = math.min(state.weight + dt / FADE_IN, 1)
 	elseif wanted and state.pose and not state.brake and state.top > 9 and state.age > 0.15 then
 		local lead = if state.phase > 0.35 and state.phase < 0.85 then "R" else "L" -- el que venía por el aire
-		state.brake, state.since, state.mark = Moves.brake(state.pose :: Moves.Pose, state.d, lead), state.clock, 0
+		state.brake, state.since, state.mark = Moves.brake(state.pose :: Moves.Pose, state.d, lead, Weapons.get(weaponId).heavy), state.clock, 0
 	end
 	local brake = state.brake
 	local pose = state.pose

@@ -15,7 +15,7 @@ local Arms = {}
 
 -- Una pieza: tamaño y sitio desde la empuñadura. La punta sale hacia -Z y el filo hacia +Y.
 type Bit = { size: Vector3, at: CFrame, color: Color3, material: Enum.Material?, ball: boolean?, glow: boolean? }
-type Model = { bits: { Bit }, both: boolean?, pair: boolean?, tip: number, heel: number }
+type Model = { bits: { Bit }, both: boolean?, pair: boolean?, twin: boolean?, tip: number, heel: number }
 
 local V, hex = Vector3.new, Color3.fromHex
 local METAL, WOOD, NEON = Enum.Material.Metal, Enum.Material.Wood, Enum.Material.Neon
@@ -34,7 +34,7 @@ local MODELS: { [string]: Model } = {
 		{ size = V(0.18, 0.14, 3.7), at = at(0, 0, -2.5), color = STEEL, glow = true },
 		{ size = V(0.13, 0.44, 0.44), at = at(0, 0, -4.55, 45), color = STEEL, material = METAL },
 	} },
-	Hacha = { tip = 4.6, heel = 1.6, both = true, bits = {
+	Hacha = { tip = 4.6, heel = 1.6, both = true, twin = true, bits = {
 		{ size = V(0.3, 0.3, 5.6), at = at(0, 0, -1.3), color = OAK, material = WOOD },
 		{ size = V(0.42, 0.42, 0.4), at = at(0, 0, 1.5), color = IRON, material = METAL },
 		{ size = V(0.6, 0.8, 1.1), at = at(0, 0, -3.6), color = DARK, material = METAL },
@@ -245,10 +245,13 @@ function Arms.update(set: Set, t: number, stage: CFrame)
 			local move = (tip - last) / dt
 			move -= along * move:Dot(along)
 			local up = arm.up - along * arm.up:Dot(along)
-			if move.Magnitude > 14 and up.Magnitude > 0.05 then
+			if move.Magnitude > (if set.quiet then 26 else 14) and up.Magnitude > 0.05 then
 				up = up.Unit
 				local want = move.Unit
 				local angle = math.atan2(up:Cross(want):Dot(along), up:Dot(want))
+				if set.model.twin and math.abs(angle) > math.pi / 2 then -- dos filos: corta con el que tenga más cerca
+					angle -= math.pi * math.sign(angle)
+				end
 				arm.up = CFrame.fromAxisAngle(along, math.clamp(angle, -24 * dt, 24 * dt)):VectorToWorldSpace(up)
 			end
 		end

@@ -44,11 +44,14 @@ Weapons.List = {
 	},
 	Hacha = {
 		id = "Hacha",
+		carry = true,
+		gait = true,
+		heavy = true, -- corre con más peso: cadera baja, balanceo ancho y frenada larga
 		steps = {
-			{ profile = "AxeArc", radius = 8, roll = 35, damage = 8, hitboxSize = V(10, 7, 7), hitboxOffset = V(0, 0, -4) },
-			{ profile = "AxeArc", radius = 8, roll = 200, damage = 8, hitboxSize = V(10, 7, 7), hitboxOffset = V(0, 0, -4) },
-			{ profile = "AxeArc", radius = 8.5, roll = 245, damage = 9, hitboxSize = V(8, 9, 7), hitboxOffset = V(0, 1, -4) },
-			{ profile = "AxeArc", radius = 10.5, roll = 66, damage = 16, hitboxSize = V(9, 9, 10), hitboxOffset = V(0, 0, -5.5), slam = true, finisher = true },
+			{ profile = "AxeArc", radius = 8, roll = 48, damage = 8, hitboxSize = V(10, 7, 7), hitboxOffset = V(0, 0, -4) },
+			{ profile = "AxeArc", radius = 8, roll = 190, height = -1.9, damage = 8, hitboxSize = V(10, 7, 7), hitboxOffset = V(0, 0, -4) },
+			{ profile = "AxeArc", radius = 8.5, roll = 290, damage = 9, hitboxSize = V(8, 9, 7), hitboxOffset = V(0, 1, -4) },
+			{ profile = "AxeArc", radius = 10.5, roll = 84, damage = 16, hitboxSize = V(9, 9, 10), hitboxOffset = V(0, 0, -5.5), slam = true, finisher = true },
 		},
 	},
 	Daga = {

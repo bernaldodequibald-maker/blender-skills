@@ -1,4 +1,4 @@
--- lune run tests/espada [R6|R15] : la Espada en el juego normal. Tiempos del combo, topes de cada articulación,
+-- lune run tests/arma [R6|R15] [Espada|Hacha] : un arma entera en el juego normal. Tiempos del combo, topes de cada articulación,
 -- carrera (arranque, zancada clavada al suelo, frenada), arma en la mano, estela y tamaño de los efectos.
 local process = require("@lune/process")
 local Env = require("./env")
@@ -7,12 +7,15 @@ local K = Env.roblox.Enum
 local FRAME = 1 / 60
 Env.rig = process.args[1] or "R15"
 local R6 = Env.rig == "R6"
+local ID = process.args[2] or "Espada"
+local WANT = ({ Espada = { caps = { 6, 6, 8, 14 }, tip = 5.1, lean = { 7, 13 } }, Hacha = { caps = { 7, 7, 9, 16 }, tip = 4.6, lean = { 9, 16 } } })[ID]
 local me = Env.newPlayer("Yo", V3.new(0, 3, 0))
 local foe = Env.newPlayer("Rival", V3.new(0, 3, -5))
 Env.setLocal(me)
 Env.camera.CFrame = CF.new(0, 6, 14)
 Env.ping, Env.wire = 0.08, function() return 0.04 end
 Env.require(Env.server["Main"])
+me:SetAttribute("WeaponId", ID)
 Env.require(Env.client)
 local Weapons, Limits = Env.require(Env.shared.Weapons), Env.require(Env.client.Limits)
 local Motion, Gait, Carry, Moves = Env.require(Env.client.MotionController), Env.require(Env.client.Gait), Env.require(Env.client.Carry), Env.require(Env.client.Moves)
@@ -28,10 +31,10 @@ local function key(name, down) Env.actions["CombatVFX_" .. name](nil, if down th
 
 print("Combo")
 do -- el tronco se para en la pausa y la punta viaja en el golpe
-	local steps = Weapons.List.Espada.steps
+	local steps = Weapons.List[ID].steps
 	for i, want in { { 2, 5 }, { 2, 5 }, { 3, 6 }, { 4, 10 } } do
 		check(`golpe {i}: pausa de {want[1]} cuadros y hitstop de {want[2]}`, math.abs(steps[i].hold - want[1] / 60) < 1e-6 and math.abs(steps[i].hitstop - want[2] / 60) < 1e-6)
-		local clip = Moves.swing("Espada", i)
+		local clip = Moves.swing(ID, i)
 		local at = {}
 		for _, m in clip.marks do at[m.name] = at[m.name] or m.at end
 		local function speed(t) return math.abs(clip.at(t + 0.004).WS.Y - clip.at(t - 0.004).WS.Y) / 0.008 end
@@ -70,19 +73,33 @@ Env.run(4)
 local sent = #Env.log.damage
 key("Attack", true)
 local fovs = {}
+local nailed, longest, before = 0, 0, nil -- cuadros seguidos con la punta quieta junto al suelo
+local function nail(landed)
+	local _, point = Carry.edge(mine)
+	if point and landed >= 4 then
+		local here = point.WorldPosition
+		nailed = if before and here.Y < 2.1 and here.Y > -0.6 and (here - before).Magnitude < 0.12 then nailed + 1 else 0
+		longest, before = math.max(longest, nailed), here
+	end
+end
 Env.run(2.3, FRAME, function()
 	joints()
 	drawn = drawn or Carry.armed(mine)
 	local landed = #Env.log.damage - sent
+	nail(landed)
 	fovs[landed] = math.max(fovs[landed] or 0, 70 - Env.camera.FieldOfView)
 end)
 key("Attack", false)
-Env.run(1.5, FRAME, joints)
+Env.run(1.5, FRAME, function()
+	joints()
+	nail(#Env.log.damage - sent)
+end)
 check("ninguna articulación pasa de su tope", over < 5, `{n(over)}° {which}`) -- el freno del brazo puede ir unos grados por fuera entre dos poses buenas
-check("la espada se ve en la mano", drawn)
+check("el arma se ve en la mano", drawn)
 local base, tip = Carry.edge(mine)
 local hand = mine:FindFirstChild(if R6 then "Right Arm" else "RightHand")
-check("y la estela sale de su punta", base ~= nil and math.abs((tip.WorldPosition - hand.CFrame.Position).Magnitude - 5.1) < 1.2, base and n((tip.WorldPosition - hand.CFrame.Position).Magnitude))
+check("y la estela sale de su punta", base ~= nil and math.abs((tip.WorldPosition - hand.CFrame.Position).Magnitude - WANT.tip) < 1.2, base and n((tip.WorldPosition - hand.CFrame.Position).Magnitude))
+if ID == "Hacha" then check("tras el remate se queda clavada, con media hoja fuera", longest >= 10, `{longest} cuadros`) end
 check("los golpes ligeros no mueven el zoom", (fovs[1] or 0) < 0.1 and (fovs[2] or 0) < 0.1, `{n(fovs[1] or 0)} / {n(fovs[2] or 0)}`)
 check("el remate sí", (fovs[4] or 0) > 3, n(fovs[4] or 0))
 Env.run(6)
@@ -159,7 +176,7 @@ run(1.6, 16, F, function()
 	last = t
 end)
 leanRun /= k
-check("corre inclinado 8-12°", leanRun > 7 and leanRun < 13, `{n(leanRun)}°`)
+check("corre inclinado, sin tumbarse", leanRun > WANT.lean[1] and leanRun < WANT.lean[2], `{n(leanRun)}°`)
 check("los dos pies pisan", planted[1] > 8 and planted[2] > 8, `{planted[1]} y {planted[2]} cuadros de {total}`)
 check("y el que pisa no patina", slid < (if R6 then 0.12 else 0.05), `{n(slid)} studs/cuadro`)
 check("el tronco va suave", jump < 9, `{n(jump)}°/cuadro`)
@@ -183,23 +200,23 @@ for name, way in { ["de lado"] = V3.new(1, 0, 0), ["de espaldas"] = V3.new(0, 0,
 	check(`{name}: sin romperse`, over < 3, `{n(over)}° {which}`)
 	run(0.8, 0, way)
 end
-me:SetAttribute("WeaponId", "Hacha")
+me:SetAttribute("WeaponId", "Daga")
 run(0.5, 16, F)
 check("las demás armas siguen con la carrera del juego", Gait.count() == 0)
 run(0.5, 0, F)
-me:SetAttribute("WeaponId", "Espada")
+me:SetAttribute("WeaponId", ID)
 
 print("Efectos")
 do -- tope de tamaño por fuerza, y nada grande hasta que pasa el hitstop
-	local skin = Env.require(Env.shared.Skins).get("Acero", "Espada")
-	local ShapeMath, steps = Env.require(Env.client.ShapeMath), Weapons.List.Espada.steps
-	local caps, bad = { 6, 6, 8, 14 }, nil
+	local skin = Env.require(Env.shared.Skins).get("Acero", ID)
+	local ShapeMath, steps = Env.require(Env.client.ShapeMath), Weapons.List[ID].steps
+	local caps, bad = WANT.caps, nil
 	for _, layer in skin.phases.impact do
 		if layer.kind ~= "Emit" and layer.kind ~= "Mesh" and layer.kind ~= "Beam" then continue end
 		for i = 1, 4 do
 			if layer.steps and not table.find(layer.steps, i) then continue end
 			local wide = 0
-			if layer.kind == "Mesh" then for _, s in layer.scale do wide = math.max(wide, s * (if layer.shape == "Needle" then 2 elseif ShapeMath.isStyle(layer.shape) then steps[i].radius * 2 * math.sin(math.rad(75)) else 2)) end
+			if layer.kind == "Mesh" then for _, s in layer.scale do wide = math.max(wide, s * (if layer.shape == "Needle" then 2 elseif ShapeMath.isStyle(layer.shape) then steps[i].radius * 2 * math.sin(math.rad(Weapons.Profiles[steps[i].profile].sweep / 2)) else 2)) end
 			elseif layer.kind == "Beam" then wide = (layer.inner + layer.length) * 1.5 else for _, p in layer.props.Size.Keypoints do wide = math.max(wide, p.Value) end end
 			if wide > caps[i] * 1.25 then bad = `golpe {i}: {layer.kind} de {wide}` end
 			if (layer.at or 0) < 0.04 and wide > 3.5 then bad = `golpe {i}: {layer.kind} de {wide} durante el hitstop` end
