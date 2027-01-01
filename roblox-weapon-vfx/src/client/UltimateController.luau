@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
 local Types = require(Shared:WaitForChild("Types"))
 local Ultimates = require(Shared:WaitForChild("Ultimates"))
 
+local Arms = require(script.Parent.Arms)
 local CameraFX = require(script.Parent.CameraFX)
 local Layers = require(script.Parent.Layers)
 local MotionController = require(script.Parent.MotionController)
@@ -35,6 +36,7 @@ type Scene = {
 	attacker: Actor,
 	victim: Actor,
 	mine: boolean,
+	arms: Arms.Set?,
 }
 
 local rng = Random.new()
@@ -65,7 +67,8 @@ local function limb(model: Model, names: { string }): BasePart?
 	return nil
 end
 
--- Marcos extra para los layers: attacker, victim (sin giro), torso, weapon, stage.
+-- Marcos extra para los layers: attacker, victim (sin giro), torso, weapon (la mano), blade (el
+-- arma, también en vuelo), stage.
 local function resolver(scene: Scene): (string) -> CFrame?
 	local turn = scene.stage - scene.stage.Position
 	return function(name: string): CFrame?
@@ -78,7 +81,9 @@ local function resolver(scene: Scene): (string) -> CFrame?
 		elseif name == "torso" then
 			local torso = limb(scene.attacker.model, { "Torso", "UpperTorso" })
 			return if torso then torso.CFrame else nil
-		elseif name == "weapon" then
+		elseif name == "blade" and scene.arms and #scene.arms.arms > 0 then
+			return Arms.frame(scene.arms)
+		elseif name == "weapon" or name == "blade" then
 			local hand = limb(scene.attacker.model, { "RightHand", "Right Arm" })
 			return if hand then hand.CFrame * CFrame.new(0, -hand.Size.Y / 2, -3) else nil
 		end
@@ -184,6 +189,15 @@ RunService:BindToRenderStep("CombatVFX_Ultimate", Enum.RenderPriority.Camera.Val
 	end
 end)
 
+-- Las manos ya están en su sitio: el arma se coloca justo antes de dibujar.
+RunService:BindToRenderStep("CombatVFX_UltimateArms", Enum.RenderPriority.Last.Value, function()
+	for _, scene in scenes do
+		if scene.arms then
+			Arms.update(scene.arms, scene.tl.clock, scene.stage)
+		end
+	end
+end)
+
 -- Va después de la sacudida para que el telón acompañe a la cámara final.
 RunService:BindToRenderStep("CombatVFX_UltimateScreen", Enum.RenderPriority.Camera.Value + 2, function()
 	for _, scene in scenes do
@@ -214,6 +228,9 @@ local function finish(scene: Scene)
 		return
 	end
 	scenes[scene.attacker.model] = nil
+	if scene.arms then
+		Arms.drop(scene.arms)
+	end
 	Poser.release(scene.attacker.rig)
 	Poser.release(scene.victim.rig)
 	local held = camera
@@ -243,7 +260,7 @@ function UltimateController.play(info: Types.UltInfo)
 		return
 	end
 	local tl = Timeline.new(math.clamp(info.elapsed or 0, 0, 0.5))
-	local scene: Scene = { spec = spec, tl = tl, stage = info.stage, attacker = attacker, victim = victim, mine = mine }
+	local scene: Scene = { spec = spec, tl = tl, stage = info.stage, attacker = attacker, victim = victim, mine = mine, arms = Arms.take(info.attacker, spec.weapon, spec.glow, spec.throws) }
 	scenes[info.attacker] = scene
 	if mine then
 		ScreenFX.begin()

@@ -90,11 +90,19 @@ local function use(index)
 	return count("UltimateFX") > before
 end
 check("sin luchador no hay habilidades", not use(1))
+me:SetAttribute("Fighter", "FightKard")
+check("FightKard trae siete", #Ultimates.Fighters.FightKard.skills == 7 and not use(8))
 me:SetAttribute("Fighter", "Ibis")
 check("un número inventado no hace nada", not use(9) and not use("1") and not use(nil) and not use(1.5) and not use({}))
 check("la quinta pide la barra llena", not use(5))
-for index, skill in Ultimates.Fighters.Ibis.skills do
+local moves = {}
+for _, fighter in { "Ibis", "FightKard" } do
+	for index, skill in Ultimates.Fighters[fighter].skills do table.insert(moves, { fighter, index, skill }) end
+end
+for _, move in moves do
+	local index, skill = move[2], move[3]
 	heal()
+	me:SetAttribute("Fighter", move[1])
 	me:SetAttribute("UltCharge", 100)
 	local before, wanted, total = #log.damage, 0, 0
 	local ok, twice = use(index), use(index)
@@ -192,13 +200,14 @@ if Env.rig == "R15" then -- codos y rodillas tienen que doblar de verdad en toda
 	Env.rays = 0
 end
 
+Env.rays = 0 -- los del servidor no cuentan aquí
 local limits = { { 130, 70 }, { 230, 90 }, { 320, 110 } }
 for tier, limit in limits do
 	me:SetAttribute("VFXQuality", tier)
 	local parts, rays, name, heavy = 0, 0, "", ""
 	for _, id in ids do
 		local warned = #log.warnings
-		Ultimate.prepare((id:gsub("II$", "")), "Ibis")
+		Ultimate.prepare((id:gsub("II$", "")), if id:sub(1, 3) == "FK_" then "FightKard" else "Ibis")
 		play(id)
 		Env.run(Ultimates.length(Ultimates.get(id)) + 0.5, nil, function()
 			if Env.rays > rays then rays, heavy = Env.rays, id end

@@ -118,7 +118,31 @@ local function frames(p: Palette, at: number): { any }
 	}
 end
 
--- o.palette; charge = { { de, a } }; kicks = { instantes }; runs = { { de, a } };
+-- Despeja al rival: los destellos pasan por detrás del cuerpo, que queda recortado a contraluz,
+-- y los trazos y luces bajan para no quemar la escena.
+local BEHIND = { TX_Impact_Spiky = true, TX_Burst_4x4 = true }
+local function clear(layer: any): any
+	local copy = table.clone(layer)
+	if layer.kind == "Slash" then
+		copy.width = layer.width * 0.72
+	elseif layer.kind == "Light" then
+		copy.brightness = { layer.brightness[1] * 0.4, layer.brightness[2] * 0.4, 0 }
+	elseif BEHIND[layer.texture] then
+		local props = table.clone(layer.props)
+		local points = {}
+		for i, k in (props.Size :: NumberSequence).Keypoints do
+			points[i] = NumberSequenceKeypoint.new(k.Time, k.Value * 0.6, k.Envelope * 0.6)
+		end
+		props.Size = NumberSequence.new(points)
+		props.ZOffset = (props.ZOffset or 0) - 7
+		props.Brightness = math.min(props.Brightness or 1, 1.2)
+		props.LightEmission = math.min(props.LightEmission or 0, 0.35)
+		copy.props = props
+	end
+	return copy
+end
+
+-- o.clear = true despeja al rival; o.palette; charge = { { de, a } }; kicks = { instantes }; runs = { { de, a } };
 -- frames = { instantes con cuadros de impacto }.
 -- Los golpes salen solos de ult.hits: el daño decide el tamaño.
 function Impact.finish(ult: any, o: any): any
@@ -143,6 +167,17 @@ function Impact.finish(ult: any, o: any): any
 	end
 	for _, at in o.frames or {} do
 		join(ult.screen, frames(p, at))
+	end
+	if o.clear then
+		local done: { [any]: any } = {} -- varios golpes comparten capas
+		for _, beat in ult.beats do
+			local layers = {}
+			for i, layer in beat.layers or {} do
+				done[layer] = done[layer] or clear(layer)
+				layers[i] = done[layer]
+			end
+			beat.layers = layers
+		end
 	end
 	return ult
 end

@@ -45,8 +45,8 @@ end
 bindUltimate("CombatVFX_Ultimate", 1, "ULTI", Enum.KeyCode.G, Enum.KeyCode.DPadUp)
 bindUltimate("CombatVFX_Ultimate2", 2, "ULTI 2", Enum.KeyCode.H, Enum.KeyCode.DPadDown)
 
--- 1 a 5: habilidades del luchador, si el jugador tiene uno. El servidor vigila la recarga.
-for index, key in { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five } do
+-- 1 a 7: habilidades del luchador, si el jugador tiene uno. El servidor vigila la recarga.
+for index, key in { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five, Enum.KeyCode.Six, Enum.KeyCode.Seven } do
 	ContextActionService:BindAction(`CombatVFX_Skill{index}`, function(_, state: Enum.UserInputState)
 		if not Ultimates.skill(player:GetAttribute("Fighter"), index) then
 			return Enum.ContextActionResult.Pass

@@ -99,6 +99,24 @@ recarga y barra; `Skill1ReadyAt`..`Skill5ReadyAt` (hora del servidor) sirven par
 Las cinco necesitan un rival delante, a menos de 14 studs. La 3 es una escena: no espera a que te ataquen.
 Para otro luchador, copia el archivo en `Fighters` con otro `id`.
 
+## FightKard, Combate de la Suerte
+
+Luchador con siete armas, una escena por arma en `src/shared/Fighters/FightKard`. El arma aparece sola en la mano si el personaje
+no lleva ya un `Tool` (`src/client/Arms.luau`), y puede salir volando y volver (`throws` en la escena).
+
+| Tecla | Arma | Escena | Qué hace | Daño | Recarga |
+|---|---|---|---|---|---|
+| 1 | Espada | Trébol de Acero | lo levanta, lo cruza cuatro veces dibujando un trébol y cae tras dos mortales partiendo el suelo | 21 | 9 s |
+| 2 | Hacha | Leñador Ciego | lanza el hacha, llega antes que ella con una patada voladora, la recoge, gira como un molino y lo tala desde el cielo | 27 | 10 s |
+| 3 | Daga | Mano Tramposa | se cuela entre sus piernas, le apuñala la espalda, le lanza la daga en una voltereta y remata con dieciséis puñaladas | 25 | 8 s |
+| 4 | Lanza | Garrocha del Destino | salta de garrocha, le da con las dos puntas y se lo lleva de un lanzamiento | 23 | 10 s |
+| 5 | Guantes | Racha Ganadora | esquiva dos golpes, encadena una racha andando y baja con un puñetazo volador | 27 | 9 s |
+| 6 | Guadaña | Carrusel de Luna | lo engancha, lo hace girar colgado, le lanza la guadaña y siega desde arriba | 19 | 10 s |
+| 7 | Bate | Cabrillas | pelotea con él tres veces y lo manda rebotando por el suelo | 22 | 9 s |
+
+Actívalo desde el servidor: `player:SetAttribute("Fighter", "FightKard")`. `Marks` guarda el trazo de cada arma (corte recto, cuña, zigzag,
+rayo, aire, media luna y golpe seco). `clear = true` en `Impact.finish` pasa los destellos por detrás del rival para que no lo tapen.
+
 ## Estructura
 
 ```
@@ -108,7 +126,7 @@ ReplicatedStorage
 │  ├─ Skins            registro + una skin por ModuleScript hijo
 │  │  └─ Acero, Cristal, Escarcha, Sombra, Magma, OroReal
 │  ├─ Ultimates        dos ultis por skin; UltKit = ritmo y capas comunes; Forms y Sculpt = poses; Impact = golpes y arranques
-│  ├─ Fighters         luchadores con habilidades propias (Ibis)
+│  ├─ Fighters         luchadores con habilidades propias (Ibis, FightKard)
 │  ├─ Assets           ÚNICO sitio donde pegas IDs (texturas, sonidos, animaciones)
 │  ├─ Beats            soltada, viento, humo y escombro comunes a los remates
 │  ├─ Curves, Types
@@ -152,7 +170,7 @@ Para retocar uno, cambia sus números ahí: Roblox y Blender salen del mismo sit
 carga, aprieta, revienta en 5 cuadros, se pasa de largo y se asienta; cadera, pecho, mano y hoja salen un cuadro después cada uno. El arma sigue el
 arco del VFX. `Poser` dobla codos y rodillas (en R6 el tronco hace también el giro de la cintura, que ese rig no tiene).
 Cada golpe sale de la postura del anterior, sin pasar por la guardia. Con `MotionController.enabled = false` se apaga.
-`lune run tests/natural [R6|R15]` falla si algo salta entre dos cuadros, si un pie patina o si el tronco casi no se mueve. `lune run tests/fluid [R6|R15]` mide lo mismo en las 12 ultis y las habilidades de Ibis.
+`lune run tests/natural [R6|R15]` falla si algo salta entre dos cuadros, si un pie patina o si el tronco casi no se mueve. `lune run tests/fluid [R6|R15]` mide lo mismo en las 12 ultis y las habilidades de los luchadores; `anatomia` y `latigo` miran que nadie se rompa un brazo y que cada golpe lleve carga. Los tres aceptan parte de un id: `lune run tests/fluid R6 FK_`.
 
 **Ultis.** Mismo método: `Forms` tiene 14 golpes esculpidos (carga, impacto y seguimiento, con su espejo) y las posturas de paso y de víctima,
 escritas como posiciones de pies y manos que `Sculpt` convierte en ángulos. Cambiar una pose ahí la cambia en todas las ultis, en Roblox y en Blender.
@@ -168,7 +186,7 @@ de `hits` y dos cuadros de impacto (negro y claro) donde se pidan. Para una ulti
 
 ## Animaciones en Blender
 
-`tools/blender` lleva las 63 animaciones a Blender (16 golpes, 4 combos con su víctima, reacciones, guardia, dash, 12 ultis e Ibis) y de vuelta
+`tools/blender` lleva las 77 animaciones a Blender (16 golpes, 4 combos con su víctima, reacciones, guardia, dash, 12 ultis, Ibis y FightKard) y de vuelta
 a Roblox, en R15 y en R6, a 60 fps y con los tiempos del juego como marcas. Necesita Blender 5 o `pip install bpy numpy`.
 
 ```

@@ -1,5 +1,6 @@
 -- lune run tests/film <carpeta> <Skin> [Arma]  : combo completo a 30 fps para tools/preview/film.js
 -- lune run tests/film <carpeta> <Skin> ULTI    : su ulti, con poses, cámara y pantalla
+--   RIG=R6 delante para verla en R6.
 --   Con un cuarto argumento CUERPO: de cerca, de lado y sin efectos, para revisar poses.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -11,7 +12,7 @@ local out, skinId, weaponId = process.args[1], process.args[2], process.args[3] 
 local isUlt = weaponId == "ULTI"
 local bare = process.args[4] == "CUERPO" or process.args[5] == "CUERPO"
 local real = process.args[4] == "COMBO" -- partida de verdad: teclas, red de 80 ms, dash y bloqueo
-Env.rig = "R15"
+Env.rig = process.env.RIG or "R15"
 local me = Env.newPlayer("Yo", V3.new(0, 3, 0))
 local foe = Env.newPlayer("Rival", V3.new(0, 3, if isUlt then -6 else -5))
 Env.setLocal(me)
@@ -71,7 +72,7 @@ local function advance(dt)
 	end
 end
 
-local LIMBS = Env.limbs
+local LIMBS = if Env.rig == "R6" then { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" } else Env.limbs
 local function gui()
 	local screen = me.PlayerGui:FindFirstChild("CombatVFX_Screen")
 	if not screen or not screen.Enabled then return nil end
@@ -129,10 +130,14 @@ local function snap()
 		shot.grade = { b = grade.Brightness, c = grade.Contrast, s = grade.Saturation, tint = rgb(grade.TintColor) }
 	end
 	if bare then
-		shot.parts, shot.beams, shot.emits, shot.lights, shot.fills, shot.gui, shot.grade = {}, {}, {}, {}, {}, nil, nil
+		local arms = {}
+		for _, p in folder:GetChildren() do
+			if p.Name == "VFX_Arm" and p.CFrame.Position.Y < 5000 then table.insert(arms, { m = 0, ball = p.Shape.Name == "Ball", size = vec(p.Size), cf = comps(p.CFrame), color = rgb(p.Color), t = 0, mat = p.Material.Name }) end
+		end
+		shot.parts, shot.beams, shot.emits, shot.lights, shot.fills, shot.gui, shot.grade = arms, {}, {}, {}, {}, nil, nil
 		shot.sun = 1
 		if isUlt or real then -- sigue al atacante de lado
-			local at = me.Character:FindFirstChild("UpperTorso").Position
+			local at = me.Character:FindFirstChild(LIMBS[if Env.rig == "R6" then 1 else 2]).Position
 			local eye = V3.new(at.X + 8, math.max(at.Y + 1.5, 2), at.Z + 3)
 			local back = (eye - at - V3.new(0, 0, -1.5)).Unit
 			local right = V3.yAxis:Cross(back).Unit
@@ -196,7 +201,7 @@ if real then
 	key("Attack", true) run(2.1, physics) key("Attack", false) run(1.6, physics)
 elseif isUlt then
 	local Ultimate = Env.require(Env.client.UltimateController)
-	Ultimate.prepare((skinId:gsub("II$", "")), "Ibis")
+	Ultimate.prepare((skinId:gsub("II$", "")))
 	run(0.2)
 	Ultimate.play({ attacker = me.Character, victim = foe.Character, skinId = skinId, stage = me.Character.HumanoidRootPart.CFrame })
 	local Ults = Env.require(Env.shared.Ultimates)
@@ -233,5 +238,5 @@ for i, m in Env.meshes do
 	for _, f in m.tris do for k = 1, 3 do table.insert(t, f[k] - 1) end end
 	meshes[i] = { v = v, t = t }
 end
-fs.writeFile(`{out}/{skinId}{if isUlt then "_ULTI" else ""}.json`, serde.encode("json", { skin = skinId, weapon = weaponId, frames = frames, emitters = emitters, meshes = meshes }))
+fs.writeFile(`{out}/{skinId}{if isUlt then "_ULTI" else ""}.json`, serde.encode("json", { rig = Env.rig, skin = skinId, weapon = weaponId, frames = frames, emitters = emitters, meshes = meshes }))
 print(#frames, "cuadros", #emitters, "ráfagas", #Env.log.warnings, "avisos", Env.log.warnings[1] or "")

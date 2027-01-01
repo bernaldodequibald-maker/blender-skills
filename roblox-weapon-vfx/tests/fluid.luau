@@ -1,4 +1,4 @@
--- lune run tests/fluid [R6|R15] : las 12 ultis y las 5 habilidades de Ibis, cuadro a cuadro.
+-- lune run tests/fluid [R6|R15] [parte del id] : las 12 ultis y las habilidades de los luchadores, cuadro a cuadro.
 -- Nada se teletransporta (salvo en un corte de cámara), nada gira de golpe y los pies no patinan.
 local process = require("@lune/process")
 local Env = require("./env")
@@ -13,7 +13,7 @@ local model = Env.newPlayer("Yo", V3.new(0, 3, 0)).Character
 local failed = 0
 local scenes = {}
 for _, list in { Ultimates.List, Ultimates.Skills } do
-	for id, spec in list do table.insert(scenes, { id = id, spec = spec }) end
+	for id, spec in list do if id:find(process.args[2] or "") then table.insert(scenes, { id = id, spec = spec }) end end
 end
 table.sort(scenes, function(a, b) return a.id < b.id end)
 local function low(cf) -- altura de la suela

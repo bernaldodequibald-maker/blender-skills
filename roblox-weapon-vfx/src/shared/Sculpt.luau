@@ -11,12 +11,13 @@
 --   L, R, toe   suela de cada pie (x, altura, z) y giro de cada punta { L, R }
 --   hr, hl      mano derecha e izquierda, desde el centro de los hombros y sin girar con el pecho
 --   blade       hacia dónde apunta el arma. palm: muñeca derecha abierta, en grados
+--   grip        arma a dos manos: la izquierda va a estos studs de la derecha por el mango (- hacia el pomo)
 --   look        la cabeza: arriba (+) y lado. Sin decir nada, mira al frente
 
 export type Shape = {
 	hip: number, chest: number, lean: number, bow: number, tilt: number,
 	at: Vector3, L: Vector3, R: Vector3, toe: { number }?,
-	hr: Vector3, hl: Vector3, blade: Vector3?, palm: number?, look: Vector3?,
+	hr: Vector3, hl: Vector3, blade: Vector3?, grip: number?, palm: number?, look: Vector3?,
 }
 export type Pose = { [string]: Vector3 }
 
@@ -132,6 +133,9 @@ function Sculpt.pose(s: Shape): Pose
 		p[side .. "F"] = angles(limit((hips * thigh * shin):Inverse() * flat, 60))
 		-- Brazo
 		local hand = if side == "R" then s.hr else s.hl
+		if side == "L" and s.grip and s.blade then
+			hand = s.hr + s.blade.Unit * s.grip
+		end
 		local inside = Sculpt.within(chest:VectorToObjectSpace(hand), out) - V(out, 0, 0)
 		local low = chest:VectorToWorldSpace(Sculpt.elbow(inside, out))
 		local arm, fore = reach(chest, V(UPPER.X * out, UPPER.Y, 0), FORE, chest:VectorToWorldSpace(inside), low, 1)

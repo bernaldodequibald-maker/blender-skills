@@ -22,9 +22,9 @@ NAMES = {
     'R6': dict(hips='Torso', chest='Torso', head='Head',
                R=dict(arm=('Right Arm',), leg=('Right Leg',)), L=dict(arm=('Left Arm',), leg=('Left Leg',))),
 }
-TWO_HANDS = ('Hacha', 'Lanza')
+TWO_HANDS = ('Hacha', 'Lanza', 'Guadaña', 'Bate')
 # Lo que mide cada arma desde la mano: hacia atrás y hasta la punta (studs).
-SIZE = {'Espada': (0.95, 4.3), 'Daga': (0.95, 1.9), 'Hacha': (1.4, 3.3), 'Lanza': (2.4, 5.6)}
+SIZE = {'Espada': (0.95, 4.3), 'Daga': (0.95, 1.9), 'Hacha': (1.4, 3.3), 'Lanza': (2.4, 5.6), 'Guantes': (0.3, 0.9), 'Guadaña': (2.4, 5.1), 'Bate': (0.95, 3.8)}
 
 
 # --- cuentas -------------------------------------------------------------------------------

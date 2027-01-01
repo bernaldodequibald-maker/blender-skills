@@ -141,11 +141,20 @@ export type UltBeat = {
 	}?,
 }
 
+-- El arma sale de la mano en `at`, llega a `to` en `land`, se queda (o sigue girando) hasta `back`
+-- y vuelve a la mano en `catch`. Con spin gira como un disco; si no, va de punta y se clava.
+export type Throw = {
+	at: number, land: number, to: Vector3, catch: number, back: number?,
+	spin: number?, -- vueltas por segundo
+	tilt: number?, -- grados que se tumba el disco (90 = de canto)
+	arc: number?, -- studs que sube a mitad de camino
+}
+
 export type Ultimate = {
 	id: string,
 	displayName: string,
 	dur: number,
-	hits: { { at: number, damage: number } }, -- los aplica el servidor
+	hits: { { at: number, damage: number, weight: number? } }, -- los aplica el servidor
 	attacker: { PoseKey },
 	victim: { PoseKey },
 	shots: { Shot },
@@ -154,6 +163,9 @@ export type Ultimate = {
 	snap: number?, -- rapidez del cuerpo (1 = normal): muelles, anticipación y estirón
 	cooldown: number?, -- segundos; solo habilidades de luchador
 	charged: boolean?, -- gasta la barra de ulti
+	weapon: string?, -- arma que se ve en la mano durante la escena: ver client/Arms
+	glow: Color3?, -- color de sus filos y de su estela
+	throws: { Throw }?,
 }
 
 export type UltInfo = {

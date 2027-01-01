@@ -1,5 +1,5 @@
 -- Ningún cuerpo se rompe en las ultis: hombros sin retorcer, codos y rodillas que doblan hacia su lado,
--- cuello y muñecas con tope, y ninguna pieza sale disparada. Uso: lune run tests/anatomia [R6|R15]
+-- cuello y muñecas con tope, y ninguna pieza sale disparada. Uso: lune run tests/anatomia [R6|R15] [parte del id]
 local process = require("@lune/process")
 local Env = require("./env")
 local V3, CFrame = Env.roblox.Vector3, Env.roblox.CFrame
@@ -25,9 +25,11 @@ end
 
 local ids, failed = {}, 0
 for id in Ultimates.List do table.insert(ids, id) end
+for id in Ultimates.Skills do if id:sub(1, 3) == "FK_" then table.insert(ids, id) end end -- Ibis se escribe a mano, sin Sculpt
 table.sort(ids)
 for _, id in ids do
-	local spec = Ultimates.List[id]
+	if not id:find(process.args[2] or "") then continue end
+	local spec = Ultimates.get(id)
 	for _, who in { "attacker", "victim" } do
 		local keys = Poser.resolve(spec[who], spec.snap)
 		local motion, rig, feet = Poser.motion(spec.snap), Poser.rig(model), Poser.feet()

@@ -1,4 +1,4 @@
--- lune run tests/latigo [R6|R15] : ¿son de cartón los golpes de las ultis?
+-- lune run tests/latigo [R6|R15] [parte del id] : ¿son de cartón los golpes de las ultis?
 -- En cada golpe con peso, cuánto gira el pecho desde la carga hasta el impacto y cuánto se mueve
 -- la pose entera (brazos y piernas respecto al cuerpo). Una figura rígida da casi cero.
 local process = require("@lune/process")
@@ -16,9 +16,11 @@ local function angle(a, b)
 end
 local ids, failed, total, count, least = {}, 0, 0, 0, math.huge
 for id in Ultimates.List do table.insert(ids, id) end
+for id in Ultimates.Skills do if id:sub(1, 3) == "FK_" then table.insert(ids, id) end end
 table.sort(ids)
 for _, id in ids do
-	local spec = Ultimates.List[id]
+	if not id:find(process.args[2] or "") then continue end
+	local spec = Ultimates.get(id)
 	local keys = Poser.resolve(spec.attacker, spec.snap)
 	local motion, rig, feet, frames = Poser.motion(spec.snap), Poser.rig(model), Poser.feet(), {}
 	for frame = 0, math.floor(spec.dur * 60) do
@@ -32,7 +34,7 @@ for _, id in ids do
 	end
 	local line = {}
 	for _, hit in spec.hits do
-		if hit.damage < 3 or (id == "Escarcha" and hit.at > 3 and hit.at < 6) then continue end -- ráfagas y tornado
+		if (hit.weight or hit.damage) < 3 or (id == "Escarcha" and hit.at > 3 and hit.at < 6) then continue end -- ráfagas y tornado
 		if id == "CristalII" and hit.at > 6 or id == "EscarchaII" and hit.at > 3 then continue end -- la víctima cae sola; envaina
 		local at = math.round(hit.at * 60)
 		local turn, limbs = 0, 0

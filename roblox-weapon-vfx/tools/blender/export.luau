@@ -130,8 +130,8 @@ for _, scene in scenes do
 		for _, key in resolved do
 			if key.cut then table.insert(cuts, key.t) end
 		end
-		clip({ name = `{if spec.id:find("Ibis") then "" else "Ulti_"}{spec.id}{if victim then "_Victima" else ""}`, kind = "ulti", victim = victim,
-			weapon = if victim or spec.id:find("Ibis") then nil else "Espada", frames = frames, markers = markers, active = {}, hits = hits, cuts = cuts })
+		clip({ name = `{if Ultimates.Skills[spec.id] then "" else "Ulti_"}{spec.id}{if victim then "_Victima" else ""}`, kind = "ulti", victim = victim,
+			weapon = if victim then nil elseif Ultimates.Skills[spec.id] then spec.weapon else "Espada", frames = frames, markers = markers, active = {}, hits = hits, cuts = cuts })
 	end
 end
 fs.writeFile(process.args[2], serde.encode("json", out))

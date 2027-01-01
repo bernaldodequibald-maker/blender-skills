@@ -21,7 +21,7 @@ import polish  # noqa: E402
 FPS = 60
 X = np.array([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]])  # Roblox (Y arriba) -> Blender (Z arriba)
 DOWN = np.diag([1, -1, -1, 1.0])
-WEAPONS = ['Espada', 'Hacha', 'Daga', 'Lanza']
+WEAPONS = ['Espada', 'Hacha', 'Daga', 'Lanza', 'Guantes', 'Guadaña', 'Bate']
 TOLERANCE = {'rotation_quaternion': 0.0035, 'location': 0.008}
 
 
@@ -166,6 +166,25 @@ def weapon(arm, body, name, rest):
         bar(2.2, 3.05, 0.36, 0.34, dark)
         s.slab(f, [(-0.15, 2.3), (-0.75, 1.75), (-1.35, 1.7), (-1.5, 2.6), (-1.35, 3.5), (-0.75, 3.45), (-0.15, 2.95)], 0.2, steel, bone, 0.25)
         s.slab(f, [(0.15, 2.4), (0.75, 2.62), (0.15, 2.85)], 0.16, steel, bone, 0.2)
+    elif name == 'Guantes':
+        red = material('Guante', (0.75, 0.04, 0.03), 0, 0.45)
+        cuff = material('Puno', (0.92, 0.9, 0.84), 0, 0.7)
+        for part in (bone, 'LeftHand' if r15 else 'Left Arm'):
+            g = X @ rest[part] @ polish.mat([0, 0 if r15 else -0.9, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1])
+            for (y, dims, mat, round_) in ((-0.1, (1.5, 1.45, 1.5), red, 0.5), (0.72, (1.15, 0.45, 1.15), cuff, 0.12)):
+                m = g.copy()
+                m[:3, 3] = (g @ np.array([0, y, 0, 1]))[:3]
+                s.box(m, dims, mat, part, round_)
+    elif name == 'Guadaña':
+        bar(-2.4, 4.8, 0.2, 0.2, dark)
+        bar(4.4, 4.9, 0.5, 0.45, gold)
+        for quad in ([(-0.1, 4.4), (-0.1, 5.25), (-1.5, 5.15), (-1.5, 4.35)], [(-1.5, 4.35), (-1.5, 5.15), (-2.7, 4.7), (-2.6, 4.05)], [(-2.6, 4.05), (-2.7, 4.7), (-3.9, 3.1)]):
+            s.slab(f, quad, 0.15, steel, bone, 0.2)
+    elif name == 'Bate':
+        bar(-0.95, -0.75, 0.48, 0.48, wood)
+        bar(-0.8, 0.8, 0.3, 0.3, dark)
+        bar(0.7, 1.75, 0.42, 0.42, wood)
+        bar(1.65, 3.8, 0.66, 0.66, wood)
     else:
         bar(-2.4, 4.0, 0.17, 0.17, wood)
         bar(3.85, 4.1, 0.34, 0.34, gold)

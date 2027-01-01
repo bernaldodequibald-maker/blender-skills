@@ -32,11 +32,15 @@ fillUlt.OnServerEvent:Connect(function(player: Player, slot: any)
 	UltimateService.try(player, slot)
 end)
 
--- Botones IBIS 1-5: ponen al luchador y lanzan la habilidad.
+-- Botones IBIS 1-5 y KARD 1-7: ponen al luchador y lanzan la habilidad.
 local devSkill = Instance.new("RemoteEvent")
 devSkill.Name = "DevSkill"
 devSkill.Parent = equip.Parent
-devSkill.OnServerEvent:Connect(function(player: Player, index: any)
+devSkill.OnServerEvent:Connect(function(player: Player, fighter: any, index: any)
+	if not Ultimates.Fighters[fighter] then
+		return
+	end
+	player:SetAttribute("Fighter", fighter)
 	player:SetAttribute("UltCharge", Ultimates.MaxCharge)
 	UltimateService.skill(player, index)
 end)
@@ -51,7 +55,7 @@ local function spawnDummy(position: Vector3)
 end
 
 local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
-player:SetAttribute("Fighter", "Ibis")
+player:SetAttribute("Fighter", "FightKard")
 local character = player.Character or player.CharacterAdded:Wait()
 character:WaitForChild("HumanoidRootPart")
 task.wait(1)

@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Skins = require(script.Parent.Skins)
+local Ultimates = require(script.Parent.Ultimates)
 local Weapons = require(script.Parent.Weapons)
 
 local equip = ReplicatedStorage:WaitForChild("CombatVFXRemotes"):WaitForChild("DevEquip", 5) :: RemoteEvent?
@@ -50,11 +51,17 @@ if equip then
 		end
 	end)
 	local skill = ReplicatedStorage:WaitForChild("CombatVFXRemotes"):WaitForChild("DevSkill", 5) :: RemoteEvent?
-	row({ "IBIS 1", "IBIS 2", "IBIS 3", "IBIS 4", "IBIS 5" }, 168, function(name)
-		if skill then
-			skill:FireServer(tonumber(name:sub(-1)))
+	for i, fighter in { "Ibis", "FightKard" } do
+		local names = {}
+		for n in Ultimates.Fighters[fighter].skills do
+			names[n] = `{if i == 1 then "IBIS" else "KARD"} {n}`
 		end
-	end)
+		row(names, 132 + i * 36, function(name)
+			if skill then
+				skill:FireServer(fighter, tonumber(name:sub(-1)))
+			end
+		end)
+	end
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
 
