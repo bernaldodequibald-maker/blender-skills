@@ -1,6 +1,6 @@
 -- lune run tests/film <carpeta> <Skin> [Arma]  : combo completo a 30 fps para tools/preview/film.js
 -- lune run tests/film <carpeta> <Skin> ULTI    : su ulti, con poses, cámara y pantalla
---   RIG=R6 delante para verla en R6.
+--   RIG=R6 delante para verla en R6. LEJOS=10 pone al rival a 10 studs; LADO=1 mira de lado, con efectos.
 --   Con un cuarto argumento CUERPO: de cerca, de lado y sin efectos, para revisar poses.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -21,8 +21,8 @@ if isUlt then -- el servidor los deja cara a cara
 end
 do -- a mano: el lookAt de Lune no coincide con el de Roblox
 	local near = process.args[4] == "COMBO" -- a la distancia a la que se juega
-	local eye = if bare then V3.new(8.5, 5, 3.5) elseif near then V3.new(7.5, 6.5, 9.5) else V3.new(9, 9.5, 19)
-	local back = (eye - (if bare then V3.new(0, 3.2, -2.2) elseif near then V3.new(1, 3.2, -4.5) else V3.new(0, 4.5, -4))).Unit
+	local eye = if process.env.LADO then V3.new(13, 5, -3.2) elseif bare then V3.new(8.5, 5, 3.5) elseif near then V3.new(7.5, 6.5, 9.5) else V3.new(9, 9.5, 19)
+	local back = (eye - (if bare then V3.new(0, 3.2, -2.2) elseif process.env.LADO then V3.new(0, 3.2, -4.6) elseif near then V3.new(1, 3.2, -4.5) else V3.new(0, 4.5, -4))).Unit
 	local right = V3.yAxis:Cross(back).Unit
 	Env.camera.CFrame = CF.fromMatrix(eye, right, back:Cross(right), back)
 end
@@ -177,6 +177,8 @@ if real then
 			local v = fall[player] or V3.zero
 			if launch then v = launch:FindFirstChildOfClass("LinearVelocity").VectorVelocity end
 			local step = v
+			local drag = root:FindFirstChild("CombatDrag")
+			if drag then step = drag:FindFirstChildOfClass("LinearVelocity").VectorVelocity end
 			if dash then local p = dash:FindFirstChildOfClass("LinearVelocity").PlaneVelocity step = V3.new(p.X, 0, p.Y) end
 			local at = root.CFrame.Position + step / 120
 			if at.Y <= 3 then at = V3.new(at.X, 3, at.Z) v = V3.new(v.X * 0.9, 0, v.Z * 0.9) end
@@ -193,7 +195,7 @@ if real then
 		player.Character.HumanoidRootPart.CFrame = CF.new(position.X, position.Y, position.Z, c, 0, s, 0, 1, 0, -s, 0, c)
 		fall[player] = V3.zero
 	end
-	turn(foe, V3.new(0, 3, -5), math.pi)
+	turn(foe, V3.new(0, 3, -(tonumber(process.env.LEJOS) or 5)), math.pi)
 	Controller.prepare(weaponId, skinId)
 	run(0.3, physics)
 	key("Attack", true) run(2.1, physics) key("Attack", false) run(1.6, physics) -- 4 golpes y remate

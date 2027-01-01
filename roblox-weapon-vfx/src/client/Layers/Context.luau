@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Types = require(ReplicatedStorage:WaitForChild("CombatVFX"):WaitForChild("Types"))
+local Weapons = require(ReplicatedStorage:WaitForChild("CombatVFX"):WaitForChild("Weapons"))
 local Timeline = require(script.Parent.Parent.Timeline)
 local World = require(script.Parent.Parent.World)
 
@@ -32,7 +33,7 @@ local ARC_PITCH = 17
 
 function Context.swingFrame(ctx: Context): CFrame
 	local step = ctx.step
-	local pitch = step.pitch or (if step.profile == "SpearThrust" then 0 else ARC_PITCH)
+	local pitch = step.pitch or (if Weapons.Profiles[step.profile].kind == "line" then 0 else ARC_PITCH)
 	return ctx.root.CFrame
 		* CFrame.new(0, step.height or 0.2, 0)
 		* CFrame.fromOrientation(pitch * DEG, (step.yaw or 0) * DEG, 0)

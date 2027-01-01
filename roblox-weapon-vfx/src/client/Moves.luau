@@ -9,6 +9,7 @@
 --   PS cadera (studs)      GR 1 = pegado al suelo (R6)
 --   HR mano derecha, desde el centro del pecho, en ejes de la raíz.  HB filo.
 --   HL mano izquierda, desde el centro del pecho y girando con él.   GL x = 1 agarra el mango, a y studs
+--   FP sitio del arma suelta, desde el centro del cuerpo.            FK x = 1 va suelta en la cadena
 --   FR, FL suela de cada pie: x, altura sobre el suelo, z.           TR, TL punta: x inclina, y gira
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,13 +32,16 @@ type Tracks = { [string]: { Key } }
 export type Mark = { at: number, name: string }
 export type Clip = { dur: number, planted: boolean, whole: boolean?, marks: { Mark }, strike: { number }?, at: (number) -> Pose }
 
--- reach: cuánto estira el brazo en el tajo. grip: separación de las manos si usa dos.
+-- reach: cuánto estira el brazo en el tajo. grip: separación de las manos si usa dos. fists: pega con las dos.
 -- Las poses de cada golpe están en Strikes.
-local STYLE: { [string]: { reach: number, grip: number? } } = {
+local STYLE: { [string]: { reach: number, grip: number?, fists: boolean? } } = {
 	Espada = { reach = 1 },
 	Hacha = { reach = 0.9, grip = 0.7 },
 	Daga = { reach = 0.95 },
 	Lanza = { reach = 0.95, grip = 0.9 },
+	Guantes = { reach = 1, fists = true },
+	["Guadaña"] = { reach = 0.95, grip = 0.9 },
+	Bate = { reach = 0.95, grip = 0.42 },
 }
 
 -- Pie izquierdo delante, derecho atrás y abierto, rodillas flojas, arma delante del pecho.
@@ -50,9 +54,25 @@ local GUARD: Pose = {
 -- a tu animación de reposo no se note.
 local STAND: Pose = {
 	PS = V(0, -0.02, 0), GR = V(1, 0, 0), RT = V(0, 0, 0), WS = V(0, 0, 0), HD = V(0, 0, 0),
-	HR = V(1.2, -1.45, -0.2), HB = V(0.05, 0.1, -1), HL = V(-1.2, -1.45, -0.15), GL = V(0, 0, 0),
+	HR = V(1.2, -1.45, -0.2), HB = V(0.05, 0.1, -1), HL = V(-1.2, -1.45, -0.15), GL = V(0, 0, 0), FP = V(1.2, -0.9, -0.2), FK = V(0, 0, 0),
 	FL = V(-0.5, 0, 0), TL = V(0, 0, 0), FR = V(0.5, 0, 0), TR = V(0, 0, 0),
 }
+
+-- Giro del pecho de una postura: pasa de los ejes del pecho a los de la raíz.
+local function trunk(rt: Vector3, ws: Vector3): CFrame
+	return CFrame.Angles(rt.X * DEG, rt.Y * DEG, rt.Z * DEG) * CFrame.Angles(ws.X * DEG, ws.Y * DEG, ws.Z * DEG)
+end
+
+-- Sin arma que apuntar: la muñeca va recta con el antebrazo.
+local function unarmed(clip: Clip): Clip
+	local at = clip.at
+	clip.at = function(t: number): Pose
+		local pose = at(t);
+		(pose :: any).HB = nil
+		return pose
+	end
+	return clip
+end
 
 -- CURVAS -------------------------------------------------------------------------------
 -- Pasa por todas las posturas sin pararse en cada una y sin pasarse: velocidad continua,
@@ -185,13 +205,23 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 	local stop = w + a
 	local dur = stop + step.recover + 0.3
 	local tracks = begin(from)
+	-- Con los guantes las dos manos se escriben en ejes de la raíz: la que pega sigue su arco y la otra cubre.
+	local fists, lefty = style.fists == true, strike.left == true
+	if fists then
+		local start = tracks.HL[1]
+		start.v = trunk(tracks.RT[1].v, tracks.WS[1].v):VectorToWorldSpace(start.v)
+	end
 
 	local function body(t: number, s: Strikes.Shape)
 		local rt, ws = V(s.lean, s.hip, s.tilt * 0.5), V(s.bow, s.chest, s.tilt * 0.5)
 		add(tracks, t + LATE.hips, { RT = rt, PS = s.at })
 		add(tracks, t + LATE.chest, { WS = ws })
 		add(tracks, t + LATE.head, { HD = gaze(rt, ws) })
-		add(tracks, t + LATE.free, { HL = s.free })
+		if fists then
+			add(tracks, t + LATE.free, { [if lefty then "HR" else "HL"] = trunk(rt, ws):VectorToWorldSpace(s.free) })
+		else
+			add(tracks, t + LATE.free, { HL = s.free })
+		end
 	end
 	local go = w - 2.6 * F -- suelta; antes, `hold` de pausa en la que solo aprieta un poco más
 	local ready = math.max(go - step.hold, w * 0.48)
@@ -204,7 +234,7 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 	body(ready, load)
 	body(go, shaped(load, hit, -0.04))
 	body(w + a * 0.74, hit)
-	local peak = stop + (if strike.land then 5 else 1) * F -- con `land`, el corte lo despega del suelo
+	local peak = stop + (if strike.land then 5 elseif step.pull then 4 else 1) * F -- con `land`, el corte lo despega del suelo
 	body(peak + 1 * F, follow)
 	local pull = rest + 2 * F -- clavada: aguanta encima del mango, se hunde para hacer fuerza y tira
 	if strike.stuck then
@@ -218,13 +248,16 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 		end
 		body(pull + 6 * F, up)
 		note(pull, if thrust then "Draw" else "Pull")
+	elseif strike.wrap then
+		body(rest, follow)
+		body(rest + 12 * F, shaped(follow, hit, 0.12))
 	elseif strike.land then
 		body(rest, strike.land) -- cae
 		note(rest, "FootDown_L")
 	else
 		body(rest, shaped(follow, hit, 0.22)) -- rebota y se asienta
 	end
-	add(tracks, dur, { RT = STAND.RT, WS = STAND.WS, HD = STAND.HD, PS = STAND.PS, HL = STAND.HL })
+	add(tracks, dur, { RT = STAND.RT, WS = STAND.WS, HD = STAND.HD, PS = STAND.PS, [if lefty then "HR" else "HL"] = STAND[if lefty then "HR" else "HL"] })
 
 	-- Pies: el que entra pisa justo antes del impacto; el otro empuja y levanta el talón.
 	local plant = w + a * 0.4
@@ -302,8 +335,86 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 	end
 	local grip = style.grip
 	local wait, back = load.hand :: Vector3, load.blade :: Vector3
+	if fists then
+		local channel, out = if lefty then "HL" else "HR", if lefty then -1 else 1
+		local keys = tracks[channel]
+		local function fist(t: number, at: Vector3)
+			table.insert(keys, { t = t, v = at })
+		end
+		local chin = V(0.5 * out, 0.1, -0.85)
+		if wait.Z > 0.6 then -- para armarlo muy atrás abre el codo por fuera, no por encima del hombro
+			fist((ready + 1 * F) * 0.55, V(1.55 * out, -0.15, -0.15))
+		end
+		fist(ready + 1 * F, wait)
+		if thrust then
+			local far = V(-0.05 * out, 0.12, if step.finisher then -2.1 else -1.95)
+			fist(w - 0.5 * F, wait + V(0.04 * out, 0, 0.12))
+			if wait.Z > 0.6 then
+				fist(w + a * 0.1, V(1.45 * out, 0.15, -0.45)) -- y por fuera lo trae
+			end
+			fist(w + a * 0.5, far)
+			fist(stop + (if step.finisher then 5 else 0) * F, far + V(-0.05 * out, -0.03, 0.03))
+			fist(rest + (if step.finisher then 4 else 0) * F, chin) -- vuelve por donde vino
+		else
+			local function at(u: number, reach: number): Vector3
+				return V(0.25 * out, 0, 0) + dir(u) * reach
+			end
+			fist(w - 1 * F, wait:Lerp(at(0, 1.2), 0.3))
+			fist(w + a * 0.1, at(0.1, 1.35))
+			fist(w + a * 0.38, at(0.46, 1.75))
+			fist(w + a * 0.7, at(0.8, 1.6))
+			fist(stop + 1 * F, at(1.05, 1.3))
+			fist(rest + 2 * F, chin)
+		end
+		fist(dur, STAND[channel])
+		local clip = finish(tracks, dur)
+		clip.strike = { go, stop + 2 * F }
+		local blend = clip.at
+		clip.at = function(t: number): Pose
+			local pose = blend(t)
+			pose.HL = trunk(pose.RT, pose.WS):VectorToObjectSpace(pose.HL)
+			return pose
+		end
+		return unarmed(clip)
+	end
 	hand(ready + 1 * F, wait, back)
-	if thrust then
+	if step.pull then
+		-- Sale de la mano, la cadena se tensa en lo más lejos, engancha y vuelve con el cuerpo tirando de ella.
+		local away = V(0, 0.02, -1)
+		hand(w - 0.5 * F, wait:Lerp(V(0.6, 0.5, -0.9), 0.35), back:Lerp(V(0, 0.9, -0.2), 0.5))
+		hand(w + a * 0.4, V(0.35, 0.15, -1.75), away)
+		hand(stop + 1 * F, V(0.3, 0, -1.6), away)
+		hand(rest - 1 * F, V(0.75, -0.5, -0.55), V(0.05, 0.12, -1))
+		hand(rest + 3 * F, V(0.95, -0.4, -0.3), V(0.1, 0.3, -1))
+		add(tracks, go, { FK = V(0, 0, 0), FP = V(1, 1.3, 0.2), GL = V(0, 0, 0) })
+		add(tracks, w, { FK = V(0.85, 0, 0), FP = V(0.5, 0.9, -2.8) })
+		add(tracks, w + a * 0.4, { FK = V(1, 0, 0), FP = V(0.15, 0.3, -7) })
+		add(tracks, stop, { FK = V(1, 0, 0), FP = V(0.1, 0.25, -9) })
+		add(tracks, stop + 1.5 * F, { FK = V(1, 0, 0), FP = V(0.1, 0.25, -9) })
+		add(tracks, rest - 1 * F, { FK = V(0.9, 0, 0), FP = V(0.6, 0.1, -2.4) })
+		add(tracks, rest + 1 * F, { FK = V(0, 0, 0), FP = STAND.FP })
+		note(stop + 1.5 * F, "Tug")
+	elseif strike.whirl then
+		-- La voltea por detrás con la cadena, le pasa por encima y cae: la hoja clavada y el asta en el aire.
+		local low, flat = V(0.2, 0, -5.6), V(0, -0.05, -1)
+		hand(w - 1 * F, wait + V(0, 0.1, 0.1), back)
+		hand(w + a * 0.36, V(0.25, 0.9, -1.2), dir(0.42))
+		hand(w + a * 0.72, V(0.25, -0.45, -1.55), flat)
+		hand(stop, V(0.25, -0.5, -1.5), flat)
+		hand(pull - 3 * F, V(0.25, -0.5, -1.5), flat)
+		hand(pull + 3 * F, V(0.7, -0.35, -0.7), V(0, 0.35, -1)) -- tirón
+		hand(pull + 9 * F, V(0.9, -0.3, -0.5), V(0.1, 0.5, -0.9))
+		add(tracks, 2 * F, { FK = V(0.4, 0, 0), FP = V(1.9, 0.6, -0.7), GL = V(0, 0, 0) })
+		add(tracks, ready, { FK = V(1, 0, 0), FP = V(2.2, 2, 1.2) })
+		add(tracks, go, { FK = V(1, 0, 0), FP = V(1.2, 2.9, 2) })
+		add(tracks, w, { FK = V(1, 0, 0), FP = V(0.5, 4, 0.4) })
+		add(tracks, w + a * 0.36, { FK = V(1, 0, 0), FP = V(0.3, 3.2, -3.8) })
+		add(tracks, w + a * 0.72, { FK = V(1, 0, 0), FP = low + V(0, 0.2, 0) })
+		add(tracks, stop, { FK = V(1, 0, 0), FP = low })
+		add(tracks, pull, { FK = V(1, 0, 0), FP = low })
+		add(tracks, pull + 4 * F, { FK = V(0.95, 0, 0), FP = V(0.5, 0.9, -2.6) })
+		add(tracks, pull + 9 * F, { FK = V(0, 0, 0), FP = STAND.FP })
+	elseif thrust then
 		-- Como un taco: la izquierda guía el asta delante y la derecha la empuja a través.
 		local up = math.sin((step.pitch or 0) * DEG)
 		local long, point = if step.finisher then 2 else 1.75, V(0, 0.02 + up, -1)
@@ -352,14 +463,18 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 		hand(w + a * 0.67, at(0.78, 1.7), dir(0.74))
 		hand(stop, at(1, 1.45), dir(1.03))
 		hand(stop + 2 * F, at(1.14, 1.2), dir(1.24) + V(0, 0, 0.35))
-		if strike.land then
+		if strike.wrap then -- el bate da toda la vuelta y se queda a la espalda mientras mira cómo se va
+			hand(stop + 5 * F, V(-0.95, 0.3, -0.45), V(-0.75, 0.35, 0.6))
+			hand(rest + 12 * F, V(-0.9, 0.35, -0.4), V(-0.6, 0.35, 0.75))
+			add(tracks, rest + 12 * F, { GL = V(1, -(grip or 0), 0) })
+		elseif strike.land then
 			hand(rest + 1 * F, V(1.55, -0.15, 0.35), V(0.75, 0.15, 0.65)) -- la hoja atrás, lista
 		else
 			hand(rest + 1 * F, at(1.08, 1.15) - V(0, 0.08, 0), dir(1.16) + V(0, 0, 0.25))
 		end
 		if grip then
 			add(tracks, go, { GL = V(1, -grip, 0) })
-			add(tracks, rest, { GL = V(1, -grip, 0) })
+			add(tracks, if strike.wrap then stop + 3 * F else rest, { GL = V(1, -grip, 0) })
 		end
 	end
 	hand(dur, STAND.HR, STAND.HB)
@@ -575,6 +690,13 @@ function Moves.run(phase: number, speed: number, d: Vector3, age: number, armed:
 		pose.HR = V(1.25, -0.75 + 0.05 * wave, 0.8 + 0.1 * wave)
 		pose.HL = V(-1.25, -0.75 - 0.05 * wave, 0.8 - 0.1 * wave)
 		pose.HB = V(0.2, -0.72, -0.6)
+	elseif armed and build == "fists" then -- puños arriba, codos pegados
+		pose.HR = V(0.75, -0.25 - 0.1 * wave, -0.75 + 0.3 * wave)
+		pose.HL = V(-0.75, -0.25 + 0.1 * wave, -0.75 - 0.3 * wave);
+		(pose :: any).HB = nil
+	elseif armed and build == "reap" then -- el asta al hombro, la hoja detrás y la cadena colgando delante
+		pose.HR = V(1.15, -0.3 + 0.06 * wave, -0.5 + 0.12 * wave)
+		pose.HB = V(0.26, 0.34 + 0.04 * wave, 0.9)
 	elseif armed and build == "long" then -- el asta a la cadera, con la punta por delante
 		pose.HR = V(1.15, -0.8 + 0.05 * wave, 0.15 - 0.12 * wave)
 		pose.HB = V(0.06, 0.16 + 0.03 * wave, -1)
@@ -585,6 +707,9 @@ function Moves.run(phase: number, speed: number, d: Vector3, age: number, armed:
 	local raise = math.clamp(age / (10 * F), 0, 1)
 	raise = raise * raise * (3 - 2 * raise)
 	for _, channel in { "HR", "HL", "HB" } do -- los brazos suben desde donde cuelgan
+		if not pose[channel] then
+			continue
+		end
 		pose[channel] = STAND[channel]:Lerp(pose[channel], raise) + (if channel == "HB" then V(0, 0.9 * raise * (1 - raise), 0) else Vector3.zero)
 	end
 	local span = stride * duty
@@ -633,7 +758,8 @@ function Moves.brake(from: Pose, d: Vector3, lead: string, build: string?): Clip
 	walk(tracks, "F" .. lead, 12 * F, 20 * F, own)
 	walk(tracks, "F" .. other, 18 * F, 25 * F, rear)
 	add(tracks, 26 * F, { PS = STAND.PS, RT = STAND.RT, WS = STAND.WS, HD = STAND.HD, HL = STAND.HL, HR = STAND.HR, HB = STAND.HB, TR = STAND.TR, TL = STAND.TL })
-	return finish(tracks, 26 * F)
+	local clip = finish(tracks, 26 * F)
+	return if build == "fists" then unarmed(clip) else clip
 end
 
 return Moves

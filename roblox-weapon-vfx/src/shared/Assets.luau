@@ -60,6 +60,13 @@ Assets.Sounds = {
 	SFX_Daga_Filo = { id = "", fallback = UNSHEATH }, -- roce fino del filo
 	SFX_Lanza_Punta = { id = "", fallback = LUNGE }, -- estocada: aire que se abre
 	SFX_Lanza_Asta = { id = "", fallback = SLASH }, -- barrido del asta
+	SFX_Guante_Aire = { id = "", fallback = SLASH }, -- el puño que corta el aire
+	SFX_Guante_Golpe = { id = "", fallback = THUD }, -- cuero contra cuerpo
+	SFX_Guadana_Siega = { id = "", fallback = LUNGE }, -- hoja larga y grave
+	SFX_Guadana_Cadena = { id = "", fallback = UNSHEATH }, -- eslabones que corren
+	SFX_Bate_Aire = { id = "", fallback = LUNGE },
+	SFX_Bate_Crac = { id = "", fallback = THUD }, -- madera seca
+	SFX_Bate_Estrella = { id = "", fallback = UNSHEATH }, -- el destello al perderse en el cielo
 	SFX_Hit = { id = "", fallback = THUD },
 	SFX_Hit_Heavy = { id = "", fallback = THUD },
 	SFX_Cristal_Form = { id = "" },
@@ -80,6 +87,9 @@ Assets.Animations = {
 	Hacha = { "", "", "", "" },
 	Daga = { "", "", "", "" },
 	Lanza = { "", "", "", "" },
+	Guantes = { "", "", "", "" },
+	["Guadaña"] = { "", "", "", "" },
+	Bate = { "", "", "", "" },
 } :: { [string]: { string } }
 
 local function normalize(id: string): string

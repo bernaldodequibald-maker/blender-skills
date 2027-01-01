@@ -1,4 +1,4 @@
--- lune run tests/arma [R6|R15] [Espada|Hacha|Daga|Lanza] : un arma entera en el juego normal. Tiempos del combo, topes de cada articulación,
+-- lune run tests/arma [R6|R15] [Espada|Hacha|Daga|Lanza|Guantes|Guadaña|Bate] : un arma entera en el juego normal. Tiempos del combo, topes de cada articulación,
 -- carrera (arranque, zancada clavada al suelo, frenada), arma en la mano, estela y tamaño de los efectos.
 local process = require("@lune/process")
 local Env = require("./env")
@@ -8,7 +8,7 @@ local FRAME = 1 / 60
 Env.rig = process.args[1] or "R15"
 local R6 = Env.rig == "R6"
 local ID = process.args[2] or "Espada"
-local WANT = ({ Espada = { caps = { 6, 6, 8, 14 }, tip = 5.1, lean = { 7, 13 } }, Hacha = { caps = { 7, 7, 9, 16 }, tip = 4.6, lean = { 9, 16 } }, Daga = { caps = { 5, 5, 6, 10 }, tip = 2.5, lean = { 10, 18 } }, Lanza = { caps = { 6, 7, 7, 14 }, tip = 6.2, lean = { 7, 13 } } })[ID]
+local WANT = ({ Espada = { caps = { 6, 6, 8, 14 }, tip = 5.1, lean = { 7, 13 } }, Hacha = { caps = { 7, 7, 9, 16 }, tip = 4.6, lean = { 9, 16 } }, Daga = { caps = { 5, 5, 6, 10 }, tip = 2.5, lean = { 10, 18 } }, Lanza = { caps = { 6, 7, 7, 14 }, tip = 6.2, lean = { 7, 13 } }, Guantes = { caps = { 5, 6, 7, 12 }, tip = 1, lean = { 7, 13 } }, ["Guadaña"] = { caps = { 7, 7, 8, 15 }, tip = 5.6, lean = { 7, 13 } }, Bate = { caps = { 6, 6, 8, 15 }, tip = 4, lean = { 7, 13 } } })[ID]
 local me = Env.newPlayer("Yo", V3.new(0, 3, 0))
 local foe = Env.newPlayer("Rival", V3.new(0, 3, -5))
 Env.setLocal(me)
@@ -108,7 +108,37 @@ local function point()
 		off, seen = math.max(off, math.deg(math.acos(math.clamp((tip.WorldPosition - base.WorldPosition).Unit:Dot(want), -1, 1)))), seen + 1
 	end
 end
+local reached = {} -- guantes: lo más lejos que llega cada puño, y con qué mano
+local gap, flung, loose = 0, {}, 0 -- cadena: hueco mayor entre eslabones, cuánto vuela la hoja, distancia de las puntas a su sitio
+local wrapped = 0 -- bate: cuadros a la espalda tras el remate
+local function special()
+	local swing = clipNow
+	local step = swing and Weapons.List[ID].steps[swing.index]
+	if not step then return end
+	local active = swing.t >= step.windup and swing.t <= step.windup + step.active + 0.02
+	if ID == "Guantes" and active then
+		for side, name in { L = if R6 then "Left Arm" else "LeftHand", R = if R6 then "Right Arm" else "RightHand" } do
+			local part = mine[name]
+			local z = -root.CFrame:PointToObjectSpace(part.CFrame * V3.new(0, if R6 then -0.9 else 0, 0)).Z
+			local best = reached[swing.index]
+			if not best or z > best.z then reached[swing.index] = { z = z, side = side } end
+		end
+	elseif ID == "Guadaña" then
+		local links = Carry.chain(mine)
+		for i = 2, #links do gap = math.max(gap, (links[i].CFrame.Position - links[i - 1].CFrame.Position).Magnitude) end
+		if #links > 0 then
+			local palm = mine[if R6 then "Left Arm" else "LeftHand"].CFrame * V3.new(0, if R6 then -0.9 else 0, 0)
+			loose = math.max(loose, (links[#links].CFrame.Position - palm).Magnitude)
+		end
+		local base, tip = Carry.edge(mine)
+		if tip and active then flung[swing.index] = math.max(flung[swing.index] or 0, -root.CFrame:PointToObjectSpace(tip.WorldPosition).Z) end
+	elseif ID == "Bate" and swing.index == 4 and swing.t > step.windup + step.active then
+		local _, tip = Carry.edge(mine)
+		if tip and root.CFrame:PointToObjectSpace(tip.WorldPosition).Z > 0.5 then wrapped += 1 end
+	end
+end
 local function nail(landed)
+	special()
 	hop(landed)
 	point()
 	local _, point = Carry.edge(mine)
@@ -136,12 +166,24 @@ local base, tip = Carry.edge(mine)
 local hand = mine:FindFirstChild(if R6 then "Right Arm" else "RightHand")
 check("y la estela sale de su punta", base ~= nil and math.abs((tip.WorldPosition - hand.CFrame.Position).Magnitude - WANT.tip) < 1.2, base and n((tip.WorldPosition - hand.CFrame.Position).Magnitude))
 if ID == "Daga" then check("el remate lo despega del suelo y cae de pie", air >= 6 and air < 24 and touched, `{air} cuadros en el aire`) end
+if ID == "Guantes" then
+	local hands, far = "", math.huge
+	for i = 1, 4 do hands ..= reached[i].side far = math.min(far, reached[i].z) end
+	check("pega con las dos manos, alternando", hands == "LRLR", hands)
+	check("y los cuatro puños llegan", far > 2, `{n(far)} studs`)
+elseif ID == "Guadaña" then
+	check("la cadena va entera, sin huecos", gap > 0.2 and gap < 0.62, `{n(gap)} studs entre eslabones`)
+	check("y no se suelta de la mano", loose < 0.8, n(loose))
+	check("lanzada llega lejos", flung[3] > 10 and flung[4] > 9, `{n(flung[3])} y {n(flung[4])} studs`)
+elseif ID == "Bate" then
+	check("tras el home run se queda con el bate a la espalda", wrapped >= 15, `{wrapped} cuadros`)
+end
 if ID == "Lanza" then check("la punta va derecha al rival en cada estocada", seen >= 9 and off < 12, `{n(off)}° en {seen} cuadros`) end
 if ID == "Hacha" then check("tras el remate se queda clavada, con media hoja fuera", longest >= 10, `{longest} cuadros`) end
 check("los golpes ligeros no mueven el zoom", (fovs[1] or 0) < 0.1 and (fovs[2] or 0) < 0.1, `{n(fovs[1] or 0)} / {n(fovs[2] or 0)}`)
 check("el remate sí", (fovs[4] or 0) > 3, n(fovs[4] or 0))
 Env.run(6)
-check("y se guarda al enfriarse el combate", not Carry.armed(mine))
+check("y se guarda al enfriarse el combate", not Carry.armed(mine) and #Carry.chain(mine) == 0)
 check("todo suelto", Motion.count() == 0 and Gait.count() == 0)
 
 print("Carrera")

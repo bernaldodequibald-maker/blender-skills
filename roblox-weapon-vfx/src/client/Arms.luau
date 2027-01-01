@@ -15,7 +15,7 @@ local Arms = {}
 
 -- Una pieza: tamaño y sitio desde la empuñadura. La punta sale hacia -Z y el filo hacia +Y.
 type Bit = { size: Vector3, at: CFrame, color: Color3, material: Enum.Material?, ball: boolean?, glow: boolean? }
-type Model = { bits: { Bit }, both: boolean?, pair: boolean?, twin: boolean?, slip: boolean?, tip: number, heel: number }
+type Model = { bits: { Bit }, both: boolean?, pair: boolean?, twin: boolean?, slip: boolean?, chain: boolean?, tip: number, heel: number }
 
 local V, hex = Vector3.new, Color3.fromHex
 local METAL, WOOD, NEON = Enum.Material.Metal, Enum.Material.Wood, Enum.Material.Neon
@@ -63,7 +63,7 @@ local MODELS: { [string]: Model } = {
 		{ size = V(1.1, 0.5, 1.1), at = at(0, 0.75, 0), color = hex("#f6f1e6") },
 		{ size = V(0.55, 0.9, 0.55), at = at(0, 0, -0.7), color = hex("#c92a26"), ball = true },
 	} },
-	["Guadaña"] = { tip = 5.6, heel = 2.4, both = true, bits = {
+	["Guadaña"] = { tip = 5.6, heel = 2.4, both = true, slip = true, chain = true, bits = {
 		{ size = V(0.26, 0.26, 7.2), at = at(0, 0, -1.2), color = DARK, material = METAL },
 		{ size = V(0.5, 0.6, 0.5), at = at(0, 0, -4.7), color = GOLD, material = METAL },
 		{ size = V(0.16, 1.4, 0.95), at = at(0, 0.8, -4.85, 8), color = IRON, material = METAL },
@@ -82,7 +82,13 @@ local MODELS: { [string]: Model } = {
 	} },
 }
 
-type Piece = { parts: { BasePart }, trail: Trail, a0: Attachment, a1: Attachment }
+-- LA CADENA ----------------------------------------------------------------------------
+-- Va de la culata a la mano izquierda. Es una cuerda de nudos con peso: cuelga, se tensa y da latigazos.
+-- Suelta mide REST; si el arma se va, salen más eslabones, y si aún no llegan se separan un poco.
+local KNOTS, REST, LINKS, GAP = 14, 4.8, 36, 0.48
+type Rope = { now: { Vector3 }, old: { Vector3 }, long: number }
+
+type Piece = { parts: { BasePart }, links: { BasePart }, rope: Rope?, trail: Trail, a0: Attachment, a1: Attachment }
 type Arm = { piece: Piece, side: string, frame: CFrame?, up: Vector3, tip: Vector3? }
 export type Set = { name: string, model: Model, arms: { Arm }, owner: Instance, throws: { Types.Throw }, quiet: boolean, from: CFrame?, flying: Types.Throw?, at: number? }
 
@@ -99,6 +105,20 @@ local function build(model: Model): Piece
 		part.CastShadow = true
 		parts[i] = part
 	end
+	local links: { BasePart } = {}
+	if model.chain then
+		for i = 1, LINKS do
+			local link = Instance.new("Part")
+			link.Name = "VFX_Arm"
+			World.setup(link)
+			link.Size = V(0.13, 0.4, 0.64)
+			link.Material = METAL
+			link.Color = if i % 2 == 0 then STEEL else IRON
+			link.CastShadow = true
+			link.CFrame = Pool.PARK
+			links[i] = link
+		end
+	end
 	local trail = Instance.new("Trail")
 	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 	a0.Name, a1.Name = "VFX_ArmHeel", "VFX_ArmTip"
@@ -110,7 +130,7 @@ local function build(model: Model): Piece
 	trail.Transparency = NumberSequence.new(0.15, 1)
 	trail.WidthScale = NumberSequence.new(1, 0.3)
 	trail.Parent = World.Folder
-	return { parts = parts, trail = trail, a0 = a0, a1 = a1 }
+	return { parts = parts, links = links, rope = nil, trail = trail, a0 = a0, a1 = a1 }
 end
 
 local function armed(character: Instance): boolean
@@ -181,6 +201,91 @@ local function aim(position: Vector3, along: Vector3, up: Vector3): CFrame
 	return CFrame.fromMatrix(position, side, side:Cross(along), -along)
 end
 
+local function hang(set: Set, arm: Arm, frame: CFrame, dt: number)
+	local piece = arm.piece
+	local body = set.owner:FindFirstChild("HumanoidRootPart")
+	local palmed = palm(set.owner, "Left")
+	if #piece.links == 0 or not palmed or not body or not body:IsA("BasePart") then
+		return
+	end
+	local a, b = frame * V(0, 0, set.model.heel), palmed.Position
+	local far = (b - a).Magnitude * 1.01
+	local rope = piece.rope
+	if not rope or (rope.now[1] - a).Magnitude > 14 or (rope.now[KNOTS] - b).Magnitude > 14 then
+		local now = {}
+		for i = 1, KNOTS do
+			now[i] = a:Lerp(b, (i - 1) / (KNOTS - 1)) - V(0, math.sin(math.pi * (i - 1) / (KNOTS - 1)), 0)
+		end
+		rope = { now = now, old = table.clone(now), long = math.max(REST, far) }
+		piece.rope = rope
+	end
+	local r = rope :: Rope
+	r.long = math.max(far, r.long + (math.max(REST, far) - r.long) * math.min(dt * 9, 1))
+	local humanoid = set.owner:FindFirstChildWhichIsA("Humanoid")
+	local legs = if set.owner:FindFirstChild("Torso") then 2 elseif humanoid then humanoid.HipHeight else 2
+	local middle = body.Position
+	local floor = middle.Y - body.Size.Y / 2 - legs + 0.1
+	local now, old, part = r.now, r.old, r.long / (KNOTS - 1)
+	local steps = math.clamp(math.ceil(dt * 120), 0, 4)
+	local h = math.min(dt, 1 / 20) / math.max(steps, 1)
+	for step = 1, steps do
+		for i = 2, KNOTS - 1 do
+			local p = now[i]
+			local go = (p - old[i]) * 0.965
+			old[i], now[i] = p, p + (if go.Magnitude > 2.5 then go.Unit * 2.5 else go) - V(0, 130 * h * h, 0)
+		end
+		now[1], now[KNOTS] = now[1]:Lerp(a, step / steps), now[KNOTS]:Lerp(b, step / steps)
+		for _ = 1, 10 do
+			for i = 1, KNOTS - 1 do
+				local d = now[i + 1] - now[i]
+				local size = d.Magnitude
+				if size > part then -- una cadena tira, pero no empuja
+					local fix = d * ((size - part) / size)
+					if i == 1 then
+						now[2] -= fix
+					elseif i == KNOTS - 1 then
+						now[i] += fix
+					else
+						now[i] += fix / 2
+						now[i + 1] -= fix / 2
+					end
+				end
+			end
+		end
+		for i = 2, KNOTS - 1 do -- ni por dentro del cuerpo ni bajo el suelo
+			local p = now[i]
+			local out = V(p.X - middle.X, 0, p.Z - middle.Z)
+			if math.abs(p.Y - middle.Y) < 1.3 and out.Magnitude < 1 and out.Magnitude > 0.01 then
+				p += out.Unit * (1 - out.Magnitude)
+			end
+			now[i] = V(p.X, math.max(p.Y, floor), p.Z)
+		end
+	end
+	now[1], now[KNOTS] = a, b
+	-- Eslabones repartidos a lo largo, uno de canto y otro de plano.
+	local total = 0
+	for i = 1, KNOTS - 1 do
+		total += (now[i + 1] - now[i]).Magnitude
+	end
+	local count = math.clamp(math.ceil(total / GAP), 1, LINKS)
+	local gap, i, done = total / count, 1, 0
+	for n, link in piece.links do
+		if n > count then
+			link.CFrame = Pool.PARK
+			continue
+		end
+		local want = (n - 0.5) * gap
+		local size = (now[i + 1] - now[i]).Magnitude
+		while i < KNOTS - 1 and done + size < want do
+			done += size
+			i += 1
+			size = (now[i + 1] - now[i]).Magnitude
+		end
+		local way = if size > 1e-3 then (now[i + 1] - now[i]) / size else Vector3.yAxis
+		link.CFrame = aim(now[i] + way * (want - done), way, Vector3.yAxis) * CFrame.Angles(0, 0, (n % 2) * math.pi / 2)
+	end
+end
+
 local function put(set: Set, arm: Arm, frame: CFrame, dt: number)
 	local tip = frame * V(0, 0, -set.model.tip)
 	local speed = if arm.tip and dt > 1e-4 then (tip - arm.tip).Magnitude / dt else 0
@@ -191,10 +296,11 @@ local function put(set: Set, arm: Arm, frame: CFrame, dt: number)
 	arm.piece.a0.WorldPosition = frame * V(0, 0, -set.model.tip * 0.45)
 	arm.piece.a1.WorldPosition = tip
 	arm.piece.trail.Enabled = not set.quiet and speed > 45 and speed < 900
+	hang(set, arm, frame, dt)
 end
 
 -- t: reloj de la escena. stage: marco de la escena (los lanzamientos se escriben en él).
-function Arms.update(set: Set, t: number, stage: CFrame, way: Vector3?, power: number?)
+function Arms.update(set: Set, t: number, stage: CFrame, way: Vector3?, power: number?, away: Vector3?, loose: number?)
 	local dt = if set.at then t - set.at else 0
 	set.at = t
 	local flying: Types.Throw? = nil
@@ -244,7 +350,9 @@ function Arms.update(set: Set, t: number, stage: CFrame, way: Vector3?, power: n
 		end
 		set.flying = nil
 		-- El filo se gira hacia donde viaja la punta, sin dar vuelcos.
-		local tip = hand.Position + along * set.model.tip
+		local off: number = if away then loose or 0 else 0
+		local grip: Vector3 = if away then hand.Position:Lerp(away, off) else hand.Position
+		local tip = grip + along * set.model.tip
 		local last = arm.tip
 		if last and dt > 1e-4 then
 			local move = (tip - last) / dt
@@ -258,9 +366,13 @@ function Arms.update(set: Set, t: number, stage: CFrame, way: Vector3?, power: n
 					angle -= math.pi * math.sign(angle)
 				end
 				arm.up = CFrame.fromAxisAngle(along, math.clamp(angle, -24 * dt, 24 * dt)):VectorToWorldSpace(up)
+			elseif set.model.chain and set.quiet and off < 0.05 and up.Magnitude > 0.05 and math.abs(along.Y) < 0.95 then
+				up = up.Unit -- en reposo la hoja curva mira al cielo: así no se clava en el suelo al correr
+				local angle = math.atan2(up:Cross(Vector3.yAxis):Dot(along), up:Dot(Vector3.yAxis))
+				arm.up = CFrame.fromAxisAngle(along, math.clamp(angle, -7 * dt, 7 * dt)):VectorToWorldSpace(up)
 			end
 		end
-		put(set, arm, aim(hand.Position, along, arm.up), dt)
+		put(set, arm, aim(grip, along, arm.up), dt)
 	end
 end
 
@@ -279,12 +391,27 @@ function Arms.edge(set: Set): (Attachment?, Attachment?)
 	return arm.piece.a0, arm.piece.a1
 end
 
+-- Eslabones a la vista, de la culata a la mano.
+function Arms.chain(set: Set): { BasePart }
+	local out = {}
+	for _, link in if set.arms[1] then set.arms[1].piece.links else {} do
+		if link.CFrame.Position.Y < 5000 then
+			table.insert(out, link)
+		end
+	end
+	return out
+end
+
 function Arms.drop(set: Set)
 	for _, arm in set.arms do
 		arm.piece.trail.Enabled = false
 		for _, part in arm.piece.parts do
 			part.CFrame = Pool.PARK
 		end
+		for _, link in arm.piece.links do
+			link.CFrame = Pool.PARK
+		end
+		arm.piece.rope = nil
 		Pool.give("Arm:" .. set.name, arm.piece)
 	end
 	set.arms = {}

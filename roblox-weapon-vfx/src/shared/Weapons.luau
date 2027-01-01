@@ -14,6 +14,11 @@ Weapons.Profiles = {
 	DaggerArc = { kind = "arc", sweep = 100, width = 0.26 },
 	SpearArc = { kind = "arc", sweep = 170, width = 0.2 },
 	SpearThrust = { kind = "line", width = 0.36 },
+	FistThrust = { kind = "line", width = 0.3 },
+	FistArc = { kind = "arc", sweep = 130, width = 0.3 },
+	ScytheArc = { kind = "arc", sweep = 165, width = 0.3 },
+	ScytheThrow = { kind = "line", width = 0.2 },
+	BatArc = { kind = "arc", sweep = 150, width = 0.42 },
 } :: { [string]: Types.Profile }
 
 local V = Vector3.new
@@ -76,6 +81,42 @@ Weapons.List = {
 			{ profile = "SpearArc", radius = 9, roll = 186, height = -1.7, damage = 5, hitboxSize = V(14, 6, 9), hitboxOffset = V(0, 0, -4.5) },
 			{ profile = "SpearThrust", radius = 11, roll = 90, pitch = 12, height = -0.3, damage = 6, hitboxSize = V(4, 5, 11), hitboxOffset = V(0, 0, -6) },
 			{ profile = "SpearThrust", radius = 15, roll = 45, height = -0.5, damage = 12, hitboxSize = V(5, 6, 15), hitboxOffset = V(0, 0, -8), finisher = true },
+		},
+	},
+	Guantes = {
+		id = "Guantes",
+		carry = true,
+		gait = true,
+		build = "fists", -- corre con los puños arriba
+		steps = { -- izquierda, derecha, izquierda, derecha
+			{ profile = "FistThrust", radius = 5.5, roll = 0, height = 0.1, damage = 4, hitboxSize = V(5, 5, 6), hitboxOffset = V(0, 0, -3.2) },
+			{ profile = "FistArc", radius = 5, roll = 8, height = 0.1, damage = 5, hitboxSize = V(7, 5, 5.5), hitboxOffset = V(0, 0, -3.2) },
+			{ profile = "FistArc", radius = 5, roll = 272, height = -0.2, damage = 5, hitboxSize = V(5, 8, 5.5), hitboxOffset = V(0, 1, -3.2) },
+			{ profile = "FistThrust", radius = 8, roll = 45, height = -0.2, damage = 11, hitboxSize = V(6, 7, 8), hitboxOffset = V(0, 0, -4.2), finisher = true },
+		},
+	},
+	["Guadaña"] = {
+		id = "Guadaña",
+		carry = true,
+		gait = true,
+		build = "reap", -- corre con el asta al hombro y la cadena colgando
+		steps = {
+			{ profile = "ScytheArc", radius = 9, roll = 14, height = -0.6, damage = 5, hitboxSize = V(13, 6, 8), hitboxOffset = V(0, 0, -4.2) },
+			{ profile = "ScytheArc", radius = 9, roll = 205, height = -0.6, damage = 5, hitboxSize = V(13, 7, 8), hitboxOffset = V(0, 0, -4.2) },
+			-- La lanza con la cadena, lo engancha y lo arrastra hasta dejarlo a `pull` studs.
+			{ profile = "ScytheThrow", radius = 14, roll = 0, height = 0, damage = 6, pull = 5, hitboxSize = V(5, 6, 14), hitboxOffset = V(0, 0, -7.5) },
+			{ profile = "ScytheArc", radius = 11, roll = 88, damage = 13, hitboxSize = V(7, 9, 12), hitboxOffset = V(0, 0, -6.5), slam = true, finisher = true },
+		},
+	},
+	Bate = {
+		id = "Bate",
+		carry = true,
+		gait = true,
+		steps = {
+			{ profile = "BatArc", radius = 7.5, roll = 10, height = -0.3, damage = 6, hitboxSize = V(9, 6, 7), hitboxOffset = V(0, 0, -4) },
+			{ profile = "BatArc", radius = 7.5, roll = 194, height = -0.3, damage = 6, hitboxSize = V(9, 6, 7), hitboxOffset = V(0, 0, -4) },
+			{ profile = "BatArc", radius = 8, roll = 296, damage = 7, hitboxSize = V(8, 9, 7), hitboxOffset = V(0, 1, -4) },
+			{ profile = "BatArc", radius = 10, roll = 346, height = -0.3, damage = 14, push = 56, hitboxSize = V(10, 8, 9), hitboxOffset = V(0, 0, -5), finisher = true },
 		},
 	},
 } :: any

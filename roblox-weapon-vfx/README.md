@@ -208,7 +208,7 @@ de `hits` y dos cuadros de impacto (negro y claro) donde se pidan. Para una ulti
 
 ## Animaciones en Blender
 
-`tools/blender` lleva las 89 animaciones a Blender (16 golpes, 4 combos con su víctima, reacciones, guardia, dash, arranque, carrera y frenada de la Espada, el Hacha, la Daga y la Lanza, 12 ultis, Ibis y FightKard) y de vuelta
+`tools/blender` lleva las 116 animaciones a Blender (28 golpes, 7 combos con su víctima, reacciones, guardia, dash, arranque, carrera y frenada de las siete armas, 12 ultis, Ibis y FightKard) y de vuelta
 a Roblox, en R15 y en R6, a 60 fps y con los tiempos del juego como marcas. Necesita Blender 5 o `pip install bpy numpy`.
 
 ```
@@ -294,7 +294,7 @@ una textura o una fase, la skin se rechaza al arrancar con un aviso que dice qu�
 ## Combo: tiempos y estados
 
 Todo sale de `Weapons` (`F` = un cuadro a 60 fps): `windup`, `active`, `recover`, `cancel` (desde cuándo se puede salir con dash o
-bloqueo), `stun`, `push` y `hitstop`. Las cuatro armas comparten la tabla `RHYTHM`; si a un golpe le pones tiempos propios, `cancel` y `stun`
+bloqueo), `stun`, `push` y `hitstop`. Las siete armas comparten la tabla `RHYTHM`; si a un golpe le pones tiempos propios, `cancel` y `stun`
 se deducen para que siga encadenando.
 
 - **Servidor** (`CombatService`, `Status`): cadencia, daño, aturdimiento, derribo, dash y bloqueo. Adelanta la hitbox lo que mide de
@@ -308,7 +308,7 @@ Prueba con red simulada: `lune run tests/combo`. Vídeo de una partida: `lune ru
 
 ## La Espada, completa
 
-Es la primera arma llevada al nivel nuevo en el juego normal. Después van el Hacha, la Daga y la Lanza (abajo).
+Es la primera arma llevada al nivel nuevo en el juego normal. Después van el Hacha, la Daga, la Lanza, los Guantes, la Guadaña y el Bate (abajo).
 
 - **Combo**: cada golpe carga, se para (`hold`: 2, 2, 3 y 4 cuadros) y revienta. Hitstop de 5, 5, 6 y 10 cuadros, igual en todas las armas.
 - **Reacciones**: el sentido del corte decide hacia dónde gira la víctima y si le abre el pecho o lo hunde; el 3.º la hace retroceder dos pasos y el remate la lanza, rebota y se levanta.
@@ -319,7 +319,7 @@ Es la primera arma llevada al nivel nuevo en el juego normal. Después van el Ha
   Una skin cambia lo que quiera para un arma con `weapons = { Espada = {...} }`. Las demás skins conservan sus efectos con la Espada.
 - **Cámara**: el zoom solo se mueve en el remate y la sacudida se apaga en 0,15 s. **Sonido**: `SFX_Espada_Corte`, `SFX_Espada_Remate` y `SFX_Espada_Acero` en `Assets.Sounds`.
 
-Prueba: `lune run tests/arma [R6|R15] [Espada|Hacha|Daga|Lanza]`.
+Prueba: `lune run tests/arma [R6|R15] [Espada|Hacha|Daga|Lanza|Guantes|Guadaña|Bate]`.
 
 ## El Hacha, completa
 
@@ -349,6 +349,33 @@ Mismos tiempos que las demás. Es el arma de distancia: todo va en línea recta 
 - **Carrera** con `build = "long"`: el asta a la cadera, con la punta por delante.
 - **Efectos** (`shared/LanzaAcero`): violeta. Una aguja de luz sobre el asta, anillos de aire y una salida por detrás de la víctima. Tope de 6, 7 y 14 studs.
 - **Sonido**: `SFX_Lanza_Punta` y `SFX_Lanza_Asta` en `Assets.Sounds`.
+
+## Los Guantes, completos
+
+- **Postura y carrera** (`build = "fists"`): corre con los codos pegados y los puños bombeando a la altura de la cara.
+- **Combo**: directo de izquierda, gancho de derecha, gancho al mentón de izquierda y un puñetazo volador. Pega de verdad con las dos manos
+  (`left = true` en `Strikes`); la que no pega cubre la barbilla.
+- **Efectos** (`shared/GuantesAcero`): dorado de cómic. Estrella en el contacto y anillos de cara al puño, sin filos. Tope de 5, 6, 7 y 12 studs.
+- **Sonido**: `SFX_Guante_Aire` y `SFX_Guante_Golpe` en `Assets.Sounds`.
+
+## La Guadaña, completa, con su cadena
+
+- **Postura y carrera** (`build = "reap"`): el asta al hombro, la hoja mirando al cielo y la cadena colgando.
+- **Combo**: siega, siega de vuelta subiendo, **lanzamiento con cadena** que engancha al rival y lo arrastra, y un remate en el que la voltea
+  por encima de la cabeza, la clava y la recupera de un tirón.
+- **Cadena** (`client/Arms`, `chain = true`): cuerda de 14 nudos con peso, de la culata a la mano izquierda, con 36 eslabones reciclados.
+  Cuelga, se tensa, da latigazos, no entra en el cuerpo ni en el suelo y se alarga si el arma se va. Sale también en la ulti de FightKard.
+- **Arma suelta**: los canales `FP` (dónde está) y `FK` (cuánto se ha ido de la mano) de una pose valen para cualquier arma.
+- **Arrastre** (`pull` en el paso, `Status.drag` en el servidor): trae al rival hasta dejarlo a esos studs; si ya está más cerca, no lo mueve.
+- **Efectos** (`shared/GuadanaAcero`): carmesí, luna de sangre. Tope de 7, 8 y 15 studs.
+- **Sonido**: `SFX_Guadana_Siega` y `SFX_Guadana_Cadena` en `Assets.Sounds`.
+
+## El Bate, completo
+
+- **Combo**: batazo, batazo del revés, golpe de golf y un **home run**: levanta la pierna, aguanta, batea y se queda con el bate a la espalda mirando cómo se va.
+  El remate empuja más que los demás (`push = 56`, el resto 42).
+- **Efectos** (`shared/BateAcero`): cian. Barrido ancho, anillo, astillas de madera y una estrella donde se pierde el rival. Tope de 6, 8 y 15 studs.
+- **Sonido**: `SFX_Bate_Aire`, `SFX_Bate_Crac` y `SFX_Bate_Estrella` en `Assets.Sounds`.
 
 ## Marcadores en tus animaciones
 

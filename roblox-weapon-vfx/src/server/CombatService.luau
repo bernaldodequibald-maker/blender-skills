@@ -52,6 +52,9 @@ local function land(player: Player, attacker: BasePart, step: Types.Step, target
 	if step.push > 0 then -- sale cuando acaba el hitstop: primero pesa, luego vuela
 		Status.launch(victim, target.root.Position - attacker.Position, step.push, step.hitstop)
 	end
+	if step.pull then
+		Status.drag(victim, attacker.Position, step.pull, step.hitstop)
+	end
 	local onDamage = CombatService.OnDamage
 	if onDamage then
 		onDamage(player, victim, step.damage)

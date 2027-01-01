@@ -107,7 +107,7 @@ for _, net in { { 0.04, 0 }, { 0.12, 0.02 }, { 0.2, 0.03 } } do
 end
 
 print("Las demás armas, con 80 ms de ping")
-for _, id in { "Hacha", "Daga", "Lanza" } do
+for _, id in { "Hacha", "Daga", "Lanza", "Guantes", "Guadaña", "Bate" } do
 	rest()
 	ping(0.08, 0.01)
 	me:SetAttribute("WeaponId", id)
@@ -116,6 +116,30 @@ for _, id in { "Hacha", "Daga", "Lanza" } do
 	Env.run(2.05)
 	press("CombatVFX_Attack", END)
 	check(`{id}: los 4 golpes entran sin rechazos`, #log.damage - damaged == 4 and count("SwingRejected", from) == 0, #log.damage - damaged)
+end
+do -- la cadena: a 10 studs lo engancha y lo trae; pegado, no lo mueve
+	local function tug(z)
+		rest()
+		ping(0.08, 0.01)
+		me:SetAttribute("WeaponId", "Guadaña")
+		local home = his.HumanoidRootPart.CFrame
+		local best
+		local function put(z) his.HumanoidRootPart.CFrame = Env.roblox.CFrame.new(0, 3, z) his.HumanoidRootPart.Position = Vector3.new(0, 3, z) end
+		put(-5)
+		press("CombatVFX_Attack", BEGIN)
+		Env.run(1.35, FRAME, function()
+			local a = his.HumanoidRootPart:FindFirstChild("CombatDrag")
+			if a then best = a:FindFirstChildOfClass("LinearVelocity").VectorVelocity end
+			if not best then put(z) end
+		end)
+		press("CombatVFX_Attack", END)
+		his.HumanoidRootPart.CFrame = home
+		his.HumanoidRootPart.Position = home.Position
+		return best
+	end
+	local far, near = tug(-10), tug(-4)
+	check("la cadena arrastra al rival hacia el que tira", far ~= nil and far.Z > 20 and math.abs(far.Y) < 0.01, far)
+	check("y si ya está pegado no lo mueve", near == nil, near)
 end
 me:SetAttribute("WeaponId", "Espada")
 

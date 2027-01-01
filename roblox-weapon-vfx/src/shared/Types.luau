@@ -73,6 +73,7 @@ export type Step = {
 	hitstop: number,
 	hitboxSize: Vector3,
 	hitboxOffset: Vector3, -- relativo al root; -Z es adelante
+	pull: number?, -- arrastra a la víctima hasta dejarla a estos studs
 	slam: boolean?, -- golpea el suelo aunque falle
 	finisher: boolean?,
 	-- Los completa Weapons si no los pones:
@@ -86,7 +87,7 @@ export type Weapon = {
 	comboReset: number,
 	carry: boolean?, -- client/Carry la dibuja en la mano durante el combate
 	gait: boolean?, -- usa la carrera de client/Gait
-	build: string?, -- "heavy", "light" o "long": cómo lleva el cuerpo al correr y frenar
+	build: string?, -- "heavy", "light", "long", "fists" o "reap": cómo lleva el cuerpo al correr y frenar
 	steps: { Step },
 }
 

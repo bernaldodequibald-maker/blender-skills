@@ -110,6 +110,9 @@ function MotionController.react(victim: Model, attacker: Model, weaponId: string
 		end
 		rise = -math.sin(roll)
 	end
+	if step.pull then -- tiran de él: el cuerpo va hacia el que pega
+		away, side = -away, side * 0.6 -- más doblado que girado
+	end
 	local heavy = step.finisher == true
 	start(victim, function(from)
 		return Moves.react(away, side, heavy, step.stun, from, rise, if index >= 3 then 2 else 1)
@@ -176,16 +179,20 @@ function MotionController.stop(model: Model, now: boolean?)
 	end
 end
 
--- Hacia dónde tiene que apuntar el arma ahora, en el mundo, y cuánto manda (0..1).
-function MotionController.blade(model: Model): (Vector3?, number)
+-- Hacia dónde tiene que apuntar el arma ahora, en el mundo, y cuánto manda (0..1). Si va suelta en la
+-- cadena (canales FP y FK), también dónde está y cuánto se ha ido de la mano.
+function MotionController.blade(model: Model): (Vector3?, number, Vector3?, number)
 	local way, power = Gait.blade(model)
 	local play = playing[model]
 	if play and play.clip.planted and play.pose.HB then
 		local own = play.root.CFrame:VectorToWorldSpace((play.pose.HB :: Vector3).Unit)
 		local mixed = if way then way:Lerp(own, play.weight) else own
-		return if mixed.Magnitude > 0.05 then mixed.Unit else own, math.max(power, play.weight)
+		local free: Vector3?, at: Vector3? = play.pose.FK, play.pose.FP
+		local loose = if free then free.X * play.weight else 0
+		local spot = if at and loose > 0.01 then play.root.CFrame * at else nil
+		return if mixed.Magnitude > 0.05 then mixed.Unit else own, math.max(power, play.weight), spot, loose
 	end
-	return way, power
+	return way, power, nil, 0
 end
 
 function MotionController.count(): number

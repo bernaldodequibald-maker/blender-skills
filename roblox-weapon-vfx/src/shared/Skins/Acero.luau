@@ -12,11 +12,14 @@ local Espada = require(script.Parent.Parent.EspadaAcero)
 local Hacha = require(script.Parent.Parent.HachaAcero)
 local Daga = require(script.Parent.Parent.DagaAcero)
 local Lanza = require(script.Parent.Parent.LanzaAcero)
+local Guantes = require(script.Parent.Parent.GuantesAcero)
+local Guadana = require(script.Parent.Parent.GuadanaAcero)
+local Bate = require(script.Parent.Parent.BateAcero)
 
 return {
 	id = "Acero",
 	displayName = "Acero",
-	weapons = { Espada = Espada, Hacha = Hacha, Daga = Daga, Lanza = Lanza },
+	weapons = { Espada = Espada, Hacha = Hacha, Daga = Daga, Lanza = Lanza, Guantes = Guantes, ["Guadaña"] = Guadana, Bate = Bate },
 	phases = {
 		anticipation = {
 			{ kind = "Sound", sound = "SFX_Swing", at = 0.03, pitch = 1, volume = 0.5 },

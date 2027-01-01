@@ -102,4 +102,30 @@ function Status.launch(model: Model, direction: Vector3, speed: number, delay: n
 	end)
 end
 
+-- La cadena: lo trae hacia `origin` hasta dejarlo a `keep` studs. Si ya está más cerca, no lo mueve.
+local DRAG = 0.15
+function Status.drag(model: Model, origin: Vector3, keep: number, delay: number)
+	task.delay(delay, function()
+		local root = model:FindFirstChild("HumanoidRootPart")
+		if not root or not root:IsA("BasePart") or model:GetAttribute("InUltimate") then
+			return
+		end
+		local flat = Vector3.new(origin.X - root.Position.X, 0, origin.Z - root.Position.Z)
+		local far = flat.Magnitude - keep
+		if far < 0.3 then
+			return
+		end
+		local attachment = Instance.new("Attachment")
+		attachment.Name = "CombatDrag"
+		attachment.Parent = root
+		local tug = Instance.new("LinearVelocity")
+		tug.Attachment0 = attachment
+		tug.RelativeTo = Enum.ActuatorRelativeTo.World
+		tug.ForceLimitsEnabled = false
+		tug.VectorVelocity = flat.Unit * math.min(far / DRAG, 70)
+		tug.Parent = attachment
+		Debris:AddItem(attachment, DRAG)
+	end)
+end
+
 return Status

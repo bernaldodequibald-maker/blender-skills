@@ -313,6 +313,8 @@ local PULL_DUST: { Types.Layer } = {
 
 local DRAW: { Types.Layer } = { puff(3, 1.8, 7), { kind = "Sound", sound = "SFX_Lanza_Punta", pitch = 1.5, jitter = 0.04, volume = 0.35 } }
 
+local TUG: { Types.Layer } = { puff(4, 2, 9), { kind = "Sound", sound = "SFX_Guadana_Cadena", pitch = 1.25, jitter = 0.05, volume = 0.55 } }
+
 local function kick(model: Model, layers: { Types.Layer }, spot: Vector3)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") or Quality.tierFor(root.Position, isMine(model)) < 2 then
@@ -330,6 +332,8 @@ MotionController.heard = function(model: Model, name: string)
 		kick(model, STEP_DUST, Vector3.new(if name == "FootDown_R" then 0.6 else -0.6, 0, -1.2))
 	elseif name == "Pull" then -- arranca el hacha del suelo
 		kick(model, PULL_DUST, Vector3.new(0, 0, -5))
+	elseif name == "Tug" then -- el tirón de la cadena
+		kick(model, TUG, Vector3.new(-0.6, 0, -1.8))
 	elseif name == "Draw" then -- desclava la lanza
 		kick(model, DRAW, Vector3.new(0, 0, -1))
 	elseif name == "Land" then

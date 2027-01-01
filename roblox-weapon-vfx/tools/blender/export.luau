@@ -61,7 +61,8 @@ local function chain(parts, dur)
 end
 
 local AWAY = V3.new(0, 0, 1)
-for _, id in { "Espada", "Hacha", "Daga", "Lanza" } do
+local ALL = { "Espada", "Hacha", "Daga", "Lanza", "Guantes", "Guadaña", "Bate" }
+for _, id in ALL do
 	local steps = Weapons.List[id].steps
 	local swings, reacts, markers, felt, hits, stops, at = {}, {}, {}, {}, {}, {}, 0
 	for i, step in steps do
@@ -79,7 +80,7 @@ for _, id in { "Espada", "Hacha", "Daga", "Lanza" } do
 		table.insert(reacts, { at = when, make = function(from) 
 			local roll, line = math.rad(step.roll), Weapons.Profiles[step.profile].kind == "line"
 			local side = if line then (if (i + 1) % 2 == 0 then 1 else -1) else -math.sign(math.cos(roll)) -- cara a cara: el corte le llega del revés
-			return Moves.react(AWAY, side, step.finisher == true, step.stun, from, if line then 0 else -math.sin(roll), if i >= 3 then 2 else 1)
+			return Moves.react(if step.pull then -AWAY else AWAY, side, step.finisher == true, step.stun, from, if line then 0 else -math.sin(roll), if i >= 3 then 2 else 1)
 		 end })
 		at += if i < #steps then step.cancel else 0
 	end
@@ -115,7 +116,7 @@ do
 	local rigid = Env.rig == "R6"
 	local stride = Moves.stride(16, rigid)
 	local ahead = V3.new(0, 0, -1)
-	for _, id in { "Espada", "Hacha", "Daga", "Lanza" } do
+	for _, id in ALL do
 		local build = Weapons.List[id].build
 		local function run(t, age) return Moves.run((0.1 + t * 16 / stride) % 1, 16, ahead, age, true, rigid, build) end
 		single(id .. "_Arranque", { dur = 0.4, planted = true, at = function(t) return run(t, t) end }, 0.4, {}, {})

@@ -1,5 +1,5 @@
 -- lune run tests/natural [R6|R15] : mide si el combo se mueve como una persona. Con un combo de
--- verdad (cliente y servidor), en las cuatro armas: nada salta y los pies no patinan.
+-- verdad (cliente y servidor), en todas las armas (o las que se le pidan): nada salta y los pies no patinan.
 local process = require("@lune/process")
 local Env = require("./env")
 local V3 = Env.roblox.Vector3
@@ -23,7 +23,7 @@ local function check(name, ok, value)
 	if not ok then failed += 1 end
 end
 local function flat(v) return V3.new(v.X, 0, v.Z) end
-for _, id in { "Espada", "Hacha", "Daga", "Lanza" } do
+for _, id in if process.args[2] then { table.unpack(process.args, 2) } else { "Espada", "Hacha", "Daga", "Lanza", "Guantes", "Guadaña", "Bate" } do
 	me:SetAttribute("WeaponId", id)
 	Env.run(4)
 	for name, model in { atacante = me.Character, ["víctima"] = foe.Character } do
@@ -71,7 +71,7 @@ for _, id in { "Espada", "Hacha", "Daga", "Lanza" } do
 	check("y se nota: no es de cartón", w.turn > 24, `{n(w.turn)}°/cuadro`)
 	check("los pies dan pasos, no saltos", w.foot < 0.8, `{n(w.foot)} studs/cuadro`)
 	check("y no patinan apoyados", w.skid < 1.6, `{n(w.skid)} studs en todo el combo`)
-	check("la mano libre no salta", w.limb < 1.65, `{n(w.limb)} studs/cuadro`)
+	check("la mano libre no salta", w.limb < (if id == "Guantes" then 2.4 else 1.65), `{n(w.limb)} studs/cuadro`)
 	check("ni el arma da la vuelta", w.wrist < 75, `{n(w.wrist)}°/cuadro`)
 	local v = worst["víctima"]
 	check("la víctima tampoco se teletransporta", v.body < 0.45 and v.foot < 0.6 and v.turn < 24, `tronco {n(v.body)}, pies {n(v.foot)}, giro {n(v.turn)}°`)

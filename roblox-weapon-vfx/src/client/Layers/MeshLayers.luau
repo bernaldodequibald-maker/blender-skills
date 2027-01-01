@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
 local Assets = require(Shared:WaitForChild("Assets"))
 local Types = require(Shared:WaitForChild("Types"))
+local Weapons = require(Shared:WaitForChild("Weapons"))
 local Context = require(script.Parent.Context)
 local Quality = require(script.Parent.Parent.Quality)
 local ShapeMath = require(script.Parent.Parent.ShapeMath)
@@ -24,7 +25,7 @@ local function draw(ctx: Context.Context, layer: Types.Layer, name: string, fram
 	end
 	local part = shape.part
 	part.Material = layer.material or Enum.Material.Neon
-	local isLine = ShapeMath.isStyle(name) and profile == "SpearThrust"
+	local isLine = ShapeMath.isStyle(name) and profile ~= nil and Weapons.Profiles[profile].kind == "line"
 	local spin = math.rad(layer.spin or 0)
 	local hold: number = layer.hold or 0
 	local flat: any = layer.flat
