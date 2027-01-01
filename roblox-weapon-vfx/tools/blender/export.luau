@@ -27,9 +27,9 @@ for _, m in model:GetDescendants() do
 		table.insert(out.joints, { name = m.Name, parent = m.Part0.Name, part = m.Part1.Name, c0 = comps(m.C0), c1 = comps(m.C1), size = { s.X, s.Y, s.Z } })
 	end
 end
-local function shot(frames)
+local function shot(frames, from)
 	local row = {}
-	for i, m in motors do row[i] = comps(m.Transform) end
+	for i, m in from or motors do row[i] = comps(m.Transform) end
 	table.insert(frames, row)
 end
 local function mark(markers, name, t) table.insert(markers, { name = name, t = t }) end
@@ -131,8 +131,114 @@ for _, list in { Ultimates.List, Ultimates.Skills } do
 	for id, spec in list do table.insert(scenes, { id = id, spec = spec }) end
 end
 table.sort(scenes, function(a, b) return a.id < b.id end)
+-- DEFINITIVAS: se reproducen fuera de este proyecto, sin reloj que se pare. Por eso aquí el hitstop va
+-- dentro de la animación (cuadros parados, con la víctima temblando), atacante y víctima se simulan a la
+-- vez y las cadenas de la guadaña salen como piezas sueltas colgadas del HumanoidRootPart.
+local rival = Env.newPlayer("Rival", V3.new(0, 3, -6)).Character
+rival.HumanoidRootPart.CFrame = CF.new(0, 3, -6, -1, 0, 0, 0, 1, 0, 0, 0, -1)
+local theirs = {}
+for i, m in motors do -- en el mismo orden que los del atacante
+	for _, other in rival:GetDescendants() do
+		if other:IsA("Motor6D") and other.Part1.Name == m.Part1.Name then theirs[i] = other end
+	end
+end
+local function definitive(spec)
+	local Chains = Env.require(Env.client.Chains)
+	local stage = model.HumanoidRootPart.CFrame
+	local actors = {}
+	for i, body in { model, rival } do
+		actors[i] = { model = body, root = body.HumanoidRootPart, keys = Poser.resolve(if i == 1 then spec.attacker else spec.victim, spec.snap),
+			motion = Poser.motion(spec.snap), rig = Poser.rig(body), feet = Poser.feet(), frames = {}, motors = if i == 1 then motors else theirs }
+		Env.solve(body)
+	end
+	local stops = {}
+	for _, beat in spec.beats do
+		local stop = beat.camera and beat.camera.hitstop or 0
+		if stop > 0 then table.insert(stops, { at = beat.at, long = stop }) end
+	end
+	table.sort(stops, function(a, b) return a.at < b.at end)
+	local ropes = if spec.chains then { set = Chains.take(spec.chains), names = {}, frames = {} } else nil
+	if ropes then
+		for _, side in { "L", "R" } do
+			for i = 1, Chains.Links do table.insert(ropes.names, string.format("Cadena%s_%02d", side, i)) end
+		end
+	end
+	local last = {}
+	local function take(t, left, stop)
+		for i, a in actors do
+			local pose = Poser.live(a.motion, a.keys, t)
+			last[i] = pose
+			if left > 0 and i == 2 then -- el mismo temblor que UltimateController
+				pose = table.clone(pose)
+				local way = if math.floor((stop - left) * 60 / 2 + 1e-4) % 2 == 0 then 1 else -1
+				local size = (0.1 + 0.9 * math.min(stop / 0.2, 1)) * 0.3 * math.clamp(left / stop, 0, 1) * way
+				pose.PS += if pose.PS.Y > 0.3 then V3.new(0, size, 0) else V3.new(size, 0, 0)
+			end
+			local gaze = a.root.CFrame:PointToObjectSpace(actors[3 - i].root.CFrame * ((last[3 - i] or {}).PS or V3.zero))
+			Poser.apply(a.rig, pose, nil, nil, a.motion.smear, nil, nil, a.feet, t, gaze)
+			shot(a.frames, a.motors)
+			Env.solve(a.model)
+		end
+		if ropes then
+			local left6, right6 = model:FindFirstChild("Left Arm"), model:FindFirstChild("Right Arm")
+			local palm = if left6 then left6.CFrame * V3.new(0, -0.9, 0) else model.LeftHand.Position
+			-- El arma va rígida en la mano, como un Tool: la culata queda 2,4 studs por detrás.
+			local heel = if right6 then right6.CFrame * V3.new(0, -0.9, 2.4) else model.RightHand.CFrame * V3.new(0, 0, 2.4)
+			local torso = rival:FindFirstChild("UpperTorso") or rival.Torso
+			Chains.update(ropes.set, t, stage, { L = palm, R = heel }, torso.CFrame, 0)
+			local row = {}
+			for _, side in { "L", "R" } do
+				for _, part in ropes.set.ropes[side].parts do table.insert(row, comps(stage:Inverse() * part.CFrame)) end
+			end
+			table.insert(ropes.frames, row)
+		end
+	end
+	local n = 1
+	for f = 0, math.floor(spec.dur * FPS) do
+		take(f / FPS, 0, 0)
+		while stops[n] and stops[n].at + 0.017 <= f / FPS + 1e-6 do -- se para un cuadro después del contacto
+			local frozen = math.round(stops[n].long * FPS)
+			for k = 0, frozen - 1 do take(f / FPS, (frozen - k) / FPS, stops[n].long) end
+			n += 1
+		end
+	end
+	local final = #actors[1].frames - 1
+	local function real(t) -- Ultimates.when, contando cuadros enteros
+		local total = t
+		for _, stop in stops do
+			if stop.at + 0.017 < t then total += math.round(stop.long * FPS) / FPS end
+		end
+		return math.min(total, final / FPS)
+	end
+	for i, a in actors do
+		local markers, hits = {}, {}
+		for h, hit in spec.hits do
+			mark(markers, `Golpe{h}`, real(hit.at))
+			table.insert(hits, real(hit.at))
+		end
+		if i == 1 then
+			for _, m in spec.marks or {} do mark(markers, m.name, real(m.at)) end
+		end
+		mark(markers, "Fin", final / FPS)
+		local cuts = {}
+		for _, key in a.keys do
+			if key.cut then table.insert(cuts, real(key.t)) end
+		end
+		-- Dónde acaba el cuerpo respecto a su HumanoidRootPart: para dejarlo ahí al terminar.
+		local ps, yaw = last[i].PS or V3.zero, math.rad((last[i].YW or V3.zero).Y)
+		clip({ name = spec.id .. (if i == 2 then "_Victima" else ""), kind = "ulti", victim = i == 2, weapon = if i == 1 then spec.weapon else nil,
+			frames = a.frames, markers = markers, active = {}, hits = hits, cuts = cuts, final = comps(CF.new(ps.X, 0, ps.Z) * CF.Angles(0, yaw, 0)),
+			ropes = if i == 1 and ropes then { names = ropes.names, frames = ropes.frames } else nil })
+	end
+	if ropes then Chains.drop(ropes.set) end
+end
+
 for _, scene in scenes do
 	local spec = scene.spec
+	if scene.id:sub(1, 3) == "UL_" then
+		definitive(spec)
+		continue
+	end
 	for _, victim in { false, true } do
 		local resolved = Poser.resolve(if victim then spec.victim else spec.attacker, spec.snap)
 		local motion, rig, feet, frames = Poser.motion(spec.snap), Poser.rig(model), Poser.feet(), {}

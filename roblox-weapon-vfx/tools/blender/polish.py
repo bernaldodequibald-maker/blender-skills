@@ -502,7 +502,7 @@ def moves_of(body, clip):
 
 def sculpted(clip):
     """Golpes, reacciones y ultis se animan en Strikes, Moves y Forms: aquí llegan terminados y no se tocan."""
-    return clip['kind'] in ('golpe', 'combo') or clip['name'].startswith(('Reaccion', 'Ulti_'))
+    return clip['kind'] in ('golpe', 'combo') or clip['name'].startswith(('Reaccion', 'Ulti_', 'UL_'))
 
 
 def run(body, clip):

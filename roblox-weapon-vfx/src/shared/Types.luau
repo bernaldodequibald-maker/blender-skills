@@ -171,6 +171,10 @@ export type Phase = {
 }
 export type Mark = { at: number, name: string, size: number }
 
+-- Un instante de la punta de una cadena, en la escena. out: 0 cuelga, 1 va a `spot`; wrap: 0 a 1,
+-- cuánto lleva enroscada al cuerpo de la víctima. Ver client/Chains.
+export type ChainKey = { t: number, spot: Vector3, out: number?, wrap: number? }
+
 export type Ultimate = {
 	id: string,
 	displayName: string,
@@ -191,6 +195,7 @@ export type Ultimate = {
 	weapon: string?, -- arma que se ve en la mano durante la escena: ver client/Arms
 	glow: Color3?, -- color de sus filos y de su estela
 	throws: { Throw }?,
+	chains: { [string]: { ChainKey } }?, -- L sale de la mano izquierda y R de la culata
 }
 
 export type UltInfo = {

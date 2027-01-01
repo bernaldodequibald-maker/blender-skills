@@ -23,6 +23,7 @@ X = np.array([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]])  # Rob
 DOWN = np.diag([1, -1, -1, 1.0])
 WEAPONS = ['Espada', 'Hacha', 'Daga', 'Lanza', 'Guantes', 'Guadaña', 'Bate']
 TOLERANCE = {'rotation_quaternion': 0.0035, 'location': 0.008}
+LOOSE = {'rotation_quaternion': 0.03, 'location': 0.04}  # eslabones: pequeños y muchos
 
 
 # --- materiales y mallas --------------------------------------------------------------------
@@ -200,7 +201,26 @@ def weapon(arm, body, name, rest):
     return obj
 
 
-def character(body, name, colors):
+def links(arm, names):
+    """Las cadenas que atacan solas: un hueso y una pieza por eslabón, colgados del HumanoidRootPart."""
+    last = max(names)[-3:]
+    tones = material('EslabonA', (0.72, 0.76, 0.81), 0.8, 0.3), material('EslabonB', (0.5, 0.54, 0.59), 0.8, 0.3)
+    gold = material('Punta', (0.91, 0.72, 0.24), 0.8, 0.3)
+    s = Shape()
+    for n in names:
+        tip = n.endswith(last)
+        s.box(np.eye(4), (0.34, 1.3, 0.34) if tip else (0.17, 0.98, 0.52), gold if tip else tones[int(n[-2:]) % 2], n, 0.05)
+    obj = s.build(f'{arm.name}_Cadenas', arm)
+    arm['Cadenas'] = 0
+    for path in ('hide_viewport', 'hide_render'):
+        d = obj.driver_add(path).driver
+        v = d.variables.new()
+        v.name, v.type = 'a', 'SINGLE_PROP'
+        v.targets[0].id, v.targets[0].data_path = arm, '["Cadenas"]'
+        d.expression = 'a < 1'
+
+
+def character(body, name, colors, ropes=()):
     data = bpy.data.armatures.new(name)
     arm = bpy.data.objects.new(name, data)
     bpy.context.scene.collection.objects.link(arm)
@@ -237,6 +257,8 @@ def character(body, name, colors):
         if length is None:
             length = np.linalg.norm((rest[j['part']] @ kids[0]['c0'])[:3, 3] - frame[:3, 3]) if kids else (1.8 if limb else 0.9)
         bone(j['part'], d, float(length), j['parent'])
+    for n in ropes:
+        bone(n, root, 0.3, 'HumanoidRootPart')
     bpy.ops.object.mode_set(mode='OBJECT')
     turn = {}
     for part, frame in joints.items():
@@ -244,6 +266,13 @@ def character(body, name, colors):
     turn['HumanoidRootPart'] = np.linalg.inv(X) @ np.array(data.bones['HumanoidRootPart'].matrix_local)
     for b in arm.pose.bones:
         b.rotation_mode = 'QUATERNION'
+    if ropes:
+        group = data.collections.new('Cadenas')
+        for n in ropes:
+            group.assign(data.bones[n])
+            turn[n] = turn['HumanoidRootPart']
+        group.is_visible = False  # se ven las piezas; los huesos, al activar esta colección
+        links(arm, ropes)
     arm['Arma'] = 0
 
     skin = material('Piel', (0.92, 0.68, 0.5))
@@ -364,8 +393,13 @@ def animate(arm, turn, body, clip, moves):
     count = 0
     todo = dict(moves)
     todo['HumanoidRootPart'] = place(clip, n)
+    ropes = clip.get('ropes')
+    if ropes:
+        row = polish.mat(ropes['frames'])
+        todo.update({name: row[:, i] for i, name in enumerate(ropes['names'])})
     for part, m in todo.items():
         q = turn[part]
+        loose = part.startswith('Cadena')
         local = np.linalg.inv(q) @ (m if part != 'HumanoidRootPart' else m) @ q
         quats = polish.quat(local[:, :3, :3])
         if quats[0, 0] < 0:
@@ -375,7 +409,7 @@ def animate(arm, turn, body, clip, moves):
                 continue
             frames, vals, slopes, cuts = [], [], [], set()
             for a, b in zip(marks, marks[1:]):
-                keys, slope = fit(values[a:b], TOLERANCE[path], [k - a for k in must])
+                keys, slope = fit(values[a:b], (LOOSE if loose else TOLERANCE)[path], [k - a for k in must])
                 frames += [a + k for k in keys]
                 vals += [values[a + k] for k in keys]
                 slopes += [slope[k] for k in keys]
@@ -385,6 +419,11 @@ def animate(arm, turn, body, clip, moves):
             write(bag, f'pose.bones["{part}"].{path}', part, np.array(frames, float), np.array(vals), np.array(slopes), cuts)
     fc = bag.fcurves.new('["Arma"]', index=0)
     fc.keyframe_points.insert(0, WEAPONS.index(clip['weapon']) + 1 if clip.get('weapon') else 0).interpolation = 'CONSTANT'
+    if 'Cadenas' in arm:
+        fc = bag.fcurves.new('["Cadenas"]', index=0)
+        fc.keyframe_points.insert(0, 1 if ropes else 0).interpolation = 'CONSTANT'
+    if clip.get('final'):
+        act['final'] = clip['final']
     for m in clip['markers']:
         act.pose_markers.new(m['name']).frame = round(m['t'] * FPS)
     act.use_frame_range = True
@@ -429,7 +468,8 @@ def main(source, target, raw=None):
     scene = bpy.context.scene
     scene.render.fps = FPS
     data, body = polish.load(source)
-    me = character(body, 'Atacante', ((0.1, 0.24, 0.62), (0.07, 0.08, 0.14), (0.55, 0.58, 0.66)))
+    ropes = next((c['ropes']['names'] for c in data['clips'] if c.get('ropes')), ())
+    me = character(body, 'Atacante', ((0.1, 0.24, 0.62), (0.07, 0.08, 0.14), (0.55, 0.58, 0.66)), ropes)
     foe = character(body, 'Victima', ((0.72, 0.1, 0.08), (0.17, 0.07, 0.07), (0.3, 0.24, 0.24)))
     floor()
     total = baked = 0

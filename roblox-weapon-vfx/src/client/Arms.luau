@@ -90,7 +90,7 @@ type Rope = { now: { Vector3 }, old: { Vector3 }, long: number }
 
 type Piece = { parts: { BasePart }, links: { BasePart }, rope: Rope?, trail: Trail, a0: Attachment, a1: Attachment }
 type Arm = { piece: Piece, side: string, frame: CFrame?, up: Vector3, tip: Vector3? }
-export type Set = { name: string, model: Model, arms: { Arm }, owner: Instance, throws: { Types.Throw }, quiet: boolean, from: CFrame?, flying: Types.Throw?, at: number? }
+export type Set = { name: string, model: Model, arms: { Arm }, owner: Instance, throws: { Types.Throw }, quiet: boolean, from: CFrame?, flying: Types.Throw?, at: number?, loose: boolean? }
 
 local function build(model: Model): Piece
 	local parts = {}
@@ -205,7 +205,7 @@ local function hang(set: Set, arm: Arm, frame: CFrame, dt: number)
 	local piece = arm.piece
 	local body = set.owner:FindFirstChild("HumanoidRootPart")
 	local palmed = palm(set.owner, "Left")
-	if #piece.links == 0 or not palmed or not body or not body:IsA("BasePart") then
+	if set.loose or #piece.links == 0 or not palmed or not body or not body:IsA("BasePart") then
 		return
 	end
 	local a, b = frame * V(0, 0, set.model.heel), palmed.Position
@@ -374,6 +374,12 @@ function Arms.update(set: Set, t: number, stage: CFrame, way: Vector3?, power: n
 		end
 		put(set, arm, aim(grip, along, arm.up), dt)
 	end
+end
+
+-- Culata del arma: de ahí sale una de las cadenas.
+function Arms.heel(set: Set): Vector3?
+	local arm = set.arms[1]
+	return if arm and arm.frame then arm.frame * V(0, 0, set.model.heel) else nil
 end
 
 -- Centro del arma: para los efectos que la siguen en el aire.

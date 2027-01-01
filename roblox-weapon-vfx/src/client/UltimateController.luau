@@ -16,6 +16,7 @@ local Ultimates = require(Shared:WaitForChild("Ultimates"))
 local Markers = require(Shared:WaitForChild("Markers"))
 
 local Arms = require(script.Parent.Arms)
+local Chains = require(script.Parent.Chains)
 local CameraFX = require(script.Parent.CameraFX)
 local Joints = require(script.Parent.Joints)
 local Layers = require(script.Parent.Layers)
@@ -39,6 +40,7 @@ type Scene = {
 	victim: Actor,
 	mine: boolean,
 	arms: Arms.Set?,
+	chains: Chains.Set?,
 	step: number, -- última pisada que levantó polvo
 	stop: number, -- cuánto dura el hitstop que corre ahora
 }
@@ -199,6 +201,13 @@ RunService:BindToRenderStep("CombatVFX_UltimateArms", Enum.RenderPriority.Last.V
 	for _, scene in scenes do
 		if scene.arms then
 			Arms.update(scene.arms, scene.tl.clock, scene.stage)
+			local hand = limb(scene.attacker.model, { "LeftHand", "Left Arm" })
+			local torso = limb(scene.victim.model, { "UpperTorso", "Torso" })
+			local heel = Arms.heel(scene.arms)
+			if scene.chains and hand and torso and heel then
+				local palm = if hand.Name == "LeftHand" then hand.Position else hand.CFrame * Vector3.new(0, -hand.Size.Y / 2 + 0.1, 0)
+				Chains.update(scene.chains, scene.tl.clock, scene.stage, { L = palm, R = heel }, torso.CFrame, scene.stage.Position.Y + scene.attacker.rig.floor)
+			end
 		end
 	end
 end)
@@ -268,6 +277,9 @@ local function finish(scene: Scene)
 	if scene.arms then
 		Arms.drop(scene.arms)
 	end
+	if scene.chains then
+		Chains.drop(scene.chains)
+	end
 	Poser.release(scene.attacker.rig)
 	Poser.release(scene.victim.rig)
 	local held = camera
@@ -298,6 +310,10 @@ function UltimateController.play(info: Types.UltInfo)
 	end
 	local tl = Timeline.new(math.clamp(info.elapsed or 0, 0, 0.5))
 	local scene: Scene = { spec = spec, tl = tl, stage = info.stage, attacker = attacker, victim = victim, mine = mine, arms = Arms.take(info.attacker, spec.weapon, spec.glow, spec.throws), stop = 1, step = -1 }
+	if spec.chains and scene.arms then
+		scene.arms.loose = true -- su cadena de siempre la sustituyen las dos sueltas
+		scene.chains = Chains.take(spec.chains)
+	end
 	scenes[info.attacker] = scene
 	if spec.phases then
 		attacker.feet.ground, victim.feet.ground = terrain(attacker), terrain(victim)

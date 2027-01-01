@@ -99,6 +99,34 @@ recarga y barra; `Skill1ReadyAt`..`Skill5ReadyAt` (hora del servidor) sirven par
 Las cinco necesitan un rival delante, a menos de 14 studs. La 3 es una escena: no espera a que te ataquen.
 Para otro luchador, copia el archivo en `Fighters` con otro `id`.
 
+## Ultis de arma, para llevarte la animación
+
+Siete ultis nuevas, una por arma, en `src/shared/Fighters/Definitivas`. Están pensadas como **animación**: se exportan con las pausas del
+hitstop y el temblor de la víctima ya dentro, así que se ven igual en otro juego sin nada de este proyecto.
+
+| Animación | Nombre | Dura | Qué pasa |
+|---|---|---|---|
+| `UL_Espada` | Campana Muda | 8,5 s | envaina, un solo cruce, se queda de espaldas y los cortes llegan con el clic; revés en el aire y caída clavada |
+| `UL_Hacha` | Patíbulo | 7,9 s | pisotón, dos hachazos, lo engancha y lo pone de rodillas, pausa con el hacha en alto y ejecución |
+| `UL_Daga` | Sombra Partida | 8,1 s | pasa bajo el puñetazo, corta la pierna, apuñala por detrás, tres cruces y caída desde arriba |
+| `UL_Lanza` | Estandarte | 8,9 s | tres estocadas, barrido, lo ensarta y lo levanta como una bandera, lo estampa y lo atraviesa |
+| `UL_Guantes` | Cuenta Atrás | 8,7 s | cuerpo, gancho, gancho, uppercut, mazazo en el aire y un directo cargadísimo |
+| `UL_Guadana` | Eclipse Encadenado | 12,2 s | **fase 1**, tres tajos; **fase 2**, las cadenas: latigazo, cruce, martillazo doble, lo atan, lo voltean por encima y va a la hoja |
+| `UL_Bate` | Luna Llena | 7,9 s | señala el cielo, dos golpes, lo manda arriba fuera de cuadro, espera y batazo |
+
+`Ultis_R15.rbxm` y `Ultis_R6.rbxm` traen 14 `KeyframeSequence` (cada una con su `_Victima`) y el módulo `UltiAnim`:
+
+1. Inserta el `.rbxm`, abre cada una en el Animation Editor con un personaje del mismo rig y publícala para tener tu ID. Pon al `AnimationTrack` el nombre de la animación.
+2. `UltiAnim.place(atacante, victima)` los deja cara a cara a 6 studs y anclados. Reproduce las dos animaciones a la vez.
+3. Las marcas `Golpe1`, `Golpe2`... (`track:GetMarkerReachedSignal`) dicen cuándo toca daño, sonido o sacudida. `Fin` es el último cuadro.
+4. El cuerpo se mueve y el `HumanoidRootPart` no: al acabar, `UltiAnim.finish(personaje, "UL_X")` lo lleva a donde quedó. La víctima termina en el suelo.
+
+**Cadenas.** `UL_Guadana` mueve 46 piezas (`CadenaL_01`... y `CadenaR_01`...) colgadas del `HumanoidRootPart`. `UltiAnim.chains(personaje)` las monta y
+`UltiAnim.show(personaje, true)` las enseña; sin ellas la animación funciona, pero ataca con cadenas que no se ven. Hazlo también antes de abrirla en el editor.
+Las armas de referencia salen hacia -Z de la mano; la culata de la guadaña queda 2,4 studs por detrás y de ahí nace la segunda cadena.
+
+Para probarlas en este proyecto: `player:SetAttribute("Fighter", "Definitivas")`, teclas 1 a 7.
+
 ## FightKard, Combate de la Suerte
 
 Luchador con siete armas, una escena por arma en `src/shared/Fighters/FightKard`. El arma aparece sola en la mano si el personaje
@@ -148,7 +176,7 @@ ReplicatedStorage
 │  ├─ Skins            registro + una skin por ModuleScript hijo
 │  │  └─ Acero, Cristal, Escarcha, Sombra, Magma, OroReal
 │  ├─ Ultimates        dos ultis por skin; UltKit = ritmo y capas comunes; Forms y Sculpt = poses; Impact = golpes y arranques
-│  ├─ Fighters         luchadores con habilidades propias (Ibis, FightKard)
+│  ├─ Fighters         luchadores con habilidades propias (Ibis, FightKard, Definitivas)
 │  ├─ Assets           ÚNICO sitio donde pegas IDs (texturas, sonidos, animaciones)
 │  ├─ Beats            soltada, viento, humo y escombro comunes a los remates
 │  ├─ Curves, Types
@@ -208,7 +236,7 @@ de `hits` y dos cuadros de impacto (negro y claro) donde se pidan. Para una ulti
 
 ## Animaciones en Blender
 
-`tools/blender` lleva las 116 animaciones a Blender (28 golpes, 7 combos con su víctima, reacciones, guardia, dash, arranque, carrera y frenada de las siete armas, 12 ultis, Ibis y FightKard) y de vuelta
+`tools/blender` lleva las 130 animaciones a Blender (28 golpes, 7 combos con su víctima, reacciones, guardia, dash, arranque, carrera y frenada de las siete armas, 12 ultis, las 7 de arma, Ibis y FightKard) y de vuelta
 a Roblox, en R15 y en R6, a 60 fps y con los tiempos del juego como marcas. Necesita Blender 5 o `pip install bpy numpy`.
 
 ```
@@ -216,6 +244,7 @@ lune run tools/blender/export R15 mot.json                      # del juego
 python3 tools/blender/build.py mot.json CombatVFX_R15.blend     # escena editable, con el movimiento mejorado
 python3 tools/blender/to_roblox.py CombatVFX_R15.blend k.json   # también lo que retoques a mano
 lune run tools/blender/pack k.json Animaciones_R15.rbxm         # KeyframeSequence para subir
+lune run tools/blender/pack k.json Ultis_R15.rbxm UL_            # solo las siete de arma, con UltiAnim
 ```
 
 Los golpes, las reacciones y las ultis pasan tal cual. A Ibis, `polish.py` les pone lo que sus curvas no tienen: peso tras el impacto, cabeza y brazo libre con masa, muñecas que llegan tarde,

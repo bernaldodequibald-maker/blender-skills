@@ -306,12 +306,12 @@ end
 
 -- Un golpe que conecta en `at`, yendo de `from` a `to`. o: ready = cuándo llega a la carga;
 -- past = dónde acaba; rest = cuándo se asienta; face; turn y spin (de la carga), snap = spin del golpe,
--- whip = turn del golpe.
+-- whip = turn del golpe; still = golpea plantado, sin que el cuerpo avance.
 function Kit.blow(m: Move, at: number, blow: Forms.Blow, from: Vector3, to: Vector3, o: { [string]: any }?)
 	local extra: { [string]: any } = o or {}
 	local last = m.keys[#m.keys].t
 	local go = at - 0.085
-	local dir = if (to - from).Magnitude > 0.1 then (to - from).Unit else -Vector3.zAxis
+	local dir = if extra.still then Vector3.zero elseif (to - from).Magnitude > 0.1 then (to - from).Unit else -Vector3.zAxis
 	local ready = extra.ready or at - 0.32
 	local turned = false
 	if ready > last + 0.04 and ready < go - 0.04 then

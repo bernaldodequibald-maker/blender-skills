@@ -107,6 +107,9 @@ function Clip.time(source: any): any
 			ult[field] = copy(ult[field])
 		end
 	end
+	if ult.chains then
+		ult.chains = { L = copy(ult.chains.L), R = copy(ult.chains.R) }
+	end
 	local me = ult.attacker
 	local found = strikes(ult)
 
@@ -183,7 +186,7 @@ function Clip.time(source: any): any
 			item.at = map(item.at)
 		end
 	end
-	for _, list in { me, ult.victim } do
+	for _, list in { me, ult.victim, if ult.chains then ult.chains.L else {}, if ult.chains then ult.chains.R else {} } do
 		for _, key in list do
 			key.t = map(key.t)
 		end

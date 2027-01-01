@@ -16,7 +16,7 @@ local function angle(a, b)
 end
 local ids, failed, total, count, least = {}, 0, 0, 0, math.huge
 for id in Ultimates.List do table.insert(ids, id) end
-for id in Ultimates.Skills do if id:sub(1, 3) == "FK_" then table.insert(ids, id) end end
+for id in Ultimates.Skills do if id:sub(1, 3) == "FK_" or id:sub(1, 3) == "UL_" then table.insert(ids, id) end end
 table.sort(ids)
 for _, id in ids do
 	if not id:find(process.args[2] or "") then continue end

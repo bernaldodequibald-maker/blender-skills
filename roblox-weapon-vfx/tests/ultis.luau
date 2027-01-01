@@ -96,7 +96,7 @@ me:SetAttribute("Fighter", "Ibis")
 check("un número inventado no hace nada", not use(9) and not use("1") and not use(nil) and not use(1.5) and not use({}))
 check("la quinta pide la barra llena", not use(5))
 local moves = {}
-for _, fighter in { "Ibis", "FightKard" } do
+for _, fighter in { "Ibis", "FightKard", "Definitivas" } do
 	for index, skill in Ultimates.Fighters[fighter].skills do table.insert(moves, { fighter, index, skill }) end
 end
 for _, move in moves do
@@ -207,7 +207,7 @@ for tier, limit in limits do
 	local parts, rays, name, heavy = 0, 0, "", ""
 	for _, id in ids do
 		local warned = #log.warnings
-		Ultimate.prepare((id:gsub("II$", "")), if id:sub(1, 3) == "FK_" then "FightKard" else "Ibis")
+		Ultimate.prepare((id:gsub("II$", "")), if id:sub(1, 3) == "FK_" then "FightKard" elseif id:sub(1, 3) == "UL_" then "Definitivas" else "Ibis")
 		play(id)
 		Env.run(Ultimates.length(Ultimates.get(id)) + 0.5, nil, function()
 			if Env.rays > rays then rays, heavy = Env.rays, id end

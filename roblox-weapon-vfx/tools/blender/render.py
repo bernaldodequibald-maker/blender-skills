@@ -74,6 +74,9 @@ def main(path, folder, name, *rest):
     both = 1 - np.clip((gap - 9) / 10, 0, 1)  # lejos: manda el atacante
     aim = track[:, 0] + (track[:, 1] - track[:, 0]) * 0.45 * both[:, None]
     wide = 10.8 + np.minimum(gap, 14) * 0.62
+    if name.startswith('UL_'):  # caben los dos, el arma y las cadenas
+        aim = track[:, 0] + (track[:, 1] - track[:, 0]) * 0.5 * both[:, None]
+        wide = 15 + np.minimum(gap, 14) * 0.75
     if name.startswith('Combo'):  # cámara quieta: se ve si algo resbala
         aim = np.tile(np.array([0, 3.2, 2.9]), (n, 1))
         aim[:, 1] += np.clip(gap - 5, 0, 8) * 0.45

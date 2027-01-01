@@ -1,7 +1,7 @@
 -- lune run tests/film <carpeta> <Skin> [Arma]  : combo completo a 30 fps para tools/preview/film.js
 -- lune run tests/film <carpeta> <Skin> ULTI    : su ulti, con poses, cámara y pantalla
 --   RIG=R6 delante para verla en R6. LEJOS=10 pone al rival a 10 studs; LADO=1 mira de lado, con efectos.
---   Con un cuarto argumento CUERPO: de cerca, de lado y sin efectos, para revisar poses.
+--   Con un cuarto argumento LIMPIO: su cámara, sin efectos. CUERPO: de cerca, de lado y sin efectos, para revisar poses.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -11,6 +11,7 @@ local V3, CF = Env.roblox.Vector3, Env.roblox.CFrame
 local out, skinId, weaponId = process.args[1], process.args[2], process.args[3] or "Espada"
 local isUlt = weaponId == "ULTI"
 local bare = process.args[4] == "CUERPO" or process.args[5] == "CUERPO"
+local clean = process.args[4] == "LIMPIO" -- con su cámara pero sin efectos: solo cuerpos, arma y cadena
 local real = process.args[4] == "COMBO" -- partida de verdad: teclas, red de 80 ms, dash y bloqueo
 Env.rig = process.env.RIG or "R15"
 local me = Env.newPlayer("Yo", V3.new(0, 3, 0))
@@ -130,14 +131,14 @@ local function snap()
 	if grade and grade.Enabled then
 		shot.grade = { b = grade.Brightness, c = grade.Contrast, s = grade.Saturation, tint = rgb(grade.TintColor) }
 	end
-	if bare then
+	if bare or clean then
 		local arms = {}
 		for _, p in folder:GetChildren() do
 			if p.Name == "VFX_Arm" and p.CFrame.Position.Y < 5000 then table.insert(arms, { m = 0, ball = p.Shape.Name == "Ball", size = vec(p.Size), cf = comps(p.CFrame), color = rgb(p.Color), t = 0, mat = p.Material.Name }) end
 		end
 		shot.parts, shot.beams, shot.emits, shot.lights, shot.fills, shot.gui, shot.grade = arms, {}, {}, {}, {}, nil, nil
 		shot.sun = 1
-		if isUlt or real then -- sigue al atacante de lado
+		if bare and (isUlt or real) then -- sigue al atacante de lado
 			local at = me.Character:FindFirstChild(LIMBS[if Env.rig == "R6" then 1 else 2]).Position
 			local eye = V3.new(at.X + 8, math.max(at.Y + 1.5, 2), at.Z + 3)
 			local back = (eye - at - V3.new(0, 0, -1.5)).Unit
