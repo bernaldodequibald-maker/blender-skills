@@ -106,13 +106,13 @@ hitstop y el temblor de la víctima ya dentro, así que se ven igual en otro jue
 
 | Animación | Nombre | Dura | Qué pasa |
 |---|---|---|---|
-| `UL_Espada` | Campana Muda | 8,5 s | envaina, un solo cruce, se queda de espaldas y los cortes llegan con el clic; revés en el aire y caída clavada |
-| `UL_Hacha` | Patíbulo | 7,9 s | pisotón, dos hachazos, lo engancha y lo pone de rodillas, pausa con el hacha en alto y ejecución |
-| `UL_Daga` | Sombra Partida | 8,1 s | pasa bajo el puñetazo, corta la pierna, apuñala por detrás, tres cruces y caída desde arriba |
-| `UL_Lanza` | Estandarte | 8,9 s | tres estocadas, barrido, lo ensarta y lo levanta como una bandera, lo estampa y lo atraviesa |
-| `UL_Guantes` | Cuenta Atrás | 8,7 s | cuerpo, gancho, gancho, uppercut, mazazo en el aire y un directo cargadísimo |
-| `UL_Guadana` | Eclipse Encadenado | 12,2 s | **fase 1**, tres tajos; **fase 2**, las cadenas: latigazo, cruce, martillazo doble, lo atan, lo voltean por encima y va a la hoja |
-| `UL_Bate` | Luna Llena | 7,9 s | señala el cielo, dos golpes, lo manda arriba fuera de cuadro, espera y batazo |
+| `UL_Espada` | Campana Muda | 6,7 s | tres tajos de lado a lado, el tercero lo levanta; salta detrás, otro tajo en el aire y uno de arriba abajo que lo estrella |
+| `UL_Hacha` | Patíbulo | 7,3 s | tajo, revés, lo levanta, cae de rodillas, pausa con el hacha en alto y ejecución |
+| `UL_Daga` | Sombra Partida | 6,8 s | puñalada, tajo, revés, lo rodea corriendo, apuñala por la espalda, lo levanta y cae con la daga desde arriba |
+| `UL_Lanza` | Estandarte | 6,3 s | tres estocadas, barrido, lo levanta con el asta y estocada final cuando cae |
+| `UL_Guantes` | Cuenta Atrás | 8,4 s | cuerpo, gancho, gancho, uppercut, mazazo en el aire y un directo cargadísimo |
+| `UL_Guadana` | Eclipse Encadenado | 11,7 s | **fase 1**, tres tajos; **fase 2**, las cadenas: latigazo, cruce, martillazo doble, lo atan, lo voltean por encima y va a la hoja |
+| `UL_Bate` | Luna Llena | 6,8 s | tres golpes, el tercero lo manda arriba, espera y batazo cuando baja |
 
 `Ultis_R15.rbxm` y `Ultis_R6.rbxm` traen 14 `KeyframeSequence` (cada una con su `_Victima`) y el módulo `UltiAnim`:
 
@@ -225,6 +225,8 @@ Cada golpe sale de la postura del anterior, sin pasar por la guardia. Con `Motio
 **Ultis.** Mismo método: `Forms` tiene 14 golpes esculpidos (carga, impacto y seguimiento, con su espejo) y las posturas de paso y de víctima,
 escritas como posiciones de pies y manos que `Sculpt` convierte en ángulos. Cambiar una pose ahí la cambia en todas las ultis, en Roblox y en Blender.
 `lune run tests/latigo [R6|R15]` mide en cada golpe con peso cuánto giran el pecho y los miembros entre la carga y el impacto: si la figura va rígida, falla.
+
+`lune run tests/contacto [R6|R15] [id] [DETALLE]` pone al atacante y a la víctima juntos en las ultis de arma: cada golpe tiene que tocar, los cuerpos no se meten uno en otro y el arma no cruza a su dueño.
 
 **Nadie se rompe.** `Poser` corrige cada cuadro antes de aplicarlo: la mano no cruza el tronco ni se va a la espalda por dentro, el codo busca el sitio
 donde el hombro no se retuerce, y cuello, cintura y muñecas tienen tope. La exageración se queda. `lune run tests/anatomia [R6|R15]` lo comprueba cuadro a cuadro.

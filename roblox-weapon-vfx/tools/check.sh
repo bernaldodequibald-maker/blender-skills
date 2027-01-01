@@ -21,6 +21,7 @@ for rig in R6 R15; do for arma in Espada Hacha Daga Lanza Guantes Guadaña Bate;
 for rig in R6 R15; do lune run tests/fluid "$rig" >"$log/fluid.$rig" 2>&1 & pids+=($!); done
 for rig in R6 R15; do lune run tests/anatomia "$rig" >"$log/anatomia.$rig" 2>&1 & pids+=($!); done
 for rig in R6 R15; do lune run tests/latigo "$rig" >"$log/latigo.$rig" 2>&1 & pids+=($!); done
+for rig in R6 R15; do lune run tests/contacto "$rig" >"$log/contacto.$rig" 2>&1 & pids+=($!); done
 for rig in R6 R15; do for t in tiempos pies rotacion; do lune run tests/$t "$rig" >"$log/$t.$rig" 2>&1 & pids+=($!); done; done
 lune run tests/combo >"$log/combo" 2>&1 & pids+=($!)
 lune run tests/articulaciones >"$log/articulaciones" 2>&1 & pids+=($!)

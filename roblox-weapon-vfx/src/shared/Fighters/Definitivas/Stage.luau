@@ -17,39 +17,62 @@ function Stage.hold(m: any, t: number, to: number, spot: Vector3, base: Pose, to
 	Kit.act(m, to, spot, Kit.mix(base, toward or Kit.IDLE, if toward then 0.16 else 0.07), "Linear")
 end
 
+-- La diestra aparta la guadaña: asta casi de pie y por fuera, para que trabaje la otra mano.
+local SIDE: Pose = Sculpt.pose({
+	hip = 0, chest = 0, lean = 0, bow = 0, tilt = 0, at = Vector3.zero, L = Vector3.new(-0.6, 0, 0), R = Vector3.new(0.6, 0, 0),
+	hr = Vector3.new(2.1, -0.5, -0.35), hl = Vector3.new(-1.2, -1, 0), blade = Vector3.new(0.3, 0.9, -0.3),
+})
+function Stage.aside(pose: Pose): Pose
+	return Kit.with(pose, { RA = SIDE.RA, RE = SIDE.RE, RW = SIDE.RW, AB = SIDE.AB })
+end
+function Stage.held(move: Forms.Blow): Forms.Blow
+	return { load = Stage.aside(move.load), hit = Stage.aside(move.hit), follow = Stage.aside(move.follow) }
+end
+
 -- Atado: los brazos pegados al cuerpo.
 Stage.BOUND = Kit.with(Forms.Stances.FOLD, { RA = Vector3.new(-6, 0, 1), RE = Vector3.new(24, 0, 0), LA = Vector3.new(-6, 0, -1), LE = Vector3.new(24, 0, 0), WS = Vector3.new(-8, 0, 0), HD = Vector3.new(14, 0, 0) }) :: Pose
 
--- Por encima de la cabeza: del tirón abajo, de cara, a la descarga del otro lado.
-Stage.OVER = { load = Kit.mix(Forms.Blows.HAUL.hit, Forms.Blows.HAUL.load, 0.2), hit = Forms.Blows.CHOP.hit, follow = Forms.Blows.CHOP.follow } :: Forms.Blow
-
--- Estocada y pinchazo a dos manos. La muñeca gira mucho más despacio que el brazo, así que de la carga
--- al golpe el antebrazo apenas cambia de orientación: la punta mira al frente todo el camino.
 local V = Vector3.new
-local function thrust(load: { [string]: any }, hit: { [string]: any }): Forms.Blow
-	local base = { hip = 30, lean = -28, bow = -12, tilt = 9, at = V(-0.2, -1.2, -1.3), L = V(-0.7, 0, -2.5), R = V(0.9, 0.3, 1.35), toe = { 4, -18 }, hl = V(0, 0, 0), blade = V(0, 0.06, -1), grip = 1.1 }
-	local function shape(own: { [string]: any }): any
-		local all: { [string]: any } = table.clone(base :: any)
-		for key, value in own do
-			all[key] = value
-		end
-		return all
+
+-- Un golpe con el recorrido a la vista: la carga sale de ocho cuadros antes del contacto y el cuerpo entero
+-- acompaña. `to` es donde está el atacante al tocar; a partir de ahí frena, no sigue de largo.
+-- o: ready = llega a la carga; rest = se asienta; face, turn, spin; slide = cuánto se pasa de `to`.
+function Stage.blow(m: any, at: number, move: Forms.Blow, from: Vector3, to: Vector3, o: { [string]: any }?)
+	local extra: { [string]: any } = o or {}
+	local way = V(to.X - from.X, 0, to.Z - from.Z)
+	local dir = if way.Magnitude > 0.1 then way.Unit else Vector3.zero
+	local ready, go = extra.ready or at - 0.36, at - 0.13
+	local last = m.keys[#m.keys].t
+	if ready > last + 0.03 then
+		Kit.act(m, ready, from, Kit.mix(move.load, move.hit, 0.12), "InOut", { face = extra.face, turn = extra.turn, spin = extra.spin })
 	end
-	return {
-		load = Sculpt.pose(shape(load)),
-		hit = Sculpt.pose(shape(hit)),
-		follow = Sculpt.pose(shape({ hip = 40, chest = hit.chest, lean = -33, tilt = 12, at = V(-0.3, -1.25, -1.45), hr = hit.hr + V(-0.1, -0.05, -0.15) })),
-	}
+	Kit.act(m, go, from - dir * 0.15, move.load, "Linear", { face = extra.face, spin = extra.spin })
+	local mid = (move :: any).mid
+	if mid then
+		Kit.act(m, at - 0.05, from:Lerp(to, 0.4), mid, "In")
+	end
+	Kit.act(m, at + 0.015, to, move.hit, if mid then "Linear" else "In", { turn = extra.whip, spin = extra.snap })
+	local past = to + dir * (extra.slide or 0.3) + V(0, extra.sink or 0, 0)
+	Kit.act(m, at + 0.13, past, move.follow, "Out")
+	if extra.rest then
+		Kit.act(m, extra.rest, past, Kit.mix(move.follow, move.hit, 0.25), "InOut")
+	end
 end
-Stage.LUNGE = thrust(
-	{ hip = -26, chest = -14, lean = -16, bow = -6, tilt = -13, at = V(0.4, -1.15, 0.9), L = V(-0.6, 0, -1.1), R = V(0.95, 0, 1.25), toe = { -5, -72 }, hr = V(0.69, -0.19, -0.19), grip = 1.2 },
-	{ chest = 4.5, hr = V(-0.53, 0.09, -1.06) }
-)
--- Ya abierto: los pies no se mueven, trabajan la cintura y los brazos.
-Stage.JAB = thrust(
-	{ hip = 2, chest = -34, lean = -14, bow = -6, tilt = -4, at = V(-0.2, -1.15, -1.2), hr = V(0.17, -1.18, -0.26), grip = 1.2 },
-	{ chest = 21, hr = V(-0.83, 0.3, -1.27) }
-)
+
+-- Las mismas posturas, menos dobladas: piernas y espalda no llegan al tope.
+function Stage.calm(pose: Pose, k: number?): Pose
+	return Kit.mix(pose, Forms.Stances.STANCE, k or 0.3)
+end
+
+-- Contra el suelo: cae, rebota a `up` studs y se queda tendido. `spin`: vueltas que ya trae dadas.
+function Stage.crash(m: any, at: number, spot: Vector3, up: number, spin: number?)
+	local whole = spin or 0
+	local way = if spot.Z > -5 then 1 else -1 -- sigue hacia donde iba
+	Kit.act(m, at, spot, Forms.Stances.FLAT, "In", { spin = V(whole, 0, 0) })
+	Kit.act(m, at + 0.16, spot + V(0, up, 0.7 * way), Kit.mix(Forms.Stances.LIMP, Forms.Stances.FLAT, 0.5), "Out", { spin = V(whole + 30, 0, 0) })
+	Kit.act(m, at + 0.34, spot + V(0, 0, 1.3 * way), Forms.Stances.FLAT, "In", { spin = V(whole, 0, 0) })
+	Kit.act(m, at + 0.7, spot + V(0, 0, 1.5 * way), Forms.Stances.FLAT, "Out")
+end
 
 -- Dos claves casi a la vez: la punta espera la pausa del golpe en el mismo sitio y sale con él.
 function Stage.wait(list: { any }, t: number, spot: Vector3, out: number?, wrap: number?)
