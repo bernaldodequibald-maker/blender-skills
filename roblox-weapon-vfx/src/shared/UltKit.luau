@@ -329,6 +329,41 @@ function Kit.blow(m: Move, at: number, blow: Forms.Blow, from: Vector3, to: Vect
 	end
 end
 
+-- Carrera con arranque: se agacha y se echa atrás hasta `go`, sale empujando con el cuerpo casi
+-- tumbado y corre hasta `to`, que pisa en `at`. o: coil = cuándo llega abajo; face; back = cuánto
+-- retrocede al cargar; step = segundos por media zancada; forms = { apoyo, empuje, apoyo, empuje }.
+function Kit.sprint(m: Move, go: number, at: number, to: Vector3, o: { [string]: any }?)
+	local extra: { [string]: any } = o or {}
+	local from = m.spot
+	local flat = V(to.X - from.X, 0, to.Z - from.Z)
+	local dir = if flat.Magnitude > 0.1 then flat.Unit else -Vector3.zAxis
+	local face = extra.face or to + dir * 20
+	if extra.coil then
+		local low = from - dir * (extra.back or 0.4)
+		Kit.act(m, extra.coil, low, Kit.mix(Kit.F.COIL, Kit.F.PUSH, 0.12), "Out", { face = face })
+		Kit.act(m, go, low - dir * 0.15, Kit.F.COIL, "Linear", { face = face })
+		from = low
+	end
+	local forms = extra.forms or { Kit.F.STRIDE, Kit.F.DRIVE, Kit.F.STRIDE_L, Kit.F.DRIVE_L }
+	local push = math.min(0.07, (at - go) * 0.5)
+	local part = push / (at - go) * 0.7 -- el primer empujón cuesta: aún va frenado
+	Kit.act(m, go + push, from:Lerp(to, part), Kit.F.PUSH, "In", { face = face })
+	local count = math.max(math.floor((at - go - push) / (extra.step or 0.062) + 0.5), 1)
+	for i = 1, count do
+		local k = i / count
+		Kit.act(m, go + push + (at - go - push) * k, from:Lerp(to, part + (1 - part) * k), forms[(i - 1) % 4 + 1], "Linear", { face = face })
+	end
+end
+
+-- Brazos de una pose sobre las piernas y la inclinación de otra: golpear sin dejar de correr.
+function Kit.over(arms: Pose, legs: Pose): Pose
+	local out = table.clone(legs)
+	for _, channel in { "RA", "RE", "RW", "LA", "LE", "LW", "WS", "AB" } do
+		out[channel] = arms[channel]
+	end
+	return out
+end
+
 -- La víctima encaja: quieta hasta `at` y en tres cuadros ya está en el extremo de la reacción.
 function Kit.reel(m: Move, at: number, base: Pose, spot: Vector3, o: { [string]: any }?)
 	local last = m.keys[#m.keys]
@@ -354,7 +389,8 @@ function Kit.cross(m: Move, hops: { any }, each: (from: Vector3, to: Vector3, i:
 		local start, len = before, hop[1] - before
 		local face = to + (to - from)
 		if len > 0.2 then
-			Kit.act(m, start + len * 0.28, from:Lerp(to, 0.12), blow.load, "Out", { face = face })
+			-- En el suelo sale empujando; en el aire, con la carga entera.
+			Kit.act(m, start + len * 0.28, from:Lerp(to, 0.12), if from.Y < 0.5 then Kit.over(blow.load, if i % 2 == 0 then Kit.F.PUSH_L else Kit.F.PUSH) else blow.load, "Out", { face = face })
 		end
 		local slow = len > 0.1 -- por debajo no caben dos siluetas en el tramo
 		if slow then

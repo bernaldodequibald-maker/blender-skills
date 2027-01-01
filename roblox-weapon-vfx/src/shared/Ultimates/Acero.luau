@@ -4,6 +4,7 @@
 
 local Beats = require(script.Parent.Parent.Beats)
 local C = require(script.Parent.Parent.Curves)
+local Impact = require(script.Parent.Parent.Impact)
 local Kit = require(script.Parent.Parent.UltKit)
 local num, col, hex, range = C.num, C.col, C.hex, C.range
 local V = Vector3.new
@@ -51,7 +52,7 @@ Kit.act(foe, 5.96, FOE, F.FLAT, "Linear") -- vuelve a su sitio en el corte de c√
 Kit.act(foe, 6.18, FOE, F.KNEEL, "InOut")
 Kit.rest(foe, 6.4)
 
-return {
+return Impact.finish({
 	id = "Acero",
 	displayName = "Corte Serio",
 	dur = 6.4,
@@ -109,4 +110,8 @@ return {
 			{ kind = "Debris", floor = true, count = 26, speed = 40, up = 80, size = 3, dur = 3, ring = 8 },
 		}) },
 	},
-}
+}, {
+	palette = { light = WHITE, color = AIR, dark = BLACK, dust = STONE },
+	charge = { { 1.05, 2.3 } },
+	kicks = { 1, CUT - 0.1 },
+})

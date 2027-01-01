@@ -4,6 +4,7 @@
 
 local Beats = require(script.Parent.Parent.Beats)
 local C = require(script.Parent.Parent.Curves)
+local Impact = require(script.Parent.Parent.Impact)
 local Kit = require(script.Parent.Parent.UltKit)
 local num, col, hex, range = C.num, C.col, C.hex, C.range
 local V = Vector3.new
@@ -157,7 +158,7 @@ for i = 1, #PATH do
 end
 table.insert(hits, { at = DROP + 0.05, damage = 28 })
 
-return {
+return Impact.finish({
 	id = "Cristal",
 	displayName = "Rebote Prismático",
 	dur = 7.8,
@@ -181,4 +182,8 @@ return {
 		{ kind = "Void", at = DROP + 0.02, dur = 0.2, color = WHITE, dist = 2, attacker = hex("#0b3b66"), victim = hex("#0b3b66") },
 	},
 	beats = beats,
-}
+}, {
+	palette = { light = WHITE, color = ICE, dark = BLUE, dust = ICE },
+	charge = { { FIRST - 0.7, FIRST - 0.2 } },
+	kicks = { KICK - 0.1, FIRST - 0.2 },
+})

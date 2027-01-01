@@ -4,6 +4,7 @@
 
 local Beats = require(script.Parent.Parent.Beats)
 local C = require(script.Parent.Parent.Curves)
+local Impact = require(script.Parent.Parent.Impact)
 local Kit = require(script.Parent.Parent.UltKit)
 local num, col, hex, range = C.num, C.col, C.hex, C.range
 local V = Vector3.new
@@ -63,7 +64,7 @@ Kit.act(foe, 6.37, FOE, F.FLAT, "Linear")
 Kit.act(foe, 6.75, FOE, F.KNEEL, "InOut")
 Kit.rest(foe, 7.15)
 
-return {
+return Impact.finish({
 	id = "OroReal",
 	displayName = "Juicio Estoico",
 	dur = 7.2,
@@ -141,4 +142,9 @@ return {
 			Kit.lamp("ground", GOLD, { 26, 0 }, { 55, 55 }, 1.2),
 		}, Beats.shock(WHITE, hex("#b59a6a")), Beats.rubble(1.6), Beats.smoke(hex("#d9cbb0"), hex("#8a8078")), Beats.strokes(WHITE, GOLD, 6, 0.4)) },
 	},
-}
+}, {
+	palette = { light = WHITE, color = GOLD, dark = AMBER, dust = DEEP },
+	charge = { { 0.1, JUMP }, { 2.5, BOOM - 0.2 } },
+	kicks = { JUMP, BOOM - 0.1 },
+	frames = { LAND },
+})

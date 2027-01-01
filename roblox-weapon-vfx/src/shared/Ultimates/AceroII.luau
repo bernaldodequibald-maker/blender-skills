@@ -4,6 +4,7 @@
 
 local Beats = require(script.Parent.Parent.Beats)
 local C = require(script.Parent.Parent.Curves)
+local Impact = require(script.Parent.Parent.Impact)
 local Kit = require(script.Parent.Parent.UltKit)
 local col, hex = C.col, C.hex
 local V = Vector3.new
@@ -19,10 +20,9 @@ local beats: { any } = {}
 local F, B = Kit.F, Kit.B
 local FOE = V(0, 0, -6)
 Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
--- Dos zancadas, se mete debajo y la lanza al cielo con todo el cuerpo.
-Kit.act(me, 0.12, V(0, 0, -1), F.SPRINT, "Out")
-Kit.act(me, 0.22, V(0, 0, -2), F.SPRINT2, "Linear")
-Kit.act(me, 0.36, V(0, 0, -2.9), Kit.mix(B.UPPER.load, B.UPPER.hit, 0.1), "Out")
+-- Se agacha, sale empujando, se mete debajo y la lanza al cielo con todo el cuerpo.
+Kit.sprint(me, 0.18, 0.33, V(0, 0, -2.5), { coil = 0.13 })
+Kit.act(me, 0.41, V(0, 0, -2.9), Kit.mix(B.UPPER.load, B.UPPER.hit, 0.1), "Out")
 Kit.act(me, UP - 0.08, V(0, 0, -3), B.UPPER.load, "Linear")
 Kit.act(me, UP + 0.015, V(0, 0, -3.4), B.UPPER.hit, "In")
 Kit.act(me, UP + 0.1, V(0, 0, -3.5), B.UPPER.follow, "Out")
@@ -122,7 +122,7 @@ for _, beat in {
 	table.insert(beats, beat)
 end
 
-return {
+return Impact.finish({
 	id = "AceroII",
 	displayName = "Cortes Infinitos",
 	dur = 7.8,
@@ -149,4 +149,9 @@ return {
 		{ kind = "Void", at = LAND, dur = 0.14, color = WHITE, dist = 2, attacker = hex("#000000"), victim = hex("#000000") },
 	},
 	beats = beats,
-}
+}, {
+	palette = { light = WHITE, color = AIR, dark = STONE, dust = STONE },
+	charge = { { 1.3, JUMP } },
+	kicks = { 0.18, JUMP },
+	runs = { { 0.2, 0.45 } },
+})

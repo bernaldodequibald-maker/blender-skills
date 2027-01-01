@@ -1,8 +1,9 @@
-// node tools/preview/film.js <film.json> <salida.mp4> [hoja.png]   (playwright, three y ffmpeg)
+// [DAY=1] node tools/preview/film.js <film.json> <salida.mp4> [hoja.png]   (playwright, three y ffmpeg)
 const http=require('http'),fs=require('fs'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
 const [,,src,out,sheet]=process.argv,root=path.join(__dirname,'../..'),three=process.env.THREE_DIR;
 const data=JSON.parse(fs.readFileSync(src)); for(const f of data.frames)for(const k of ['parts','beams','emits','fills','lights'])if(!Array.isArray(f[k]))f[k]=[];
 data.tex=fs.readdirSync(path.join(root,'assets/textures')).filter(f=>f.endsWith('.png')).map(f=>f.slice(0,-4));
+data.day=!!process.env.DAY;
 const body=JSON.stringify(data);
 http.createServer((q,r)=>{const u=q.url;if(u==='/film.json')return r.end(body);
   const f=u==='/'?path.join(__dirname,'film.html'):u.startsWith('/three/')?path.join(three,u.slice(7)):u.startsWith('/jsm/')?path.join(three,'../examples/jsm',u.slice(5)):u.startsWith('/tex/')?path.join(root,'assets/textures',u.slice(5)):null;

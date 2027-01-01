@@ -4,6 +4,7 @@
 
 local Beats = require(script.Parent.Parent.Beats)
 local C = require(script.Parent.Parent.Curves)
+local Impact = require(script.Parent.Parent.Impact)
 local Kit = require(script.Parent.Parent.UltKit)
 local num, col, hex, range = C.num, C.col, C.hex, C.range
 local V = Vector3.new
@@ -18,12 +19,12 @@ local beats: { any } = {}
 local F, B = Kit.F, Kit.B
 
 Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
-Kit.act(me, 0.26, V(0, 0, 1.6), Kit.mix(B.IAI.load, B.IAI.hit, 0.1), "Out")
-Kit.act(me, GO, V(0, 0, 2.1), B.IAI.load, "Linear")
+Kit.act(me, 0.26, V(0, 0, 1.6), Kit.over(B.IAI.load, Kit.mix(F.COIL_L, F.PUSH_L, 0.15)), "Out")
+Kit.act(me, GO, V(0, 0, 2.1), Kit.over(B.IAI.load, F.COIL_L), "Linear")
 Kit.act(foe, 0, FOE, Kit.IDLE)
 Kit.act(foe, 0.4, FOE, F.GUARD, "Out")
 -- Pasa por debajo, casi tumbado: el tajo sale al cruzarla y el cuerpo sigue de largo.
-Kit.act(me, GO + 0.08, V(1.6, 0, -2.6), F.SPRINT, "In")
+Kit.act(me, GO + 0.08, V(1.6, 0, -2.6), Kit.over(B.IAI.load, F.PUSH_L), "In")
 Kit.act(me, GO + 0.17, V(2, 0, -8), B.IAI.hit, "Linear")
 Kit.act(me, GO + 0.26, V(0.8, 0, -13), Kit.mix(B.IAI.hit, B.IAI.follow, 0.7), "Linear")
 Kit.act(me, SWIRL + 0.06, V(0, 0, -16), B.IAI.follow, "Out", { face = V(0, 0, -40) })
@@ -133,7 +134,7 @@ for _, beat in {
 	table.insert(beats, beat)
 end
 
-return {
+return Impact.finish({
 	id = "EscarchaII",
 	displayName = "Corte Relámpago",
 	dur = 6.8,
@@ -162,4 +163,9 @@ return {
 		{ kind = "Fill", at = SNAP, dur = 0.25, color = FROST, trans = { 0.1, 1 } },
 	},
 	beats = beats,
-}
+}, {
+	palette = { light = WHITE, color = TEAL, dark = DEEP, dust = FROST },
+	charge = { { 0.1, GO } },
+	kicks = { GO + 0.02, LEAP },
+	runs = { { GO + 0.06, SWIRL } },
+})

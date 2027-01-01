@@ -4,6 +4,7 @@
 
 local Beats = require(script.Parent.Parent.Beats)
 local C = require(script.Parent.Parent.Curves)
+local Impact = require(script.Parent.Parent.Impact)
 local Kit = require(script.Parent.Parent.UltKit)
 local num, col, hex, range = C.num, C.col, C.hex, C.range
 local V = Vector3.new
@@ -84,7 +85,7 @@ Kit.act(foe, 8.35, V(0, 0, -10), F.FLAT, "Linear")
 Kit.act(foe, 8.68, V(0, 0, -8), F.KNEEL, "InOut")
 Kit.rest(foe, 8.98)
 
-return {
+return Impact.finish({
 	id = "Escarcha",
 	displayName = "Tornado Terrible",
 	dur = 9,
@@ -161,4 +162,9 @@ return {
 			{ kind = "Sound", sound = "SFX_Hit_Heavy", pitch = 0.5, volume = 1 },
 		}, Beats.shock(WHITE, FROST), Beats.burst(WHITE, AURA, 32), Beats.rubble(1.2), Beats.smoke(hex("#eefaff"), hex("#9fcbd8"))) },
 	},
-}
+}, {
+	palette = { light = WHITE, color = AURA, dark = DEEP, dust = FROST },
+	charge = { { 0.12, 0.45 }, { 1.45, NIGHT } },
+	kicks = { GRAB - 0.1 },
+	frames = { GRAB + 0.02 },
+})

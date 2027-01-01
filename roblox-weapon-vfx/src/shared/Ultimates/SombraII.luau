@@ -4,6 +4,7 @@
 
 local Beats = require(script.Parent.Parent.Beats)
 local C = require(script.Parent.Parent.Curves)
+local Impact = require(script.Parent.Parent.Impact)
 local Kit = require(script.Parent.Parent.UltKit)
 local num, col, hex, range = C.num, C.col, C.hex, C.range
 local V = Vector3.new
@@ -30,9 +31,9 @@ local F, B = Kit.F, Kit.B
 local FOE = V(0, 0, -6)
 Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
 -- Se escurre a un lado y aparece detrás.
-Kit.act(me, 0.22, V(0, 0, 0), Kit.with(F.SPRINT, { HD = V(40, 0, 24) }), "Out")
-Kit.act(me, 0.4, V(8, 0, -6), F.SPRINT2, "In", { face = V(20, 0, -7) })
-Kit.act(me, 0.52, V(3, 0, -12.6), F.SPRINT, "Linear", { face = V(-8, 0, -13) })
+Kit.sprint(me, 0.24, 0.42, V(8, 0, -6), { coil = 0.17, face = V(14, 0, -11) })
+Kit.act(me, 0.47, V(7.4, 0, -9.4), F.PUSH_L, "Linear", { face = V(-4, 0, -14) })
+Kit.act(me, 0.54, V(3, 0, -12.6), F.STRIDE, "Linear", { face = V(-8, 0, -13) })
 Kit.act(me, RIP - 0.08, V(0.4, 0, -10.4), B.SWEEP.load, "Out", { face = FOE })
 Kit.act(me, RIP + 0.015, V(0, 0, -8.2), B.SWEEP.hit, "In")
 Kit.act(me, RIP + 0.09, V(0, 0, -8.2), B.SWEEP.follow, "Out")
@@ -125,7 +126,7 @@ for _, beat in {
 	table.insert(beats, beat)
 end
 
-return {
+return Impact.finish({
 	id = "SombraII",
 	displayName = "Caída del Dios",
 	dur = 8.2,
@@ -155,4 +156,10 @@ return {
 		{ kind = "Dim", at = FALL + 0.1, dur = 1.8, amount = { 0.6, 0.4, 0.25, 0 } },
 	},
 	beats = beats,
-}
+}, {
+	palette = { light = WHITE, color = RED, dark = INK, dust = INK },
+	charge = { { 1, LEAP } },
+	kicks = { 0.24, LEAP },
+	runs = { { 0.28, 0.58 } },
+	frames = { RIP + 0.02 },
+})

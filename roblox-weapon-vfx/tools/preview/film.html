@@ -60,7 +60,8 @@ window.shot=i=>{
  const camP=new T.Vector3().setFromMatrixPosition(cam.matrix),camQ=new T.Quaternion().setFromRotationMatrix(cam.matrix);
  for(const [who,g] of [[0,me],[1,foe]]){const f=(s.fills||[]).find?.(f=>f.who===who);g.children[2].children[0].visible=!f;for(const m of g.children){m.material.color.set(m.userData.c);m.material.emissive.setRGB(0,0,0);if(f){m.material.color.setRGB(0,0,0);m.material.emissive.setRGB(...f.fill)}m.material.depthTest=!f;m.material.transparent=!!f;m.renderOrder=f?999:0}}
  // AlwaysOnTop del Highlight; luces y penumbra del mapa.
- hemi.intensity=1.7*s.sun;sun.intensity=1.9*s.sun;sc.background.setHex(0x1b1e2a);
+ if(data.day){const k=Math.min(s.sun,1);hemi.intensity=2.3*s.sun;sun.intensity=2.2*s.sun;sc.background.setRGB(.28,.55,.86).multiplyScalar(.12+.88*k);sc.fog.color.setRGB(.45,.66,.88).multiplyScalar(.12+.88*k);sc.fog.near=90;sc.fog.far=260}
+ else{hemi.intensity=1.7*s.sun;sun.intensity=1.9*s.sun;sc.background.setHex(0x1b1e2a);}
  lamps.forEach((l,k)=>{const q=(s.lights||[])[k];l.intensity=q?q[2]*7:0;if(q){l.position.set(...q[0]);l.color.setRGB(...q[1]);l.distance=q[3]*1.6}});
  // Brazo y hoja apuntan a donde está el filo.
  [me,foe].forEach((g,w)=>s.rigs[w].forEach((c,k)=>{const m=g.children[k],e=cf(c);m.quaternion.setFromRotationMatrix(e);m.position.setFromMatrixPosition(e)}));

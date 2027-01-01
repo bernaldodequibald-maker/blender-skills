@@ -4,6 +4,7 @@
 
 local Beats = require(script.Parent.Parent.Beats)
 local C = require(script.Parent.Parent.Curves)
+local Impact = require(script.Parent.Parent.Impact)
 local Kit = require(script.Parent.Parent.UltKit)
 local num, col, hex, range = C.num, C.col, C.hex, C.range
 local V = Vector3.new
@@ -35,8 +36,8 @@ local beats = {} :: { any }
 local F, B = Kit.F, Kit.B
 
 Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
-Kit.act(me, 0.24, V(0, 0, 0.8), Kit.mix(F.SPRINT, F.STANCE, 0.15), "Out")
-Kit.act(me, GO, V(0, 0, 1.3), Kit.mix(F.SPRINT, F.SQUAT, 0.45), "Linear")
+Kit.act(me, 0.28, V(0, 0, 0.8), Kit.mix(F.COIL, F.PUSH, 0.14), "Out")
+Kit.act(me, GO, V(0, 0, 1.3), F.COIL, "Linear")
 Kit.act(foe, 0, FOE, Kit.IDLE)
 Kit.act(foe, 0.45, FOE, F.GUARD, "Out")
 
@@ -151,7 +152,7 @@ for _, beat in {
 	table.insert(beats, beat)
 end
 
-return {
+return Impact.finish({
 	id = "OroRealII",
 	displayName = "Patada Relámpago",
 	dur = 7.5,
@@ -180,4 +181,10 @@ return {
 		{ kind = "Lines", at = LAST + 0.01, dur = 0.35, color = WHITE, trans = { 0, 1 } },
 	},
 	beats = beats,
-}
+}, {
+	palette = { light = WHITE, color = GOLD, dark = AMBER, dust = DEEP },
+	charge = { { 0.1, GO } },
+	kicks = { GO, AGAIN },
+	runs = { { GO + 0.05, KICK - 0.1 } },
+	frames = { KICK + 0.02 },
+})

@@ -55,6 +55,57 @@ local function reach(parent: CFrame, a: Vector3, b: Vector3, d: Vector3, back: V
 	return parent:Inverse() * basis(d, back) * basis(a + flex:VectorToWorldSpace(b), Vector3.zAxis):Inverse(), flex
 end
 
+-- ANATOMÍA --------------------------------------------------------------------------------
+-- Las usa también Poser en cada cuadro: entre dos poses buenas el brazo pasaba por dentro del
+-- cuerpo o doblaba el codo hacia donde no se puede.
+
+-- Dónde puede estar una mano. `hand`: desde el centro de los hombros, en los ejes del pecho (Z+ es
+-- la espalda). Delante cruza lo que quiera; a la altura del tronco y por detrás, siempre por su lado.
+function Sculpt.within(hand: Vector3, out: number): Vector3
+	local x, y, z = hand.X * out, hand.Y, hand.Z
+	local behind = math.clamp((z + 1.05) / 0.65, 0, 1)
+	local level = 1 - math.clamp((y - 0.5) / 0.7, 0, 1) -- por encima de la cabeza ya no estorba nada
+	local least = -1.35 + behind * (if level > 0 then 1.75 + 0.85 * level else 1.75)
+	x = math.max(x, least)
+	local far = V(x - 1, y, z)
+	-- Colgando, el brazo se va bastante atrás; a la altura del hombro casi nada: lo que sobra sale de lado.
+	local top = far.Magnitude * (0.72 - 0.47 * math.clamp((y + 0.9) / 0.9, 0, 1))
+	if z > top then
+		far = V(far.X + (z - top) * 0.8, y, top)
+	end
+	local long = 1.4 * math.clamp((far.Z - 0.1) / 0.45, 0, 1) -- detrás, el brazo va estirado
+	if far.Magnitude < long then
+		far = (far + V(0.05, -0.05, 0)).Unit * long
+	end
+	return V((far.X + 1) * out, far.Y, far.Z)
+end
+
+-- Hacia dónde mira el codo con el brazo apuntando a `d` (ejes del pecho): atrás si cuelga, abajo
+-- si va al frente, adelante si está en alto, y siempre algo hacia fuera.
+function Sculpt.elbow(d: Vector3, out: number): Vector3
+	local way = d.Unit
+	local pole = V(0.4 * out, 0, 1).Unit
+	local axis = (-Vector3.yAxis):Cross(way)
+	local swung = if axis.Magnitude > 1e-3 then CFrame.fromAxisAngle(axis.Unit, math.acos(math.clamp(-way.Y, -1, 1))):VectorToWorldSpace(pole) else pole
+	local high = math.clamp((way.Y - 0.6) / 0.35, 0, 1)
+	return swung:Lerp(V(0.7 * out, 0, -0.7), high * high * (3 - 2 * high))
+end
+
+-- Cuánto le cuesta al hombro un brazo así (en los ejes del pecho): 0 es cómodo, más de 1 duele.
+-- Mira que no se vaya a la espalda, que no cruce por detrás y que no se retuerza sobre sí mismo.
+function Sculpt.strain(arm: CFrame, out: number): number
+	local way = -arm.UpVector
+	local x, y, z = way.X * out, way.Y, way.Z
+	local back = math.max(z - (if y > 0 then 0.72 - 0.5 * math.min(y * 1.5, 1) else 0.72), 0)
+	local cross = math.max(-0.7 + 0.8 * math.clamp((z + 0.7) / 0.6, 0, 1) - x, 0)
+	local axis = (-Vector3.yAxis):Cross(way)
+	local swing = if axis.Magnitude > 1e-3 then CFrame.fromAxisAngle(axis.Unit, math.acos(math.clamp(-y, -1, 1))) else CFrame.new()
+	local look = swing:VectorToObjectSpace(arm.LookVector)
+	local twist = math.atan2(-look.X, -look.Z) / DEG * out -- + hacia la barriga, - hacia fuera
+	local over = math.max(twist - 85, -70 - twist, 0)
+	return back * back * 260 + cross * cross * 60 + ((twist - 15) / 120) ^ 2 + (over / 25) ^ 2
+end
+
 local THIGH, SHIN, SOLE = V(0, -0.82, 0), V(0, -0.93, 0), 0.25
 local UPPER, FORE = V(0.5, -0.72, 0), V(0, -0.88, 0)
 
@@ -64,7 +115,7 @@ function Sculpt.pose(s: Shape): Pose
 	local chest = turn(s.lean + s.bow, s.hip + s.chest, -s.tilt * 0.4)
 	p.WS = angles(hips:Inverse() * chest)
 	local look = s.look or Vector3.zero
-	p.HD = angles(limit(chest:Inverse() * turn(look.X, look.Y, look.Z), 78))
+	p.HD = angles(limit(chest:Inverse() * turn(look.X, look.Y, look.Z), 64))
 	for i, side in { "L", "R" } do
 		local out = if side == "R" then 1 else -1
 		-- Pierna
@@ -81,9 +132,9 @@ function Sculpt.pose(s: Shape): Pose
 		p[side .. "F"] = angles(limit((hips * thigh * shin):Inverse() * flat, 60))
 		-- Brazo
 		local hand = if side == "R" then s.hr else s.hl
-		local from = hand - chest:VectorToWorldSpace(V(out, 0, 0))
-		local low = chest:VectorToWorldSpace(V(0.55 * out, -0.8, 0.5)) -- codo abajo, atrás y algo abierto
-		local arm, fore = reach(chest, V(UPPER.X * out, UPPER.Y, 0), FORE, from, low, 1)
+		local inside = Sculpt.within(chest:VectorToObjectSpace(hand), out) - V(out, 0, 0)
+		local low = chest:VectorToWorldSpace(Sculpt.elbow(inside, out))
+		local arm, fore = reach(chest, V(UPPER.X * out, UPPER.Y, 0), FORE, chest:VectorToWorldSpace(inside), low, 1)
 		p[side .. "A"], p[side .. "E"] = angles(arm), angles(fore)
 		if side == "R" then
 			if s.blade then

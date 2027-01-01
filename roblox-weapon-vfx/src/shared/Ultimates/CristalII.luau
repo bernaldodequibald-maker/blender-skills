@@ -4,6 +4,7 @@
 
 local Beats = require(script.Parent.Parent.Beats)
 local C = require(script.Parent.Parent.Curves)
+local Impact = require(script.Parent.Parent.Impact)
 local Kit = require(script.Parent.Parent.UltKit)
 local num, col, hex, range = C.num, C.col, C.hex, C.range
 local V = Vector3.new
@@ -22,7 +23,7 @@ Kit.act(me, 0, V(0, 0, 0), Kit.IDLE)
 Kit.act(me, 0.34, V(0, 0, 0), F.HOLD, "Out")
 Kit.act(me, UP - 0.12, V(0, 0, 0), Kit.with(F.SQUAT, { HD = V(60, 0, 0) }), "InOut")
 Kit.act(me, UP + 0.05, V(0, 3, 1), F.LAUNCH, "In")
-Kit.act(me, RUN, V(0, LIFT, 30), F.RUN, "Linear")
+Kit.act(me, RUN, V(0, LIFT, 30), Kit.mix(F.COIL, F.PUSH, 0.15), "Linear")
 Kit.act(foe, 0, FOE, Kit.IDLE)
 Kit.act(foe, 0.5, FOE, F.GUARD, "Out")
 Kit.act(foe, UP, FOE, Kit.mix(F.GUARD, F.FOLD, 0.2), "Linear")
@@ -30,9 +31,9 @@ Kit.act(foe, RUN, V(0, LIFT, -34), F.LIMP, "In")
 Kit.act(foe, 2.1, V(0, LIFT + 1.4, -34), Kit.mix(F.LIMP, F.THROWN, 0.35), "InOut", { spin = V(-14, 0, 8) })
 Kit.act(foe, HIT, V(0, LIFT + 2, -34), F.LIMP, "InOut", { spin = V(-6, 0, 0) })
 -- Carrera de 50 studs con zancada de verdad: la pose es el contacto de cada paso.
-for i = 1, 11 do
-	Kit.act(me, RUN + 0.115 * i, V(0, LIFT + 0.35 * (i % 2), 30 - 3.9 * i), if i % 2 == 0 then F.RUN else F.RUN_L, "Linear")
-end
+-- Aterriza agachado, sale empujando y cada paso es un apoyo y un empuje.
+Kit.act(me, RUN + 0.1, V(0, LIFT - 0.2, 30.3), F.COIL, "Out")
+Kit.sprint(me, RUN + 0.1, HOP - 0.13, V(0, LIFT, -12.9), { step = 0.062 })
 Kit.act(me, HOP, V(0, LIFT - 0.4, -14.5), F.SQUAT, "Out")
 Kit.act(me, HOP + 0.3, V(0, LIFT + 9, -24), F.TUCK, "Out", { spin = V(-230, 0, 0) })
 Kit.act(me, HIT - 0.1, V(0, LIFT + 7, -28.5), B.PUNCH.load, "InOut", { spin = V(-360, 0, 0) })
@@ -147,7 +148,7 @@ for _, beat in {
 	table.insert(beats, beat)
 end
 
-return {
+return Impact.finish({
 	id = "CristalII",
 	displayName = "Galaxia Fracturada",
 	dur = 8.5,
@@ -180,4 +181,10 @@ return {
 		{ kind = "Fill", at = OUT - 0.12, dur = 0.3, color = WHITE, trans = { 1, 0, 1 } },
 	},
 	beats = beats,
-}
+}, {
+	palette = { light = WHITE, color = ICE, dark = VIOLET, dust = ICE },
+	charge = { { 0.3, UP } },
+	kicks = { UP, RUN + 0.1, HOP },
+	runs = { { RUN + 0.14, HOP - 0.1 } },
+	frames = { HIT + 0.02 },
+})

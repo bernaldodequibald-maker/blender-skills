@@ -14,7 +14,7 @@ local V = Vector3.new
 local Blows: { [string]: { load: Shape, hit: Shape, follow: Shape } } = {
 	-- ARMA ---------------------------------------------------------------------------------
 	CLEAVE = { -- tajo horizontal de lado a lado, con el arma escondida detrás de la espalda
-		load = { hip = -52, chest = -46, lean = -14, bow = -14, tilt = -14, at = V(0.45, -0.95, 0.75), L = V(-0.7, 0, -1.25), R = V(0.95, 0, 1.15), toe = { -10, -62 }, hr = V(0.7, -0.35, 1.55), hl = V(0.55, -0.1, -1.35), blade = V(-0.75, 0.25, 0.6), look = V(0, 8, 0) },
+		load = { hip = -50, chest = -44, lean = -26, bow = -16, tilt = -14, at = V(0.45, -0.95, 0.75), L = V(-0.7, 0, -1.25), R = V(0.95, 0, 1.15), toe = { -10, -62 }, hr = V(0.7, -0.35, 1.55), hl = V(0.55, -0.1, -1.35), blade = V(-0.75, 0.25, 0.6), look = V(0, 8, 0) },
 		hit = { hip = 22, chest = 20, lean = -22, bow = -16, tilt = 8, at = V(-0.2, -1.05, -1.05), L = V(-0.8, 0, -2.3), R = V(0.95, 0.3, 1.15), toe = { 6, -20 }, hr = V(0.5, -0.35, -1.95), hl = V(-1.7, 0.1, 0.55), blade = V(0.25, 0, -1) },
 		follow = { hip = 54, chest = 50, lean = -24, bow = -14, tilt = 15, at = V(-0.45, -1.15, -1.2), L = V(-0.8, 0, -2.3), R = V(0.95, 0.42, 1), toe = { 14, 8 }, hr = V(-1.75, 0.15, -0.35), hl = V(-0.75, 0.2, 1.75), blade = V(-0.6, 0.35, 0.75) },
 	},
@@ -41,12 +41,12 @@ local Blows: { [string]: { load: Shape, hit: Shape, follow: Shape } } = {
 
 	-- PUÑO ---------------------------------------------------------------------------------
 	PUNCH = { -- directo: el hombro derecho viaja de detrás de la espalda a delante de la cara
-		load = { hip = -42, chest = -46, lean = 4, bow = 0, tilt = -12, at = V(0.4, -0.8, 0.75), L = V(-0.45, 0.3, -0.75), R = V(0.9, 0, 1.1), toe = { 0, -60 }, hr = V(0.75, -0.25, 1.45), hl = V(0.1, 0.1, -1.7) },
+		load = { hip = -42, chest = -44, lean = -24, bow = -10, tilt = -12, at = V(0.4, -1.15, 0.75), L = V(-0.55, 0, -0.95), R = V(0.9, 0, 1.1), toe = { 0, -60 }, hr = V(0.75, -0.25, 1.45), hl = V(0.1, 0.1, -1.7) },
 		hit = { hip = 34, chest = 38, lean = -20, bow = -14, tilt = 9, at = V(-0.2, -0.95, -1.15), L = V(-0.7, 0, -2.25), R = V(0.85, 0.3, 1.2), toe = { 4, -15 }, hr = V(0.05, 0.1, -2.6), hl = V(-1, -0.65, 1) },
 		follow = { hip = 48, chest = 52, lean = -26, bow = -18, tilt = 14, at = V(-0.35, -1.1, -1.35), L = V(-0.7, 0, -2.25), R = V(0.85, 0.45, 1.1), toe = { 10, 5 }, hr = V(-0.6, -0.15, -2.4), hl = V(-0.6, -0.45, 1.6) },
 	},
 	PALM = { -- palma: carga más baja y ancha, brazo entero detrás
-		load = { hip = -50, chest = -50, lean = -10, bow = -8, tilt = -16, at = V(0.5, -1.15, 0.75), L = V(-0.75, 0, -1.2), R = V(1, 0, 1.15), toe = { -8, -65 }, hr = V(0.95, -0.8, 1.4), hl = V(0.4, 0.15, -1.55), palm = 40 },
+		load = { hip = -48, chest = -46, lean = -28, bow = -12, tilt = -16, at = V(0.5, -1.15, 0.75), L = V(-0.75, 0, -1.2), R = V(1, 0, 1.15), toe = { -8, -65 }, hr = V(0.95, -0.8, 1.4), hl = V(0.4, 0.15, -1.55), palm = 40 },
 		hit = { hip = 34, chest = 38, lean = -22, bow = -12, tilt = 8, at = V(-0.2, -1.1, -1.2), L = V(-0.8, 0, -2.45), R = V(0.95, 0, 1.3), toe = { 4, -40 }, hr = V(0.05, 0.1, -2.6), hl = V(-1.55, -0.35, 0.95), palm = 72 },
 		follow = { hip = 46, chest = 46, lean = -28, bow = -14, tilt = 12, at = V(-0.3, -1.2, -1.4), L = V(-0.8, 0, -2.45), R = V(0.95, 0.35, 1.2), toe = { 8, -20 }, hr = V(-0.25, 0.05, -2.6), hl = V(-1.2, -0.1, 1.55), palm = 78 },
 	},
@@ -72,7 +72,7 @@ local Blows: { [string]: { load: Shape, hit: Shape, follow: Shape } } = {
 	},
 
 	GRAB = { -- la zurda sale a por el cuello y luego lo levanta en vilo
-		load = { hip = 44, chest = 42, lean = -4, bow = -6, tilt = 12, at = V(-0.4, -0.9, 0.6), L = V(-0.9, 0, 1.1), R = V(0.5, 0.25, -0.75), toe = { 58, 0 }, hr = V(-0.1, 0.05, -1.6), hl = V(-0.9, -0.2, 1.4) },
+		load = { hip = 42, chest = 38, lean = -34, bow = -10, tilt = 12, at = V(-0.4, -1.25, 0.6), L = V(-0.9, 0, 1.2), R = V(0.55, 0, -0.9), toe = { 58, 0 }, hr = V(-0.1, 0.05, -1.6), hl = V(-0.9, -0.2, 1.4) },
 		hit = { hip = -30, chest = -34, lean = -24, bow = -10, tilt = -8, at = V(0.2, -0.95, -1.1), L = V(-0.85, 0.3, 1.2), R = V(0.7, 0, -2.2), toe = { 15, -4 }, hr = V(1.25, -0.6, 0.95), hl = V(-0.05, 0.3, -2.55), look = V(4, 0, 0) },
 		follow = { hip = -18, chest = -26, lean = 10, bow = 14, tilt = -10, at = V(0.15, -0.25, -0.2), L = V(-0.8, 0, 0.75), R = V(0.8, 0, -0.95), toe = { 40, -6 }, hr = V(1.55, -0.85, 0.75), hl = V(-0.25, 1.35, -1.85), look = V(28, 4, 0) },
 	},
@@ -108,11 +108,19 @@ local Stances: { [string]: Shape } = {
 	STOMP = { hip = -20, chest = -24, lean = -20, bow = -10, tilt = -10, at = V(0.1, -1.1, 0), L = V(-1.15, 0, -0.9), R = V(1.15, 0, 0.7), toe = { 20, -44 }, hr = V(1.65, -0.85, 1), hl = V(-0.6, -0.1, -1.6), blade = V(0.5, -0.2, 0.85), look = V(6, 0, 0) },
 	-- De cuclillas, brazos atrás del todo: antes de saltar.
 	SQUAT = { hip = 0, chest = 0, lean = -44, bow = -26, tilt = 0, at = V(0, -1.35, 0.35), L = V(-0.7, 0, -0.15), R = V(0.7, 0, 0.15), toe = { 12, -12 }, hr = V(1.25, -0.4, 1.35), hl = V(-1.25, -0.4, 1.35), look = V(24, 0, 0) },
-	SPRINT = { hip = -20, chest = -14, lean = -46, bow = -8, tilt = -6, at = V(0.1, -1.2, 0.1), L = V(-0.5, 0, -1), R = V(0.6, 0.25, 1.55), toe = { 0, -8 }, hr = V(1.15, -0.5, 1.4), hl = V(-0.6, -1.05, -1.15), look = V(12, 0, 0) },
-	SPRINT2 = { hip = 18, chest = -30, lean = -46, bow = -8, tilt = 6, at = V(-0.1, -1.2, 0.1), L = V(-0.6, 0.25, 1.55), R = V(0.5, 0, -1), toe = { 8, 0 }, hr = V(1.25, -0.4, 1.3), hl = V(-0.35, -0.9, -1.35), look = V(12, 0, 0) },
-	RUN = { hip = -24, chest = 44, lean = -30, bow = -12, tilt = -6, at = V(0.1, -0.7, 0), L = V(-0.4, 0.55, 1.65), R = V(0.45, 0.3, -1.5), hr = V(0.95, -0.75, 1.15), hl = V(-0.35, -0.2, -1.5), look = V(4, 0, 0) },
-	SHOVE = { hip = 16, chest = 24, lean = -36, bow = -12, tilt = 5, at = V(-0.1, -1.05, 0), L = V(-0.5, 0, -1.25), R = V(0.6, 0.3, 1.6), hr = V(0.1, 0.35, -2.5), hl = V(-1.3, -0.5, 1.1), palm = 70 },
-	SHOVE2 = { hip = -6, chest = 40, lean = -36, bow = -12, tilt = -3, at = V(0.1, -1.05, 0), L = V(-0.6, 0.3, 1.6), R = V(0.5, 0, -1.25), hr = V(0.1, 0.35, -2.5), hl = V(-1.05, -0.35, 1.35), palm = 70 },
+	-- CARRERA: primero se encoge (COIL), luego empuja con la pierna de atrás estirada y la rodilla
+	-- contraria al pecho (PUSH), y solo entonces corre: apoyo (STRIDE) y empuje (DRIVE), con el cuerpo
+	-- siempre cayendo hacia delante. Frena echándose atrás (BRAKE).
+	COIL = { hip = -26, chest = -24, lean = -44, bow = -18, tilt = -6, at = V(0.1, -1.35, 0.7), L = V(-0.55, 0, -0.6), R = V(0.6, 0.3, 1.75), toe = { 0, -8 }, hr = V(1.15, 0.15, 1.15), hl = V(-0.45, -1.75, -1.1), blade = V(0.45, 0.35, 0.85), look = V(4, 0, 0) },
+	PUSH = { hip = 22, chest = -4, lean = -62, bow = 4, tilt = 5, at = V(-0.05, -0.85, -0.75), L = V(-0.45, 1.05, -1.25), R = V(0.5, 0.15, 1.5), hr = V(1.05, -0.75, 1.2), hl = V(-0.8, -0.3, 1.35), blade = V(0.3, 0.1, 1), look = V(4, 0, 0) },
+	STRIDE = { hip = -20, chest = 42, lean = -44, bow = -8, tilt = -6, at = V(0.05, -0.95, -0.1), L = V(-0.4, 0, -1.15), R = V(0.45, 1.2, 1.35), hr = V(0.45, -0.45, -1.5), hl = V(-1.1, -0.65, 1.05), blade = V(0.5, 0.6, -0.6), look = V(4, 0, 0) },
+	DRIVE = { hip = 20, chest = -38, lean = -46, bow = -2, tilt = 5, at = V(-0.05, -0.6, -0.35), L = V(-0.45, 0.2, 1.5), R = V(0.45, 1.15, -1.2), hr = V(1.1, -0.65, 1.1), hl = V(-0.45, -0.3, -1.55), blade = V(0.35, 0.15, 0.95), look = V(4, 0, 0) },
+	BRAKE = { hip = -30, chest = -12, lean = 16, bow = -24, tilt = -10, at = V(0.15, -1.25, 0.75), L = V(-0.75, 0, -1.45), R = V(0.9, 0, 0.75), toe = { -14, -55 }, hr = V(1.5, 0.1, -0.85), hl = V(-1.3, 0.35, -1.2), blade = V(0.5, 0.5, -0.7), look = V(4, 0, 0) },
+	-- Lo mismo empujando a alguien con la palma por delante.
+	SHOVE = { hip = -8, chest = 46, lean = -52, bow = -6, tilt = 3, at = V(-0.1, -1.05, -0.1), L = V(-0.45, 0, -1.15), R = V(0.5, 1.1, 1.4), hr = V(0.15, 0.35, -2.5), hl = V(-1.2, -0.55, 1.05), palm = 70 },
+	SHOVE_DRIVE = { hip = 18, chest = 20, lean = -56, bow = -2, tilt = 4, at = V(-0.05, -0.8, -0.3), L = V(-0.45, 0.2, 1.5), R = V(0.45, 1.05, -1.1), hr = V(0.15, 0.35, -2.5), hl = V(-1.15, -0.4, 1.1), palm = 70 },
+	SHOVE2 = { hip = 20, chest = 18, lean = -52, bow = -6, tilt = -3, at = V(0.1, -1.05, -0.1), L = V(-0.5, 1.1, 1.4), R = V(0.45, 0, -1.15), hr = V(0.15, 0.35, -2.5), hl = V(-1.3, -0.3, 0.8), palm = 70 },
+	SHOVE2_DRIVE = { hip = -12, chest = 48, lean = -56, bow = -2, tilt = -4, at = V(0.05, -0.8, -0.3), L = V(-0.45, 1.05, -1.1), R = V(0.45, 0.2, 1.5), hr = V(0.15, 0.35, -2.5), hl = V(-1.25, -0.45, 0.95), palm = 70 },
 	-- Una brasa late en la mano derecha; la otra, abierta.
 	EMBER = { hip = -22, chest = -14, lean = -2, bow = -8, tilt = -7, at = V(0.15, -0.25, 0), L = V(-0.7, 0, -0.6), R = V(0.75, 0, 0.5), toe = { 0, -40 }, hr = V(0.25, -0.35, -1.25), hl = V(-1.95, -0.6, 0.5), look = V(-22, 10, 0), palm = 30 },
 	SHEATHE = { hip = 30, chest = 26, lean = -6, bow = -10, tilt = 8, at = V(-0.15, -0.55, 0), L = V(-0.9, 0, 0.6), R = V(0.8, 0, -0.7), toe = { 45, 0 }, hr = V(-0.35, -0.55, -1.05), hl = V(-1.15, -1.1, 0), blade = V(-0.5, -0.35, 0.8), look = V(-20, 0, 0) },

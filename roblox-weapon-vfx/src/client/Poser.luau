@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Types = require(ReplicatedStorage:WaitForChild("CombatVFX"):WaitForChild("Types"))
+local Sculpt = require(ReplicatedStorage:WaitForChild("CombatVFX"):WaitForChild("Sculpt"))
 
 local Poser = {}
 
@@ -35,7 +36,7 @@ local DEG = math.pi / 180
 export type Pose = { [string]: Vector3 }
 type Joint = { object: any, turn: CFrame, pivot: Vector3, c0: CFrame, c1: CFrame, part: BasePart?, last: CFrame?, rest: CFrame }
 export type Moves = { [string]: CFrame }
-export type Rig = { joints: { [string]: Joint }, floor: number, moves: Moves, wrist: CFrame?, wristAt: number }
+export type Rig = { joints: { [string]: Joint }, floor: number, moves: Moves, wrist: CFrame?, wristAt: number, limbs: { [string]: { at: number, move: CFrame } } }
 
 function Poser.rig(model: Model): Rig
 	local joints: { [string]: Joint } = {}
@@ -62,7 +63,7 @@ function Poser.rig(model: Model): Rig
 	if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 and root and root:IsA("BasePart") then
 		floor = -(root.Size.Y / 2 + humanoid.HipHeight)
 	end
-	return { joints = joints, floor = floor, moves = {}, wrist = nil, wristAt = 0 }
+	return { joints = joints, floor = floor, moves = {}, wrist = nil, wristAt = 0, limbs = {} }
 end
 
 local SPIN = { PS = true, YW = true, GR = true, AB = true } -- canales que no son articulaciones
@@ -420,7 +421,10 @@ end
 local function basis(down: Vector3, back: Vector3): CFrame
 	local y = -down.Unit
 	local z = back - y * back:Dot(y)
-	z = if z.Magnitude > 1e-3 then z.Unit else Vector3.zAxis
+	if z.Magnitude < 1e-3 then -- `back` no dice nada: vale cualquier perpendicular
+		z = y:Cross(if math.abs(y.X) < 0.9 then Vector3.xAxis else Vector3.yAxis)
+	end
+	z = z.Unit
 	return CFrame.fromMatrix(Vector3.zero, y:Cross(z), y, z)
 end
 
@@ -445,7 +449,8 @@ local function reach(parent: CFrame, upper: Joint, lower: Joint?, tip: Vector3, 
 		local pivot = from:Cross(to)
 		return if pivot.Magnitude > 1e-3 then CFrame.fromAxisAngle(pivot.Unit, math.acos(math.clamp(from:Dot(to), -1, 1))) else CFrame.new(), flex
 	end
-	local turn = basis(d, back) * basis(rest, Vector3.zAxis):Inverse()
+	-- El eje de la bisagra es X: con la rodilla muy doblada, Z y el miembro casi coinciden.
+	local turn = basis(d, back) * basis(rest, rest:Cross(Vector3.xAxis)):Inverse()
 	return own:Inverse() * turn, flex
 end
 
@@ -704,13 +709,140 @@ local function walk(rig: Rig, moves: Moves, feet: Feet, now: number, grounded: b
 			if not knee then -- pierna de una pieza (R6): se encoge dentro del tronco lo que le sobra
 				lift = math.clamp((tip - hip.c1.Position).Magnitude - (shown - (hips * hip.c0).Position).Magnitude, -0.35, 1.1)
 			end
-			local up, down = reach(hips, hip, knee, tip, shown, thigh:VectorToWorldSpace(Vector3.zAxis), -1)
+			local aim = shown - (hips * hip.c0).Position
+			local up, down = reach(hips, hip, knee, tip, shown, aim:Cross(thigh.RightVector), -1)
 			moves[side .. "L"] = if lift == 0 then up else up * CFrame.new((hip.c1.Position - tip).Unit * lift)
 			if knee and ankle and sole3 then
 				moves[side .. "K"] = down
 				keep = place(place(hips, hip, up), knee, down)
 				moves[side .. "F"] = limit((keep - keep.Position):Inverse() * (sole3 - sole3.Position), 70 * DEG)
 			end
+		end
+	end
+end
+
+-- Lo que un cuerpo puede hacer. Se corrige la pose ya mezclada y con inercia: cuello y cintura tienen
+-- tope, la mano no cruza el tronco ni se va a la espalda por el lado malo y el codo mira a su sitio.
+local NECK, WAIST, HAND = 64 * DEG, 66 * DEG, 84 * DEG
+
+-- Ni el latigazo más rápido pasa de aquí: el brazo llega un cuadro después, pero se ve el camino.
+local PULL = 2500 * DEG
+
+local function pull(rig: Rig, channel: string, move: CFrame, now: number): CFrame
+	local last = rig.limbs[channel]
+	local result: CFrame = move
+	if last and now > last.at and now - last.at < 0.1 then
+		result = (last.move * limit(last.move:Inverse() * move, PULL * (now - last.at))):Orthonormalize()
+	elseif last and now == last.at then
+		return last.move
+	end
+	rig.limbs[channel] = { at = now, move = result }
+	return result
+end
+
+-- Al cruzar deprisa de delante atrás el brazo puede pasar recto por la espalda: se abre hacia su lado.
+local function spread(arm: CFrame, out: number): CFrame
+	local along = -arm.UpVector
+	if along.Z <= 0.85 then
+		return arm
+	end
+	local open = (Vector3.new(along.X + out * 0.6, along.Y, 0).Unit * 0.53 + Vector3.new(0, 0, 0.85)).Unit
+	local hinge = along:Cross(open)
+	return if hinge.Magnitude > 1e-3 then CFrame.fromAxisAngle(hinge.Unit, math.acos(math.clamp(along:Dot(open), -1, 1))) * arm else arm
+end
+
+local function human(rig: Rig, moves: Moves, now: number)
+	local joints = rig.joints
+	if joints.HD then
+		moves.HD = limit(moves.HD, NECK)
+	end
+	if joints.WS then
+		moves.WS = limit(moves.WS, WAIST)
+	end
+	local right, left = joints.RA, joints.LA
+	if not right or not left then
+		return
+	end
+	local hips = place(CFrame.new(), joints.RT, moves.RT)
+	local chest = if joints.WS then place(hips, joints.WS :: Joint, moves.WS) else hips
+	local middle = (right.c0.Position + left.c0.Position) / 2
+	local scale = -rig.floor / 3
+	for _, side in { "R", "L" } do
+		local out = if side == "R" then 1 else -1
+		local shoulder = joints[side .. "A"] :: Joint
+		local elbow: Joint?, wrist: Joint? = joints[side .. "E"], joints[side .. "W"]
+		local upper = place(chest, shoulder, moves[side .. "A"])
+		if elbow and wrist then
+			local fore = place(upper, elbow, moves[side .. "E"])
+			local palm = place(fore, wrist, moves[side .. "W"])
+			local tip = wrist.c0.Position
+			local hand = Sculpt.within((chest:PointToObjectSpace(fore * tip) - middle) / scale, out)
+			local target = chest * (middle + hand * scale)
+			local pole = Sculpt.elbow(hand - Vector3.new(out, 0, 0), out)
+			local arm: CFrame, flex: CFrame = reach(chest, shoulder, elbow, tip, target, chest:VectorToWorldSpace(pole), 1)
+			-- La mano fija aún deja girar el codo alrededor de la línea hombro-mano: se busca el sitio
+			-- donde el hombro va más cómodo, sin alejarse mucho del cuadro anterior.
+			local line = chest:VectorToObjectSpace(target - (chest * shoulder.c0).Position)
+			local before = rig.limbs[side .. "A"]
+			local last = if before and now - before.at < 0.1 then before.move else nil
+			if line.Magnitude > 0.05 then
+				local first: CFrame, best: CFrame, least = arm, arm, math.huge
+				for i = -11, 12 do
+					local try = CFrame.fromAxisAngle(line.Unit, i * 15 * DEG) * first
+					local cost = Sculpt.strain(try, out)
+					if last then
+						cost += (1 - try.UpVector:Dot(last.UpVector)) * 0.5 + (1 - try.LookVector:Dot(last.LookVector)) * 0.3
+					end
+					if cost < least then
+						best, least = try, cost
+					end
+				end
+				arm = best
+			end
+			arm = spread(pull(rig, side .. "A", arm, now), out)
+			rig.limbs[side .. "A"] = { at = now, move = arm }
+			flex = pull(rig, side .. "E", flex, now)
+			-- Un giro a medias puede dejar el hombro retorcido: se destuerce lo justo sobre su eje.
+			if Sculpt.strain(arm, out) > 2 then
+				local held: CFrame, ease = arm, Sculpt.strain(arm, out)
+				for i = 1, 17 do
+					for _, sign in { 1, -1 } do
+						local try = held * CFrame.Angles(0, sign * i * 10 * DEG, 0)
+						local cost = Sculpt.strain(try, out)
+						if cost < ease - 0.2 then
+							arm, ease = try, cost
+						end
+					end
+					if ease < 2 then
+						break
+					end
+				end
+				rig.limbs[side .. "A"] = { at = now, move = arm }
+			end
+			moves[side .. "A"], moves[side .. "E"] = arm, flex
+			fore = place(place(chest, shoulder, arm), elbow, flex)
+			moves[side .. "W"] = limit((fore - fore.Position):Inverse() * (palm - palm.Position), HAND)
+		elseif shoulder.part then -- R6: el brazo entero
+			local pivot = (chest * shoulder.c0).Position
+			local tip = (upper * CFrame.new(0, -shoulder.part.Size.Y / 2, 0)).Position
+			local hand = Sculpt.within((chest:PointToObjectSpace(tip) - middle) / scale, out)
+			local from, to = tip - pivot, chest * (middle + hand * scale) - pivot
+			-- Sin codo, un brazo cruzado del todo se mete en el pecho: pasa por delante, en diagonal.
+			local way = chest:VectorToObjectSpace(to.Unit)
+			local inward = -way.X * out - 0.68
+			if inward > 0 and way.Y < 0.5 then
+				way = Vector3.new(-0.68 * out, way.Y, math.min(way.Z, -0.35) - inward * 2)
+				to = chest:VectorToWorldSpace(way.Unit * to.Magnitude)
+			end
+			local axis = from:Cross(to)
+			if axis.Magnitude > 1e-3 then
+				local own = chest - chest.Position
+				local turn = CFrame.fromAxisAngle(axis.Unit, math.acos(math.clamp(from.Unit:Dot(to.Unit), -1, 1)))
+				moves[side .. "A"] = own:Inverse() * turn * own * moves[side .. "A"]
+			end
+			local arm = spread(pull(rig, side .. "A", moves[side .. "A"], now), out)
+			rig.limbs[side .. "A"] = { at = now, move = arm }
+			moves[side .. "A"] = arm
 		end
 	end
 end
@@ -826,6 +958,9 @@ function Poser.apply(rig: Rig, pose: Pose, weight: number?, legs: number?, smear
 		local arm = moves.RA :: CFrame
 		local open: CFrame = bare(arm, blade.Unit)
 		moves.RA = arm:Lerp(open, math.min(blade.Magnitude, 1))
+	end
+	if blade and joints.RT then -- solo las poses esculpidas
+		human(rig, moves, now or 0)
 	end
 	local planted = pose.FR ~= nil and joints.RT ~= nil
 	if planted then

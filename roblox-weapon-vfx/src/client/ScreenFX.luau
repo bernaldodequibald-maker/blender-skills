@@ -8,6 +8,7 @@
 --   Dim   amount                               apaga la luz del mapa, no la de los efectos
 --   Void  color, dist, attacker, victim        telón de color; siluetas encima
 --   Grade brightness, contrast, saturation, tint
+-- flash = true: se omite entero con ReduceFlashes.
 
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -157,7 +158,7 @@ function ScreenFX.update(list: { Types.Layer }, t: number, length: number, attac
 	end
 	for _, item in list do
 		local from, dur: number = item.at or 0, item.dur or 0.3
-		if t < from or t >= from + dur then
+		if t < from or t >= from + dur or (item.flash and calm) then
 			continue
 		end
 		local a = (t - from) / dur

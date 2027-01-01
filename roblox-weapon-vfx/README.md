@@ -107,7 +107,7 @@ ReplicatedStorage
 │  ├─ Weapons          tiempos, arcos, hitbox y daño de cada golpe
 │  ├─ Skins            registro + una skin por ModuleScript hijo
 │  │  └─ Acero, Cristal, Escarcha, Sombra, Magma, OroReal
-│  ├─ Ultimates        dos ultis por skin; UltKit = ritmo y capas comunes; Forms y Sculpt = poses
+│  ├─ Ultimates        dos ultis por skin; UltKit = ritmo y capas comunes; Forms y Sculpt = poses; Impact = golpes y arranques
 │  ├─ Fighters         luchadores con habilidades propias (Ibis)
 │  ├─ Assets           ÚNICO sitio donde pegas IDs (texturas, sonidos, animaciones)
 │  ├─ Beats            soltada, viento, humo y escombro comunes a los remates
@@ -158,6 +158,14 @@ Cada golpe sale de la postura del anterior, sin pasar por la guardia. Con `Motio
 escritas como posiciones de pies y manos que `Sculpt` convierte en ángulos. Cambiar una pose ahí la cambia en todas las ultis, en Roblox y en Blender.
 `lune run tests/latigo [R6|R15]` mide en cada golpe con peso cuánto giran el pecho y los miembros entre la carga y el impacto: si la figura va rígida, falla.
 
+**Nadie se rompe.** `Poser` corrige cada cuadro antes de aplicarlo: la mano no cruza el tronco ni se va a la espalda por dentro, el codo busca el sitio
+donde el hombro no se retuerce, y cuello, cintura y muñecas tienen tope. La exageración se queda. `lune run tests/anatomia [R6|R15]` lo comprueba cuadro a cuadro.
+
+**Correr.** `Kit.sprint` lleva arranque: se encoge (`COIL`), empuja con la pierna estirada (`PUSH`) y alterna apoyo y empuje (`STRIDE`, `DRIVE`) con el cuerpo cayendo hacia delante.
+
+**Impacto.** `Impact.finish` viste las 12 con el mismo lenguaje y los colores de cada una: carga, arranque con polvo, aire al correr, golpe en tres tamaños según el daño
+de `hits` y dos cuadros de impacto (negro y claro) donde se pidan. Para una ulti nueva basta con darle paleta y tiempos.
+
 ## Animaciones en Blender
 
 `tools/blender` lleva las 63 animaciones a Blender (16 golpes, 4 combos con su víctima, reacciones, guardia, dash, 12 ultis e Ibis) y de vuelta
@@ -176,7 +184,7 @@ talón y punta en cada paso, respiración en las pausas y armas que no atraviesa
 Los golpes ya se mueven así en el juego, sin subir nada; pega ID en `Assets.Animations` solo si retocas uno en Blender.
 
 Para revisar poses de cerca y sin efectos: `lune run tests/film <carpeta> Acero Hacha CUERPO`
-(o `<Skin> ULTI CUERPO`) y luego `tools/preview/film.js`.
+(o `<Skin> ULTI CUERPO`) y luego `tools/preview/film.js` (`DAY=1` para verlo de día).
 
 ## Las 5 capas
 
@@ -285,7 +293,7 @@ personaje para impedir ataques (`Status.stun(personaje, segundos)` lo hace por t
   Para fijarla: atributo `VFXQuality` = 1, 2 o 3 en el Player.
 - LOD por distancia y máximo de golpes ajenos simultáneos: 5 / 10 / 18.
 - Remate más caro (medido en `tests/run`): 67 / 114 / 157 piezas en baja / media / alta.
-- Ulti más cara (medida en `tests/ultis`): 106 / 198 / 269 piezas.
+- Ulti más cara (medida en `tests/ultis`): 114 / 212 / 289 piezas.
 - Atributo `ReduceFlashes = true` (o "reducir movimiento" del sistema): sin impact frames
   y sacudida al 25 %. En las ultis quita además destellos, líneas y cámara cinematográfica.
 

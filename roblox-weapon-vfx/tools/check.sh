@@ -15,6 +15,7 @@ for rig in R6 R15; do for half in 1 2; do
 done; done
 for rig in R6 R15; do lune run tests/natural "$rig" >"$log/natural.$rig" 2>&1 & pids+=($!); done
 for rig in R6 R15; do lune run tests/fluid "$rig" >"$log/fluid.$rig" 2>&1 & pids+=($!); done
+for rig in R6 R15; do lune run tests/anatomia "$rig" >"$log/anatomia.$rig" 2>&1 & pids+=($!); done
 for rig in R6 R15; do lune run tests/latigo "$rig" >"$log/latigo.$rig" 2>&1 & pids+=($!); done
 lune run tests/combo >"$log/combo" 2>&1 & pids+=($!)
 lune run tests/markers >"$log/markers" 2>&1 & pids+=($!)

@@ -4,6 +4,7 @@
 
 local Beats = require(script.Parent.Parent.Beats)
 local C = require(script.Parent.Parent.Curves)
+local Impact = require(script.Parent.Parent.Impact)
 local Kit = require(script.Parent.Parent.UltKit)
 local num, col, hex, range = C.num, C.col, C.hex, C.range
 local V = Vector3.new
@@ -83,7 +84,7 @@ Kit.act(foe, 7.25, FOE + V(0, 0, -8), F.FLAT, "Linear")
 Kit.act(foe, 7.62, FOE + V(0, 0, -2), F.KNEEL, "InOut")
 Kit.rest(foe, 7.98)
 
-return {
+return Impact.finish({
 	id = "Magma",
 	displayName = "Ocaso",
 	dur = 8,
@@ -156,4 +157,8 @@ return {
 			{ kind = "Emit", at = 0.4, over = 2, frame = "ground", texture = "TX_Ember", count = 40, props = { Lifetime = range(1, 2), Speed = range(2, 9), EmissionDirection = TOP, SpreadAngle = Vector2.new(85, 85), Acceleration = V(0, 5, 0), Size = num(0.5, 0.35, 0), Color = col(HOT, LAVA, EMBER), Brightness = 6 } },
 		} },
 	},
-}
+}, {
+	palette = { light = CORE, color = HOT, dark = EMBER, dust = SOOT },
+	charge = { { 3.3, SUN - 0.05 } },
+	kicks = { 1.68, SUN - 0.02 },
+})

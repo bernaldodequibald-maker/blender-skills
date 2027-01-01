@@ -4,6 +4,7 @@
 
 local Beats = require(script.Parent.Parent.Beats)
 local C = require(script.Parent.Parent.Curves)
+local Impact = require(script.Parent.Parent.Impact)
 local Kit = require(script.Parent.Parent.UltKit)
 local num, col, hex, range = C.num, C.col, C.hex, C.range
 local V = Vector3.new
@@ -82,7 +83,7 @@ Kit.act(foe, 7.3, V(0, 0, -16), F.FLAT, "Linear")
 Kit.act(foe, 7.52, V(0, 0, -11), F.KNEEL, "InOut")
 Kit.rest(foe, 7.78)
 
-return {
+return Impact.finish({
 	id = "Sombra",
 	displayName = "Singularidad",
 	dur = 7.8,
@@ -168,4 +169,8 @@ return {
 			{ kind = "Sound", sound = "SFX_Hit_Heavy", pitch = 0.35, volume = 1 },
 		}, Beats.shock(PALE, hex("#4a3470")), Beats.burst(WHITE, VIOLET, 54), Beats.rubble(1.4), Beats.smoke(hex("#3a2855"), hex("#130c1c"))) },
 	},
-}
+}, {
+	palette = { light = PALE, color = VIOLET, dark = INK, dust = VIOLET },
+	charge = { { 0.3, FLASH - 0.1 }, { 4.9, FALL - 0.1 } },
+	kicks = { 2.52, 2.9 },
+})

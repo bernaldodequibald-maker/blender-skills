@@ -4,6 +4,7 @@
 
 local Beats = require(script.Parent.Parent.Beats)
 local C = require(script.Parent.Parent.Curves)
+local Impact = require(script.Parent.Parent.Impact)
 local Kit = require(script.Parent.Parent.UltKit)
 local num, col, hex, range = C.num, C.col, C.hex, C.range
 local V = Vector3.new
@@ -46,7 +47,9 @@ Kit.act(foe, GO + 0.02, FOE, F.GUARD, "Out")
 Kit.reel(foe, GO + 0.12, F.SNAP, FOE + V(0, 0.8, -0.6))
 for i = 1, 8 do
 	local z = -4 - 32 * (i / 8) ^ 1.15
-	Kit.act(me, GO + 0.12 + 0.115 * i, V(0, 0.2, z), if i % 2 == 0 then F.SHOVE2 else F.SHOVE, "Linear")
+	local before = me.spot
+	Kit.act(me, GO + 0.0625 + 0.115 * i, before:Lerp(V(0, 0, z), 0.5), if i % 2 == 0 then F.SHOVE_DRIVE else F.SHOVE2_DRIVE, "Linear")
+	Kit.act(me, GO + 0.12 + 0.115 * i, V(0, 0, z), if i % 2 == 0 then F.SHOVE2 else F.SHOVE, "Linear")
 	Kit.act(foe, GO + 0.12 + 0.115 * i, V(0, 0.8 + 0.4 * (i % 2), z - 2.7), Kit.mix(F.SNAP, F.THROWN, if i % 2 == 0 then 0.75 else 0.45), "Linear", { spin = V(6, 0, if i % 2 == 0 then 6 else -6) })
 end
 Kit.act(me, WALL + 0.02, V(0, 0, -37.6), B.UPPER.load, "Out")
@@ -134,7 +137,7 @@ for _, beat in {
 	table.insert(beats, beat)
 end
 
-return {
+return Impact.finish({
 	id = "MagmaII",
 	displayName = "Último Aliento",
 	dur = 8,
@@ -166,4 +169,10 @@ return {
 		{ kind = "Fill", at = 6.95, dur = 0.4, color = hex("#fff1cf"), trans = { 1, 0, 1 } },
 	},
 	beats = beats,
-}
+}, {
+	palette = { light = CORE, color = HOT, dark = EMBER, dust = EMBER },
+	charge = { { 0.3, GO } },
+	kicks = { GO + 0.06, LEAP },
+	runs = { { GO + 0.16, WALL } },
+	frames = { WALL + 0.12 },
+})
