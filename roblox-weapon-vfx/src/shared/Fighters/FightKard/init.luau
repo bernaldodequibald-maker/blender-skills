@@ -6,6 +6,12 @@
 -- la mitad, porque estas habilidades van con recarga y no gastan la barra.
 local DAMAGE = 0.45
 
+-- Cada golpe con su carga, su pausa, su hitstop y su salida (ver shared/Clip). En false, las escenas
+-- se ven como antes: sin pausas y con muelles.
+local PHASES = true
+
+local Clip = require(script.Parent.Parent.Clip)
+
 local fighter = {
 	id = "FightKard",
 	displayName = "Combate de la Suerte",
@@ -20,6 +26,11 @@ local fighter = {
 	} :: { any },
 }
 
+if PHASES then
+	for i, skill in fighter.skills do
+		fighter.skills[i] = Clip.time(skill)
+	end
+end
 for _, skill in fighter.skills do
 	for _, hit in skill.hits do
 		hit.weight = hit.damage

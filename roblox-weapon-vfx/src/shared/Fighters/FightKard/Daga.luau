@@ -119,6 +119,7 @@ end)
 
 return Impact.finish({
 	id = "FK_Daga", displayName = "Mano Tramposa", weapon = "Daga", glow = PINK, cooldown = 8, snap = 1.45,
+	swings = { { at = END, damage = 19 } },
 	throws = { { at = STICK - 0.13, land = STICK, to = V(0, 0.5, -3.3), catch = GRAB } },
 	dur = END + 1.5, hits = hits, attacker = me.keys, victim = foe.keys,
 	shots = {

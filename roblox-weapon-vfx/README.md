@@ -117,6 +117,28 @@ no lleva ya un `Tool` (`src/client/Arms.luau`), y puede salir volando y volver (
 Actívalo desde el servidor: `player:SetAttribute("Fighter", "FightKard")`. `Marks` guarda el trazo de cada arma (corte recto, cuña, zigzag,
 rayo, aire, media luna y golpe seco). `clear = true` en `Impact.finish` pasa los destellos por detrás del rival para que no lo tapen.
 
+### Cómo se mueven
+
+Las siete pasan por `src/shared/Clip.luau`, que busca los golpes de la escena y abre hueco para sus fases. Cuadros a 60 por segundo:
+
+| Golpe | Carga (pausa) | Golpe | Hitstop | Salida |
+| --- | --- | --- | --- | --- |
+| Ligero | 9 (4) | 5 | 5 | lo que traiga la escena y 3 más |
+| Medio | 14 (5) | 5 | 8 | y 6 más |
+| Remate | 18 (10) | 5 a 8 | 12 | 32 como mínimo |
+| Encadenado | 5 (2) | 5 | 4 | es la carga del siguiente |
+
+- **Giros**: cada articulación va de una pose a otra con `CFrame:Lerp`, sin muelles. Si el camino corto pasa por la espalda, el brazo rodea por delante.
+- **Topes** (`client/Limits`): cada giro se separa en giro y torsión y se recorta una vez, al final. Codos y rodillas son bisagras.
+- **Pies** (`client/Poser`, `walk`): el pie apoyado se queda clavado, busca el suelo de verdad con un rayo y suelta cuando la pierna no alcanza.
+- **Inclinación**: hasta 12° hacia donde acelera y 8° atrás al frenar.
+- **Hitstop**: la víctima tiembla de lado en el suelo y de arriba abajo en el aire. Solo sale una chispa; el estallido, el tajo y los escombros esperan a que termine.
+- **Marcadores** (`shared/Markers`): `WindupStart`, `Hold`, `Smear`, `Impact`, `ImpactEnd`, `FootDown_L/R`... disparan polvo, destello, silbido, cámara y pisadas.
+- **Articulaciones** (`client/Joints`): único archivo que escribe `Transform`. Sirve con `Motor6D` y con `AnimationConstraint` (R15 desde el 18 de febrero de 2027).
+
+Para volver a lo de antes, pon `PHASES = false` en `FightKard/init.luau`. Ibis, los golpes normales y las 12 ultis siguen con el sistema anterior.
+Pruebas: `lune run tests/tiempos`, `pies`, `rotacion` (todas con `R6` o `R15`) y `articulaciones`.
+
 ## Estructura
 
 ```

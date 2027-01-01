@@ -20,6 +20,7 @@ local CameraFX = {}
 local MAX_ANGLE = math.rad(3.2)
 
 local trauma, roughness = 0, 14
+local fade = 2.4 -- trauma por segundo
 local fovKick = 0
 local cleanFrame: CFrame?, shakenFrame: CFrame? = nil, nil
 local cleanFov: number?, kickedFov: number? = nil, nil
@@ -30,9 +31,14 @@ local function reduced(): boolean
 end
 
 -- Trauma 0..1 acumulable; la fuerza es trauma², así los golpes ligeros apenas mueven.
-function CameraFX.shake(amount: number, rough: number?)
+-- decay: segundos en apagarse del todo; sin él, la caída larga de siempre.
+function CameraFX.shake(amount: number, rough: number?, decay: number?)
+	local left = trauma
 	trauma = math.clamp(trauma + amount * (if reduced() then 0.25 else 1), 0, 1)
 	roughness = rough or roughness
+	if amount >= left * 0.5 then -- manda la sacudida más fuerte
+		fade = if decay then math.max(trauma, 0.1) / decay else 2.4
+	end
 end
 
 function CameraFX.punch(degrees: number)
@@ -59,7 +65,7 @@ RunService:BindToRenderStep("CombatVFX_Apply", Enum.RenderPriority.Camera.Value 
 		return
 	end
 	clock += dt * roughness
-	trauma = math.max(trauma - dt * 2.4, 0)
+	trauma = math.max(trauma - dt * fade, 0)
 	fovKick *= math.exp(-dt * 13)
 	if trauma > 0 then
 		local power = trauma * trauma * MAX_ANGLE

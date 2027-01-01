@@ -168,6 +168,7 @@ function Impact.finish(ult: any, o: any): any
 	for _, at in o.frames or {} do
 		join(ult.screen, frames(p, at))
 	end
+	ult.palette = p
 	if o.clear then
 		local done: { [any]: any } = {} -- varios golpes comparten capas
 		for _, beat in ult.beats do

@@ -58,7 +58,7 @@ Kit.act(foe, 3.1, V(0, 4.4, -13.6), F.LIMP, "Out", { spin = V(10, 360, 0) }) -- 
 Kit.act(foe, NAIL - 0.02, V(0, 4, -14), Kit.mix(F.LIMP, F.SNAP, 0.4), "InOut")
 -- Jabalina: la alcanza a mitad del bote y se la lleva.
 Kit.act(me, 3.06, V(0, 0, -5.6), Kit.mix(B.HURL.load, B.HURL.hit, 0.14), "Out")
-Kit.act(me, HURL - 0.08, V(0, 0, -5.3), B.HURL.load, "Linear")
+Kit.act(me, HURL - 0.08, V(0, 0, -5.3), Kit.mix(B.HURL.load, B.HURL.hit, -0.12), "Linear")
 Kit.act(me, HURL + 0.015, V(0, 0, -7), B.HURL.hit, "In")
 Kit.act(me, HURL + 0.11, V(0, 0, -7.7), B.HURL.follow, "Out")
 Kit.act(me, 3.75, V(0, 0, -7.7), Kit.mix(B.HURL.follow, F.SKID, 0.4), "InOut")

@@ -111,6 +111,8 @@ export type PoseKey = {
 	pose: { [string]: Vector3 },
 	ease: string?, -- "InOut" (por defecto) | "Out" | "In" | "Linear" | "Hold"
 	cut: boolean?, -- lo marca Poser.resolve: salto de plano
+	steady: boolean?, -- en el primero: la escena pasó por shared/Clip (ver Poser, FASES)
+	hold: boolean?, -- pausa de carga: lo pone Clip
 	made: boolean?, -- pose esculpida: ya trae su propia carga (ver UltKit)
 }
 
@@ -135,7 +137,9 @@ export type UltBeat = {
 	radius: number?,
 	roll: number?,
 	layers: { Layer },
+	mark: string?, -- marcador que lo dispara (ver shared/Markers)
 	camera: {
+		decay: number?, -- segundos que tarda en apagarse la sacudida
 		shake: number?, roughness: number?, hitstop: number?, fov: number?,
 		frames: { ScreenFrame }?, vignette: number?, vignetteColor: Color3?,
 	}?,
@@ -150,6 +154,14 @@ export type Throw = {
 	arc: number?, -- studs que sube a mitad de camino
 }
 
+-- Un golpe, en segundos del reloj de la escena (el hitstop va aparte, en cuadros).
+export type Phase = {
+	size: number, -- 1 ligero, 2 medio, 3 remate
+	windup: number, hold: number, strike: number, impact: number, follow: number,
+	stop: number, chained: boolean,
+}
+export type Mark = { at: number, name: string, size: number }
+
 export type Ultimate = {
 	id: string,
 	displayName: string,
@@ -161,6 +173,10 @@ export type Ultimate = {
 	screen: { Layer }, -- ver client/ScreenFX
 	beats: { UltBeat },
 	snap: number?, -- rapidez del cuerpo (1 = normal): muelles, anticipación y estirón
+	palette: any?, -- colores de shared/Impact
+	phases: { Phase }?, -- golpes con sus fases, puestos por shared/Clip
+	swings: { { at: number, damage: number } }?, -- golpes cuyo daño llega más tarde: también llevan carga
+	marks: { Mark }?,
 	cooldown: number?, -- segundos; solo habilidades de luchador
 	charged: boolean?, -- gasta la barra de ulti
 	weapon: string?, -- arma que se ve en la mano durante la escena: ver client/Arms

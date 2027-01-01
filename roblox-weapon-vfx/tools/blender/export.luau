@@ -127,6 +127,9 @@ for _, scene in scenes do
 			mark(markers, `Golpe{i}`, hit.at)
 			table.insert(hits, hit.at)
 		end
+		if not victim then -- las fases de shared/Clip: WindupStart, Hold, Smear, Impact...
+			for _, m in spec.marks or {} do mark(markers, m.name, math.min(m.at, math.floor(spec.dur * FPS) / FPS)) end
+		end
 		for _, key in resolved do
 			if key.cut then table.insert(cuts, key.t) end
 		end

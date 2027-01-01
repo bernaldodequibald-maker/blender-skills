@@ -45,9 +45,10 @@ Kit.act(foe, 1.72, V(0, 0.4, -12.6), F.LIMP, "In", { spin = V(0, 40, 0) })
 
 -- Molino: tres vueltas y media avanzando, y en cada una el hacha lo alcanza.
 local turns, from, to = 3, 1.74, 2.5
+local LOW, HIGH = Kit.mix(F.WHIRL, F.WHIRL2, -0.3), Kit.mix(F.WHIRL, F.WHIRL2, 1.3) -- abajo encogido, arriba estirado
 for i = 1, turns * 4 do
 	local k = i / (turns * 4)
-	Kit.act(me, from + (to - from) * k ^ 0.85, V(0, 0, -8.6 - 5.4 * k), if i % 2 == 0 then F.WHIRL else F.WHIRL2, "Linear", { turn = 90 })
+	Kit.act(me, from + (to - from) * k ^ 0.85, V(0, 0, -8.6 - 5.4 * k), if i % 2 == 0 then LOW else HIGH, "Linear", { turn = 90 })
 end
 for i = 1, turns do
 	local at = from + (to - from) * ((i - 0.15) / turns) ^ 0.85

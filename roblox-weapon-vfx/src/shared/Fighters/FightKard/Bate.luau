@@ -40,7 +40,7 @@ Kit.act(me, 2.46, V(0, 0, -4.8), Kit.mix(B.SWING.load, B.SWING.hit, 0.1), "Out")
 Kit.act(me, HOMER - 0.1, V(0, 0, -4.4), B.SWING.load, "Linear")
 Kit.act(me, HOMER + 0.015, V(0, 0, -5.6), B.SWING.hit, "In")
 Kit.act(me, HOMER + 0.1, V(0, 0, -5.8), B.SWING.follow, "Out")
-Kit.act(me, HOMER + 0.26, V(0, 0, -5.8), F.WHIRL2, "Out", { turn = 200 }) -- el golpe le da la vuelta
+Kit.act(me, HOMER + 0.26, V(0, 0, -5.8), Kit.mix(F.WHIRL, F.WHIRL2, 1.2), "Out", { turn = 200 }) -- el golpe le da la vuelta
 Kit.act(me, HOMER + 0.44, V(0, 0, -5.6), F.BRAKE, "Out", { turn = 160 })
 -- Suelta el bate por encima del hombro y lo recoge sin mirar.
 Kit.act(me, 3.5, V(0, 0, -5.4), Kit.with(B.UPPER.follow, { HD = V(6, 0, 0) }), "Out")

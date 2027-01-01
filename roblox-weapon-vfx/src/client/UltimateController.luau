@@ -13,9 +13,11 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
 local Types = require(Shared:WaitForChild("Types"))
 local Ultimates = require(Shared:WaitForChild("Ultimates"))
+local Markers = require(Shared:WaitForChild("Markers"))
 
 local Arms = require(script.Parent.Arms)
 local CameraFX = require(script.Parent.CameraFX)
+local Joints = require(script.Parent.Joints)
 local Layers = require(script.Parent.Layers)
 local MotionController = require(script.Parent.MotionController)
 local Poser = require(script.Parent.Poser)
@@ -37,6 +39,8 @@ type Scene = {
 	victim: Actor,
 	mine: boolean,
 	arms: Arms.Set?,
+	step: number, -- última pisada que levantó polvo
+	stop: number, -- cuánto dura el hitstop que corre ahora
 }
 
 local rng = Random.new()
@@ -131,10 +135,11 @@ local function playBeat(scene: Scene, beat: Types.UltBeat, tier: number)
 	if (spec.hitstop or 0) > 0 then
 		tl:at(tl.clock + 0.017, function()
 			tl:freeze(spec.hitstop or 0)
+			scene.stop = math.max(tl.frozen, 1e-3)
 		end)
 	end
 	local distance = (Workspace.CurrentCamera.CFrame.Position - at).Magnitude
-	CameraFX.shake((spec.shake or 0) * (if scene.mine then 1 else 0.6 * math.clamp(1 - distance / 120, 0, 1)), spec.roughness or 9)
+	CameraFX.shake((spec.shake or 0) * (if scene.mine then 1 else 0.6 * math.clamp(1 - distance / 120, 0, 1)), spec.roughness or 9, spec.decay)
 	if scene.mine then
 		CameraFX.punch(spec.fov or 0)
 		CameraFX.impactFrames(spec.frames or {}, scene.attacker.model, scene.victim.model)
@@ -207,18 +212,50 @@ RunService:BindToRenderStep("CombatVFX_UltimateScreen", Enum.RenderPriority.Came
 	end
 end)
 
+-- Temblor de la víctima en el hitstop: de lado si está en el suelo, de arriba abajo en el aire; un
+-- vaivén por cuadro que se apaga antes de que vuelva a moverse.
+local function tremble(scene: Scene, pose: Poser.Pose): Vector3
+	local left = math.clamp(scene.tl.frozen / scene.stop, 0, 1)
+	local way = if math.floor((scene.stop - scene.tl.frozen) * 60 / 2) % 2 == 0 then 1 else -1
+	local size = (0.1 + 0.9 * math.min(scene.stop / 0.2, 1)) * 0.3 * left * way
+	return if pose.PS.Y > 0.3 then Vector3.new(0, size, 0) else Vector3.new(size, 0, 0)
+end
+
+-- Suelo de verdad bajo un pie: cuánto sube o baja respecto al plano de la escena.
+local function terrain(a: Actor): (Vector3) -> number
+	return function(spot: Vector3): number
+		local at = a.root.CFrame * Vector3.new(spot.X, a.rig.floor, spot.Z)
+		local found = World.ground(at + Vector3.new(0, 1.6, 0), 3.2)
+		return if found then math.clamp(found.position.Y - at.Y, -1.4, 1.4) else 0
+	end
+end
+
 -- PreSimulation corre después del Animator: lo que se escribe aquí es lo que se ve.
 RunService.PreSimulation:Connect(function()
 	for _, scene in scenes do
 		for i, a in { scene.attacker, scene.victim } do
+			if Joints.throttled(a.model) then
+				continue -- tan lejos que el motor ya no lo anima
+			end
 			a.pose = Poser.live(a.motion, a.keys, scene.tl.clock)
 			local shown = a.pose
 			if scene.tl.frozen > 0 then -- hitstop: todo quieto, pero la víctima vibra
 				local shake = if i == 2 then 0.16 else 0.03
 				shown = table.clone(shown)
-				shown.PS += rng:NextUnitVector() * shake
+				if scene.spec.phases then
+					if i == 2 then
+						shown.PS += tremble(scene, shown)
+					end
+				else
+					shown.PS += rng:NextUnitVector() * shake
+				end
 			end
-			Poser.apply(a.rig, shown, nil, nil, a.motion.smear, nil, nil, a.feet, scene.tl.clock)
+			local gaze: Vector3? = nil
+			if scene.spec.phases then
+				local other = if i == 1 then scene.victim else scene.attacker
+				gaze = a.root.CFrame:PointToObjectSpace(seen(other))
+			end
+			Poser.apply(a.rig, shown, nil, nil, a.motion.smear, nil, nil, a.feet, scene.tl.clock, gaze)
 		end
 	end
 end)
@@ -260,8 +297,23 @@ function UltimateController.play(info: Types.UltInfo)
 		return
 	end
 	local tl = Timeline.new(math.clamp(info.elapsed or 0, 0, 0.5))
-	local scene: Scene = { spec = spec, tl = tl, stage = info.stage, attacker = attacker, victim = victim, mine = mine, arms = Arms.take(info.attacker, spec.weapon, spec.glow, spec.throws) }
+	local scene: Scene = { spec = spec, tl = tl, stage = info.stage, attacker = attacker, victim = victim, mine = mine, arms = Arms.take(info.attacker, spec.weapon, spec.glow, spec.throws), stop = 1, step = -1 }
 	scenes[info.attacker] = scene
+	if spec.phases then
+		attacker.feet.ground, victim.feet.ground = terrain(attacker), terrain(victim)
+		local final = spec.phases[#spec.phases]
+		attacker.feet.heard = function(name: string, spot: Vector3)
+			if tl.clock < 0.05 or tl.clock - scene.step < 0.12 then
+				return -- dos pies a la vez levantan un solo polvo
+			end
+			local heavy = final ~= nil and math.abs(tl.clock - final.impact) < 0.12
+			local layers = Markers.build(name, if heavy then 3 else 1, spec.palette)
+			if layers then
+				scene.step = tl.clock
+				playBeat(scene, { at = tl.clock, mark = name, pos = info.stage:PointToObjectSpace(attacker.root.CFrame * spot), layers = layers }, tier)
+			end
+		end
+	end
 	if mine then
 		ScreenFX.begin()
 		if not calm() then -- con "reducir movimiento" la cámara se queda con el jugador
