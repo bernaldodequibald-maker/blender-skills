@@ -43,7 +43,7 @@ local MODELS: { [string]: Model } = {
 		{ size = V(0.34, 1.3, 1.5), at = at(0, -0.95, -3.6), color = IRON, material = METAL },
 		{ size = V(0.2, 0.5, 2.5), at = at(0, -1.75, -3.6), color = STEEL, glow = true },
 	} },
-	Daga = { tip = 2.5, heel = 0.6, bits = {
+	Daga = { tip = 2.5, heel = 0.6, twin = true, bits = {
 		{ size = V(0.24, 0.28, 0.9), at = at(0, 0, 0.1), color = DARK },
 		{ size = V(0.28, 0.8, 0.22), at = at(0, 0, -0.4), color = GOLD, material = METAL },
 		{ size = V(0.12, 0.5, 1.5), at = at(0, 0, -1.2), color = STEEL, material = METAL },

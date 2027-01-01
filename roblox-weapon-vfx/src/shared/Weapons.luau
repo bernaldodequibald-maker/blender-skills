@@ -46,7 +46,7 @@ Weapons.List = {
 		id = "Hacha",
 		carry = true,
 		gait = true,
-		heavy = true, -- corre con más peso: cadera baja, balanceo ancho y frenada larga
+		build = "heavy", -- corre con más peso: cadera baja, balanceo ancho y frenada larga
 		steps = {
 			{ profile = "AxeArc", radius = 8, roll = 48, damage = 8, hitboxSize = V(10, 7, 7), hitboxOffset = V(0, 0, -4) },
 			{ profile = "AxeArc", radius = 8, roll = 190, height = -1.9, damage = 8, hitboxSize = V(10, 7, 7), hitboxOffset = V(0, 0, -4) },
@@ -56,6 +56,9 @@ Weapons.List = {
 	},
 	Daga = {
 		id = "Daga",
+		carry = true,
+		gait = true,
+		build = "light", -- corre tumbado hacia delante, con los brazos atrás
 		steps = {
 			{ profile = "DaggerArc", radius = 5.6, roll = 30, damage = 3, hitboxSize = V(6, 5, 5), hitboxOffset = V(0, 0, -3) },
 			{ profile = "DaggerArc", radius = 5.6, roll = 150, damage = 3, hitboxSize = V(6, 5, 5), hitboxOffset = V(0, 0, -3) },

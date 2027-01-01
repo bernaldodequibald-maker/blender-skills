@@ -204,7 +204,8 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 	body(ready, load)
 	body(go, shaped(load, hit, -0.04))
 	body(w + a * 0.74, hit)
-	body(stop + 2 * F, follow)
+	local peak = stop + (if strike.land then 5 else 1) * F -- con `land`, el corte lo despega del suelo
+	body(peak + 1 * F, follow)
 	local pull = rest + 2 * F -- clavada: aguanta encima del mango, se hunde para hacer fuerza y tira
 	if strike.stuck then
 		body(pull - 11 * F, shaped(follow, hit, 0.04))
@@ -213,6 +214,9 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 		up.lean, up.bow, up.hip, up.chest, up.tilt, up.at, up.free = 12, 10, -14, -16, -6, follow.at + V(0.1, 0.75, 0.75), V(-0.3, 0.1, -1)
 		body(pull + 6 * F, up)
 		note(pull, "Pull")
+	elseif strike.land then
+		body(rest, strike.land) -- cae
+		note(rest, "FootDown_L")
 	else
 		body(rest, shaped(follow, hit, 0.22)) -- rebota y se asienta
 	end
@@ -255,17 +259,28 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 			add(tracks, (leave + plant) / 2, { [channel] = V((s.X + e.X) / 2, math.max(s.Y, e.Y) + 0.3, (s.Z + e.Z) / 2) })
 		end
 		add(tracks, plant, { [channel] = e })
-		add(tracks, stop + 1 * F, { [channel] = f })
-		add(tracks, rest, { [channel] = f })
+		local g = if strike.land then V(f.X, 0, f.Z) else f
+		add(tracks, peak, { [channel] = f })
+		add(tracks, rest, { [channel] = g })
 		toe(ready, load, s)
 		toe(go, load, s)
 		toe(plant, hit, e)
-		toe(stop + 1 * F, follow, f)
-		toe(rest, follow, f)
+		if strike.land then -- en el aire las puntas cuelgan un poco
+			add(tracks, peak, { [toes] = V(-24, follow.toe[n], 0) })
+			toe(rest, strike.land, g)
+		else
+			toe(peak, follow, f)
+			toe(rest, follow, f)
+		end
 	end
 	add(tracks, ready, { GR = V(if strike.leap then 0 else 1, 0, 0) })
 	add(tracks, go, { GR = V(if strike.leap then 0 else 1, 0, 0) })
 	add(tracks, plant, { GR = V(1, 0, 0) })
+	if strike.land then
+		add(tracks, stop, { GR = V(0, 0, 0) })
+		add(tracks, rest - 3 * F, { GR = V(0, 0, 0) })
+		add(tracks, rest, { GR = V(1, 0, 0) })
+	end
 	add(tracks, dur, { GR = STAND.GR })
 	walk(tracks, "FR", rest + 0.03, dur - 0.16, STAND.FR)
 	walk(tracks, "FL", dur - 0.28, dur - 0.04, STAND.FL)
@@ -323,7 +338,11 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 		hand(w + a * 0.67, at(0.78, 1.7), dir(0.74))
 		hand(stop, at(1, 1.45), dir(1.03))
 		hand(stop + 2 * F, at(1.14, 1.2), dir(1.24) + V(0, 0, 0.35))
-		hand(rest + 1 * F, at(1.08, 1.15) - V(0, 0.08, 0), dir(1.16) + V(0, 0, 0.25))
+		if strike.land then
+			hand(rest + 1 * F, V(1.55, -0.15, 0.35), V(0.75, 0.15, 0.65)) -- la hoja atrás, lista
+		else
+			hand(rest + 1 * F, at(1.08, 1.15) - V(0, 0.08, 0), dir(1.16) + V(0, 0, 0.25))
+		end
 		if grip then
 			add(tracks, go, { GL = V(1, -grip, 0) })
 			add(tracks, rest, { GL = V(1, -grip, 0) })
@@ -508,14 +527,14 @@ end
 
 -- phase 0..1 (en 0 pisa el derecho). d: hacia dónde va, en sus ejes. age: segundos desde que arrancó.
 -- El pie apoyado retrocede justo lo que avanza el cuerpo: en el mundo no se mueve.
-function Moves.run(phase: number, speed: number, d: Vector3, age: number, armed: boolean, rigid: boolean?, heavy: boolean?): Pose
-	local mass = if heavy then 1 else 0
+function Moves.run(phase: number, speed: number, d: Vector3, age: number, armed: boolean, rigid: boolean?, build: string?): Pose
+	local mass, light = if build == "heavy" then 1 else 0, if build == "light" then 1 else 0
 	local stride, duty = Moves.stride(speed, rigid)
 	local fast = math.clamp((speed - 4) / 12, 0, 1)
 	local crouch = math.max(1 - math.abs(age / F - 3) / 5, 0) -- se agacha 4 cuadros y empuja
 	local push = math.clamp(1 - math.abs(age / F - 8) / 9, 0, 1)
 	local grow = math.clamp(age / (6 * F), 0, 1)
-	local lean = (3 + (7 + 2 * mass) * fast) * grow + (6 + 4 * mass) * push
+	local lean = (3 + (7 + 2 * mass + 2 * light) * fast) * grow + (6 + 4 * mass) * push
 	-- De lado giran las caderas hacia donde va y el pecho sigue al frente; de espaldas, al revés.
 	local toward = if d.Z < 0.2 then d else -d
 	local yaw = math.clamp(math.deg(math.atan2(-toward.X, -toward.Z)), -60, 60)
@@ -529,7 +548,7 @@ function Moves.run(phase: number, speed: number, d: Vector3, age: number, armed:
 	local pose: Pose = {
 		PS = V(0, hipY, 0) + d * 0.12 * fast, GR = V(1, 0, 0),
 		RT = V(d.Z * lean * 0.55, yaw * 0.75 + twist * wave, -d.X * lean * 0.5 + (3.5 + 1.2 * mass) * fast * math.sin(2 * math.pi * (phase - duty / 2 + 0.25))),
-		WS = V(d.Z * lean * 0.55 - 5 * crouch, -yaw * 0.6 - twist * 2 * wave, -d.X * lean * 0.3),
+		WS = V(d.Z * (lean * 0.55 + (if rigid then 1 else 5) * light * fast * grow) - 5 * crouch, -yaw * 0.6 - twist * 2 * wave, -d.X * lean * 0.3),
 		HD = V(-d.Z * lean * 0.8 + 4 * crouch, -yaw * 0.15 + twist * wave, d.X * lean * 0.5),
 		GL = V(0, 0, 0), HB = V(0.05, 0.1, -1),
 	}
@@ -538,7 +557,11 @@ function Moves.run(phase: number, speed: number, d: Vector3, age: number, armed:
 	end
 	pose.HL = swing(wave, -1)
 	pose.HR = swing(-wave, 1)
-	if armed then -- la espada al hombro: codo doblado y la hoja detrás. De aquí sale solo el primer tajo
+	if armed and light > 0 then -- brazos atrás, pegados al viento, y la hoja baja
+		pose.HR = V(1.25, -0.75 + 0.05 * wave, 0.8 + 0.1 * wave)
+		pose.HL = V(-1.25, -0.75 - 0.05 * wave, 0.8 - 0.1 * wave)
+		pose.HB = V(0.2, -0.72, -0.6)
+	elseif armed then -- la espada al hombro: codo doblado y la hoja detrás. De aquí sale solo el primer tajo
 		pose.HR = V(1.2, -0.28 + 0.07 * wave, -0.42 + 0.14 * wave)
 		pose.HB = V(0.24, 0.72 + 0.04 * wave, 0.64)
 	end
@@ -579,8 +602,8 @@ function Moves.run(phase: number, speed: number, d: Vector3, age: number, armed:
 end
 
 -- Frenada: clava un pie delante, el tronco se va atrás y luego recoge el otro. lead: el pie que pisa.
-function Moves.brake(from: Pose, d: Vector3, lead: string, heavy: boolean?): Clip
-	local more = if heavy then 1.5 else 1 -- el arma sigue tirando de él
+function Moves.brake(from: Pose, d: Vector3, lead: string, build: string?): Clip
+	local more = if build == "heavy" then 1.5 else 1 -- el arma sigue tirando de él
 	local tracks = begin(from)
 	local other = if lead == "R" then "L" else "R"
 	note(4 * F, "Brake")

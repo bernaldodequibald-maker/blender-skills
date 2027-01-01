@@ -115,12 +115,12 @@ do
 	local rigid = Env.rig == "R6"
 	local stride = Moves.stride(16, rigid)
 	local ahead = V3.new(0, 0, -1)
-	for _, id in { "Espada", "Hacha" } do
-		local heavy = Weapons.List[id].heavy
-		local function run(t, age) return Moves.run((0.1 + t * 16 / stride) % 1, 16, ahead, age, true, rigid, heavy) end
+	for _, id in { "Espada", "Hacha", "Daga" } do
+		local build = Weapons.List[id].build
+		local function run(t, age) return Moves.run((0.1 + t * 16 / stride) % 1, 16, ahead, age, true, rigid, build) end
 		single(id .. "_Arranque", { dur = 0.4, planted = true, at = function(t) return run(t, t) end }, 0.4, {}, {})
 		single(id .. "_Carrera", { dur = stride / 16, planted = true, at = function(t) return run(t, 9) end }, stride / 16, {}, {})
-		made = Moves.brake(run(0, 9), ahead, "L", heavy)
+		made = Moves.brake(run(0, 9), ahead, "L", build)
 		single(id .. "_Frenada", made, made.dur, {}, {})
 	end
 end

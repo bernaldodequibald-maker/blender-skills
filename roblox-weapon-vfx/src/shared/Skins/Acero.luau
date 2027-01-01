@@ -10,11 +10,12 @@ local WHITE = hex("#ffffff")
 local AIR = hex("#c9d3dc")
 local Espada = require(script.Parent.Parent.EspadaAcero)
 local Hacha = require(script.Parent.Parent.HachaAcero)
+local Daga = require(script.Parent.Parent.DagaAcero)
 
 return {
 	id = "Acero",
 	displayName = "Acero",
-	weapons = { Espada = Espada, Hacha = Hacha },
+	weapons = { Espada = Espada, Hacha = Hacha, Daga = Daga },
 	phases = {
 		anticipation = {
 			{ kind = "Sound", sound = "SFX_Swing", at = 0.03, pitch = 1, volume = 0.5 },

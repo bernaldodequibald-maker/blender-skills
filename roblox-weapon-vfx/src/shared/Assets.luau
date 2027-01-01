@@ -56,6 +56,8 @@ Assets.Sounds = {
 	SFX_Hacha_Corte = { id = "", fallback = LUNGE }, -- aire pesado
 	SFX_Hacha_Golpe = { id = "", fallback = THUD }, -- hierro contra cuerpo
 	SFX_Hacha_Tierra = { id = "", fallback = THUD }, -- la losa que se parte
+	SFX_Daga_Corte = { id = "", fallback = SLASH }, -- silbido corto
+	SFX_Daga_Filo = { id = "", fallback = UNSHEATH }, -- roce fino del filo
 	SFX_Hit = { id = "", fallback = THUD },
 	SFX_Hit_Heavy = { id = "", fallback = THUD },
 	SFX_Cristal_Form = { id = "" },

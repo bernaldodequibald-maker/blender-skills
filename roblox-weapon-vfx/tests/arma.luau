@@ -1,4 +1,4 @@
--- lune run tests/arma [R6|R15] [Espada|Hacha] : un arma entera en el juego normal. Tiempos del combo, topes de cada articulación,
+-- lune run tests/arma [R6|R15] [Espada|Hacha|Daga] : un arma entera en el juego normal. Tiempos del combo, topes de cada articulación,
 -- carrera (arranque, zancada clavada al suelo, frenada), arma en la mano, estela y tamaño de los efectos.
 local process = require("@lune/process")
 local Env = require("./env")
@@ -8,7 +8,7 @@ local FRAME = 1 / 60
 Env.rig = process.args[1] or "R15"
 local R6 = Env.rig == "R6"
 local ID = process.args[2] or "Espada"
-local WANT = ({ Espada = { caps = { 6, 6, 8, 14 }, tip = 5.1, lean = { 7, 13 } }, Hacha = { caps = { 7, 7, 9, 16 }, tip = 4.6, lean = { 9, 16 } } })[ID]
+local WANT = ({ Espada = { caps = { 6, 6, 8, 14 }, tip = 5.1, lean = { 7, 13 } }, Hacha = { caps = { 7, 7, 9, 16 }, tip = 4.6, lean = { 9, 16 } }, Daga = { caps = { 5, 5, 6, 10 }, tip = 2.5, lean = { 10, 18 } } })[ID]
 local me = Env.newPlayer("Yo", V3.new(0, 3, 0))
 local foe = Env.newPlayer("Rival", V3.new(0, 3, -5))
 Env.setLocal(me)
@@ -74,7 +74,18 @@ local sent = #Env.log.damage
 key("Attack", true)
 local fovs = {}
 local nailed, longest, before = 0, 0, nil -- cuadros seguidos con la punta quieta junto al suelo
+local air, touched = 0, false -- cuadros con los dos pies en el aire tras el remate, y si luego pisa
+local function hop(landed)
+	if landed < 4 then return end
+	local least = math.huge
+	for _, name in if R6 then { "Left Leg", "Right Leg" } else { "LeftFoot", "RightFoot" } do
+		local part = mine[name]
+		for _, x in { -0.5, 0.5 } do for _, z in { -0.5, 0.5 } do least = math.min(least, (part.CFrame * V3.new(x * part.Size.X, -part.Size.Y / 2, z * part.Size.Z)).Y) end end
+	end
+	if least > 0.3 then air += 1 elseif air > 0 and least < 0.1 then touched = true end
+end
 local function nail(landed)
+	hop(landed)
 	local _, point = Carry.edge(mine)
 	if point and landed >= 4 then
 		local here = point.WorldPosition
@@ -99,6 +110,7 @@ check("el arma se ve en la mano", drawn)
 local base, tip = Carry.edge(mine)
 local hand = mine:FindFirstChild(if R6 then "Right Arm" else "RightHand")
 check("y la estela sale de su punta", base ~= nil and math.abs((tip.WorldPosition - hand.CFrame.Position).Magnitude - WANT.tip) < 1.2, base and n((tip.WorldPosition - hand.CFrame.Position).Magnitude))
+if ID == "Daga" then check("el remate lo despega del suelo y cae de pie", air >= 6 and air < 24 and touched, `{air} cuadros en el aire`) end
 if ID == "Hacha" then check("tras el remate se queda clavada, con media hoja fuera", longest >= 10, `{longest} cuadros`) end
 check("los golpes ligeros no mueven el zoom", (fovs[1] or 0) < 0.1 and (fovs[2] or 0) < 0.1, `{n(fovs[1] or 0)} / {n(fovs[2] or 0)}`)
 check("el remate sí", (fovs[4] or 0) > 3, n(fovs[4] or 0))
@@ -200,7 +212,7 @@ for name, way in { ["de lado"] = V3.new(1, 0, 0), ["de espaldas"] = V3.new(0, 0,
 	check(`{name}: sin romperse`, over < 3, `{n(over)}° {which}`)
 	run(0.8, 0, way)
 end
-me:SetAttribute("WeaponId", "Daga")
+me:SetAttribute("WeaponId", "Lanza")
 run(0.5, 16, F)
 check("las demás armas siguen con la carrera del juego", Gait.count() == 0)
 run(0.5, 0, F)
