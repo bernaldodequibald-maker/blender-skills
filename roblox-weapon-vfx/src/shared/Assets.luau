@@ -58,6 +58,8 @@ Assets.Sounds = {
 	SFX_Hacha_Tierra = { id = "", fallback = THUD }, -- la losa que se parte
 	SFX_Daga_Corte = { id = "", fallback = SLASH }, -- silbido corto
 	SFX_Daga_Filo = { id = "", fallback = UNSHEATH }, -- roce fino del filo
+	SFX_Lanza_Punta = { id = "", fallback = LUNGE }, -- estocada: aire que se abre
+	SFX_Lanza_Asta = { id = "", fallback = SLASH }, -- barrido del asta
 	SFX_Hit = { id = "", fallback = THUD },
 	SFX_Hit_Heavy = { id = "", fallback = THUD },
 	SFX_Cristal_Form = { id = "" },

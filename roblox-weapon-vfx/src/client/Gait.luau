@@ -91,6 +91,7 @@ function Gait.step(model: Model, root: BasePart, weaponId: string, near: boolean
 	if brake then
 		local t = state.clock - state.since
 		pose = brake.at(t)
+		state.pose = pose
 		while brake.marks[state.mark + 1] and brake.marks[state.mark + 1].at <= t do
 			state.mark += 1
 			if brake.marks[state.mark].name == "Brake" then
@@ -110,6 +111,16 @@ function Gait.step(model: Model, root: BasePart, weaponId: string, near: boolean
 	end
 	local w = state.weight
 	Poser.apply(state.rig, table.clone(pose :: Moves.Pose), w * w * (3 - 2 * w), 1, nil, nil, nil, nil, state.clock)
+end
+
+-- Hacia dónde apunta el arma, en el mundo, y cuánto manda.
+function Gait.blade(model: Model): (Vector3?, number)
+	local state = states[model]
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not state or not state.pose or not state.pose.HB or not root or not root:IsA("BasePart") then
+		return nil, 0
+	end
+	return root.CFrame:VectorToWorldSpace((state.pose.HB :: Vector3).Unit), math.clamp(state.weight, 0, 1)
 end
 
 -- ¿Están las piernas en sus manos? (MotionController deja entonces las suyas.)

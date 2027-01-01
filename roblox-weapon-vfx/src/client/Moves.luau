@@ -211,9 +211,13 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 		body(pull - 11 * F, shaped(follow, hit, 0.04))
 		body(pull - 3 * F, follow)
 		local up = table.clone(follow)
+		if thrust then -- desclava echándose atrás entero
+			up.lean, up.bow, up.hip, up.chest, up.tilt, up.at, up.free = 6, 4, -26, -24, -4, follow.at + V(0.25, 0.3, 1.35), V(-0.2, -0.2, -1.2)
+		else
 		up.lean, up.bow, up.hip, up.chest, up.tilt, up.at, up.free = 12, 10, -14, -16, -6, follow.at + V(0.1, 0.75, 0.75), V(-0.3, 0.1, -1)
+		end
 		body(pull + 6 * F, up)
-		note(pull, "Pull")
+		note(pull, if thrust then "Draw" else "Pull")
 	elseif strike.land then
 		body(rest, strike.land) -- cae
 		note(rest, "FootDown_L")
@@ -300,16 +304,26 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 	local wait, back = load.hand :: Vector3, load.blade :: Vector3
 	hand(ready + 1 * F, wait, back)
 	if thrust then
-		local long = if step.finisher then 1.95 else 1.8
-		hand(w - 0.5 * F, wait + V(0.03, 0, 0.12), back)
-		hand(w + a * 0.5, V(0.25, 0, -long), V(0, 0.02, -1))
-		hand(stop, V(0.2, 0.02, -long - 0.12), V(0, 0.03, -1))
-		hand(rest, V(0.4, -0.12, -long * 0.8), V(0, 0.08, -1))
+		-- Como un taco: la izquierda guía el asta delante y la derecha la empuja a través.
+		local up = math.sin((step.pitch or 0) * DEG)
+		local long, point = if step.finisher then 2 else 1.75, V(0, 0.02 + up, -1)
+		local out = V(0.3, up * 1.2, -long)
+		hand(w - 0.5 * F, wait + V(0.03, 0, 0.15), back) -- un último apretón hacia atrás
+		hand(w + a * 0.5, out, point)
+		hand(stop, out + V(-0.04, 0.02, -0.1), point)
+		if strike.stuck then
+			hand(pull - 3 * F, out + V(-0.04, 0.02, -0.06), point)
+			hand(pull + 4 * F, V(1.15, -0.5, 0.35), V(0.04, 0.1, -1)) -- la saca de un tirón
+		else
+			hand(stop + 2 * F, out, point)
+			hand(rest + 1 * F, V(1, -0.45, 0.05), V(-0.06, 0.08, -1)) -- y vuelve a la cadera, lista para otra
+		end
 		if grip then
-			add(tracks, go, { GL = V(1, 1.25, 0) })
-			add(tracks, w + a * 0.5, { GL = V(0.2, 0.3, 0) }) -- la izquierda suelta y sale atrás
-			add(tracks, stop, { GL = V(0, 0.3, 0) })
-			add(tracks, rest, { GL = V(0, 0.3, 0) })
+			local free = step.finisher == true -- en el remate suelta la guía para llegar más lejos
+			add(tracks, go, { GL = V(1, 1.5, 0) })
+			add(tracks, w + a * 0.5, { GL = V(if free then 0 else 1, 0.6, 0) })
+			add(tracks, stop + 2 * F, { GL = V(if free then 0 else 1, 0.6, 0) })
+			add(tracks, if strike.stuck then pull + 4 * F else rest + 1 * F, { GL = V(1, 1.3, 0) })
 		end
 	else
 		local function at(u: number, reach: number): Vector3
@@ -561,6 +575,9 @@ function Moves.run(phase: number, speed: number, d: Vector3, age: number, armed:
 		pose.HR = V(1.25, -0.75 + 0.05 * wave, 0.8 + 0.1 * wave)
 		pose.HL = V(-1.25, -0.75 - 0.05 * wave, 0.8 - 0.1 * wave)
 		pose.HB = V(0.2, -0.72, -0.6)
+	elseif armed and build == "long" then -- el asta a la cadera, con la punta por delante
+		pose.HR = V(1.15, -0.8 + 0.05 * wave, 0.15 - 0.12 * wave)
+		pose.HB = V(0.06, 0.16 + 0.03 * wave, -1)
 	elseif armed then -- la espada al hombro: codo doblado y la hoja detrás. De aquí sale solo el primer tajo
 		pose.HR = V(1.2, -0.28 + 0.07 * wave, -0.42 + 0.14 * wave)
 		pose.HB = V(0.24, 0.72 + 0.04 * wave, 0.64)

@@ -68,11 +68,14 @@ Weapons.List = {
 	},
 	Lanza = {
 		id = "Lanza",
+		carry = true,
+		gait = true,
+		build = "long", -- corre con el asta a la cadera, apuntando adelante
 		steps = {
-			{ profile = "SpearThrust", radius = 11, roll = 0, damage = 5, hitboxSize = V(4, 5, 11), hitboxOffset = V(0, 0, -6) },
-			{ profile = "SpearArc", radius = 9, roll = 190, damage = 5, hitboxSize = V(14, 6, 9), hitboxOffset = V(0, 0, -4.5) },
-			{ profile = "SpearThrust", radius = 11, roll = 90, damage = 6, hitboxSize = V(4, 5, 11), hitboxOffset = V(0, 0, -6) },
-			{ profile = "SpearThrust", radius = 15, roll = 45, damage = 12, hitboxSize = V(5, 6, 15), hitboxOffset = V(0, 0, -8), finisher = true },
+			{ profile = "SpearThrust", radius = 11, roll = 0, height = -0.3, damage = 5, hitboxSize = V(4, 5, 11), hitboxOffset = V(0, 0, -6) },
+			{ profile = "SpearArc", radius = 9, roll = 186, height = -1.7, damage = 5, hitboxSize = V(14, 6, 9), hitboxOffset = V(0, 0, -4.5) },
+			{ profile = "SpearThrust", radius = 11, roll = 90, pitch = 12, height = -0.3, damage = 6, hitboxSize = V(4, 5, 11), hitboxOffset = V(0, 0, -6) },
+			{ profile = "SpearThrust", radius = 15, roll = 45, height = -0.5, damage = 12, hitboxSize = V(5, 6, 15), hitboxOffset = V(0, 0, -8), finisher = true },
 		},
 	},
 } :: any

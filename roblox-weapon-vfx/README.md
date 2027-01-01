@@ -208,7 +208,7 @@ de `hits` y dos cuadros de impacto (negro y claro) donde se pidan. Para una ulti
 
 ## Animaciones en Blender
 
-`tools/blender` lleva las 86 animaciones a Blender (16 golpes, 4 combos con su víctima, reacciones, guardia, dash, arranque, carrera y frenada de la Espada, el Hacha y la Daga, 12 ultis, Ibis y FightKard) y de vuelta
+`tools/blender` lleva las 89 animaciones a Blender (16 golpes, 4 combos con su víctima, reacciones, guardia, dash, arranque, carrera y frenada de la Espada, el Hacha, la Daga y la Lanza, 12 ultis, Ibis y FightKard) y de vuelta
 a Roblox, en R15 y en R6, a 60 fps y con los tiempos del juego como marcas. Necesita Blender 5 o `pip install bpy numpy`.
 
 ```
@@ -308,7 +308,7 @@ Prueba con red simulada: `lune run tests/combo`. Vídeo de una partida: `lune ru
 
 ## La Espada, completa
 
-Es la primera arma llevada al nivel nuevo en el juego normal. Después van el Hacha y la Daga (abajo).
+Es la primera arma llevada al nivel nuevo en el juego normal. Después van el Hacha, la Daga y la Lanza (abajo).
 
 - **Combo**: cada golpe carga, se para (`hold`: 2, 2, 3 y 4 cuadros) y revienta. Hitstop de 5, 5, 6 y 10 cuadros, igual en todas las armas.
 - **Reacciones**: el sentido del corte decide hacia dónde gira la víctima y si le abre el pecho o lo hunde; el 3.º la hace retroceder dos pasos y el remate la lanza, rebota y se levanta.
@@ -319,7 +319,7 @@ Es la primera arma llevada al nivel nuevo en el juego normal. Después van el Ha
   Una skin cambia lo que quiera para un arma con `weapons = { Espada = {...} }`. Las demás skins conservan sus efectos con la Espada.
 - **Cámara**: el zoom solo se mueve en el remate y la sacudida se apaga en 0,15 s. **Sonido**: `SFX_Espada_Corte`, `SFX_Espada_Remate` y `SFX_Espada_Acero` en `Assets.Sounds`.
 
-Prueba: `lune run tests/arma [R6|R15] [Espada|Hacha|Daga]`.
+Prueba: `lune run tests/arma [R6|R15] [Espada|Hacha|Daga|Lanza]`.
 
 ## El Hacha, completa
 
@@ -339,6 +339,16 @@ Mismos tiempos que las demás. Aquí lo que manda es ir bajo y pegado al rival:
 - **Carrera** con `build = "light"`: la más inclinada, con los brazos atrás y la hoja baja.
 - **Efectos** (`shared/DagaAcero`): filos finos color jade. Cada golpe deja dos cortes cruzados, y tras el remate las heridas se abren tarde, en el aire. Tope de 5, 6 y 10 studs.
 - **Sonido**: `SFX_Daga_Corte` y `SFX_Daga_Filo` en `Assets.Sounds`.
+
+## La Lanza, completa
+
+Mismos tiempos que las demás. Es el arma de distancia: todo va en línea recta al rival.
+
+- **Combo**: estocada al pecho, barrido que abre sitio, estocada que sube desde agachado y un remate que lo atraviesa, aguanta con la lanza extendida y la arranca de un tirón.
+- **Asta**: con `slip` (en `client/Arms`) resbala en la mano y apunta a donde dice la animación. La muñeca sola no llegaba, y la punta se iba hacia arriba.
+- **Carrera** con `build = "long"`: el asta a la cadera, con la punta por delante.
+- **Efectos** (`shared/LanzaAcero`): violeta. Una aguja de luz sobre el asta, anillos de aire y una salida por detrás de la víctima. Tope de 6, 7 y 14 studs.
+- **Sonido**: `SFX_Lanza_Punta` y `SFX_Lanza_Asta` en `Assets.Sounds`.
 
 ## Marcadores en tus animaciones
 

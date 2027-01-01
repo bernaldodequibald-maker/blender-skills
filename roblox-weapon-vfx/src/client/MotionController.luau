@@ -176,6 +176,18 @@ function MotionController.stop(model: Model, now: boolean?)
 	end
 end
 
+-- Hacia dónde tiene que apuntar el arma ahora, en el mundo, y cuánto manda (0..1).
+function MotionController.blade(model: Model): (Vector3?, number)
+	local way, power = Gait.blade(model)
+	local play = playing[model]
+	if play and play.clip.planted and play.pose.HB then
+		local own = play.root.CFrame:VectorToWorldSpace((play.pose.HB :: Vector3).Unit)
+		local mixed = if way then way:Lerp(own, play.weight) else own
+		return if mixed.Magnitude > 0.05 then mixed.Unit else own, math.max(power, play.weight)
+	end
+	return way, power
+end
+
 function MotionController.count(): number
 	local n = 0
 	for _ in playing do

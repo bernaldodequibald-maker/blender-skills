@@ -15,7 +15,7 @@ local Arms = {}
 
 -- Una pieza: tamaño y sitio desde la empuñadura. La punta sale hacia -Z y el filo hacia +Y.
 type Bit = { size: Vector3, at: CFrame, color: Color3, material: Enum.Material?, ball: boolean?, glow: boolean? }
-type Model = { bits: { Bit }, both: boolean?, pair: boolean?, twin: boolean?, tip: number, heel: number }
+type Model = { bits: { Bit }, both: boolean?, pair: boolean?, twin: boolean?, slip: boolean?, tip: number, heel: number }
 
 local V, hex = Vector3.new, Color3.fromHex
 local METAL, WOOD, NEON = Enum.Material.Metal, Enum.Material.Wood, Enum.Material.Neon
@@ -50,7 +50,7 @@ local MODELS: { [string]: Model } = {
 		{ size = V(0.11, 0.35, 0.35), at = at(0, 0, -1.95, 45), color = STEEL, material = METAL },
 		{ size = V(0.16, 0.12, 1.4), at = at(0, 0, -1.15), color = STEEL, glow = true },
 	} },
-	Lanza = { tip = 6.2, heel = 3, both = true, bits = {
+	Lanza = { tip = 6.2, heel = 3, both = true, twin = true, slip = true, bits = {
 		{ size = V(0.24, 0.24, 7.6), at = at(0, 0, -0.9), color = DARK, material = METAL },
 		{ size = V(0.36, 0.36, 0.5), at = at(0, 0, 2.8), color = GOLD, material = METAL },
 		{ size = V(0.4, 0.4, 0.4), at = at(0, 0, -4.5), color = GOLD, material = METAL },
@@ -153,7 +153,8 @@ local function palm(character: Instance, side: string): CFrame?
 end
 
 -- La mano manda; si la otra está sobre el mango, el mango va de una a otra.
-local function held(set: Set): (CFrame?, Vector3)
+-- want: con `slip` el asta resbala en la mano y apunta ahí aunque la muñeca no llegue.
+local function held(set: Set, way: Vector3?, power: number?): (CFrame?, Vector3)
 	local right = palm(set.owner, "Right")
 	if not right then
 		return nil, Vector3.zAxis
@@ -166,6 +167,10 @@ local function held(set: Set): (CFrame?, Vector3)
 			line = line.Unit * (if line:Dot(along) < 0 then -1 else 1)
 			along = along:Lerp(line, math.clamp((line:Dot(along) - 0.55) / 0.25, 0, 1)).Unit
 		end
+	end
+	if set.model.slip and way then
+		local mixed = along:Lerp(way, math.clamp(power or 0, 0, 1))
+		along = if mixed.Magnitude > 0.05 then mixed.Unit else way
 	end
 	return right, along
 end
@@ -189,7 +194,7 @@ local function put(set: Set, arm: Arm, frame: CFrame, dt: number)
 end
 
 -- t: reloj de la escena. stage: marco de la escena (los lanzamientos se escriben en él).
-function Arms.update(set: Set, t: number, stage: CFrame)
+function Arms.update(set: Set, t: number, stage: CFrame, way: Vector3?, power: number?)
 	local dt = if set.at then t - set.at else 0
 	set.at = t
 	local flying: Types.Throw? = nil
@@ -206,7 +211,7 @@ function Arms.update(set: Set, t: number, stage: CFrame)
 			end
 			continue
 		end
-		local hand, along = held(set)
+		local hand, along = held(set, way, power)
 		if not hand then
 			continue
 		end

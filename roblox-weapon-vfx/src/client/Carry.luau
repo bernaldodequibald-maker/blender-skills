@@ -12,6 +12,7 @@ local Weapons = require(Shared:WaitForChild("Weapons"))
 local Arms = require(script.Parent.Arms)
 
 local Carry = {
+	aim = nil :: ((Model) -> (Vector3?, number))?, -- hacia dónde apunta la animación (MotionController.blade)
 	cool = 5, -- segundos sin pegar hasta guardarla
 }
 
@@ -71,7 +72,12 @@ RunService:BindToRenderStep("CombatVFX_Carry", Enum.RenderPriority.Last.Value - 
 		if it.left <= 0 or not model.Parent or model:GetAttribute("InUltimate") then
 			drop(model)
 		else
-			Arms.update(it.set, it.clock, CFrame.new())
+			local way, power = nil, 0
+			local aim = Carry.aim
+			if aim then
+				way, power = aim(model)
+			end
+			Arms.update(it.set, it.clock, CFrame.new(), way, power)
 		end
 	end
 end)
