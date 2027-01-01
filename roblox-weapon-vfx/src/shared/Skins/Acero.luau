@@ -8,10 +8,12 @@ local num, col, hex, range = C.num, C.col, C.hex, C.range
 
 local WHITE = hex("#ffffff")
 local AIR = hex("#c9d3dc")
+local Espada = require(script.Parent.Parent.EspadaAcero)
 
 return {
 	id = "Acero",
 	displayName = "Acero",
+	weapons = { Espada = Espada },
 	phases = {
 		anticipation = {
 			{ kind = "Sound", sound = "SFX_Swing", at = 0.03, pitch = 1, volume = 0.5 },

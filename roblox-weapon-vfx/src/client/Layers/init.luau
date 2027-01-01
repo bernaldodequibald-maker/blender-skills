@@ -52,6 +52,9 @@ local function wanted(ctx: Context.Context, layer: Types.Layer): boolean
 	if layer.missing and Assets.texture(layer.missing) then
 		return false
 	end
+	if layer.steps and not table.find(layer.steps, ctx.stepIndex) then
+		return false
+	end
 	local finisher = ctx.step.finisher == true
 	return not ((layer.only == "finisher" and not finisher) or (layer.only == "light" and finisher))
 end

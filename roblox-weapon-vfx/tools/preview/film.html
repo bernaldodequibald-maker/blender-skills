@@ -40,7 +40,7 @@ const me=rig(bareHands?[0x14524a,0xc9a184,0x15191a,0xe0a040]:[0x2c3350,0xc9a184,
 const fc=Object.assign(document.createElement('canvas'),{width:128,height:128}),fg=fc.getContext('2d');fg.fillStyle='#17110f';
 for(const x of [40,88]){fg.beginPath();fg.ellipse(x,56,6,13,0,0,7);fg.fill();fg.save();fg.translate(x,34);fg.rotate(x<64?.22:-.22);fg.fillRect(-14,-3,28,6);fg.restore()}fg.fillRect(48,94,32,5);
 const ft=new T.CanvasTexture(fc);for(const g of [me,foe]){const f=new T.Mesh(new T.PlaneGeometry(1,1).rotateY(Math.PI),new T.MeshLambertMaterial({map:ft,transparent:true}));f.position.z=-.505;g.children[R6?1:2].add(f)}
-const sword=new T.Mesh(box,new T.MeshLambertMaterial({color:0xdfe6ee}));if(!/^(Ibis|FK_)/.test(data.skin))sc.add(sword);const arm=me.children[R6?3:5];
+const sword=new T.Mesh(box,new T.MeshLambertMaterial({color:0xdfe6ee}));if(!data.armed&&!/^(Ibis|FK_)/.test(data.skin))sc.add(sword);const arm=me.children[R6?3:5];
 
 const lit=new Set(['Concrete','Basalt','Slate','Plastic','Glass','SmoothPlastic']);
 const pVert=`attribute vec4 dummy;varying vec2 vU;varying float vY;uniform vec4 cell;void main(){vU=uv*cell.zw+cell.xy;vec4 w=modelMatrix*vec4(position,1.);vY=w.y;gl_Position=projectionMatrix*viewMatrix*w;}`;

@@ -115,7 +115,7 @@ local function playBeat(scene: Scene, beat: Types.UltBeat, tier: number)
 		character = scene.attacker.model,
 		root = scene.attacker.root,
 		step = {
-			profile = "SwordArc", radius = beat.radius or 10, roll = beat.roll or 0, windup = 0, active = 0.16, recover = 0,
+			profile = "SwordArc", radius = beat.radius or 10, roll = beat.roll or 0, windup = 0, hold = 0, active = 0.16, recover = 0,
 			damage = 0, hitstop = 0, hitboxSize = Vector3.zero, hitboxOffset = Vector3.zero, finisher = true,
 			cancel = 0, stun = 0, push = 0,
 		},

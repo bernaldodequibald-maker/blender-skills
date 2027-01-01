@@ -25,7 +25,8 @@ Tool.mark(good, times)
 Tool.mark(good, times) -- repetir no duplica
 local seen, total = {}, 0
 for _, k in good:GetChildren() do for _, m in k:GetChildren() do if m:IsA("KeyframeMarker") then seen[m.Name] = k.Time total += 1 end end end
-check("6 marcadores, sin duplicar", total == 6)
+check("10 marcadores, sin duplicar", total == 10)
+check("pausa, latigazo y final del impacto en orden", seen.WindupStart < seen.Hold and seen.Hold < seen.Smear and seen.Smear < seen.HitboxOn and seen.ImpactEnd > seen.HitboxOff)
 check("HitboxOn en el cuadro 6", math.abs(seen.HitboxOn - 0.1) < 1e-4)
 local notes = Tool.audit(good, times)
 check("una animación sana no da avisos", #notes == 0) for _, n in notes do print(n) end

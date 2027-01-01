@@ -1,0 +1,212 @@
+-- lune run tests/espada [R6|R15] : la Espada en el juego normal. Tiempos del combo, topes de cada articulación,
+-- carrera (arranque, zancada clavada al suelo, frenada), arma en la mano, estela y tamaño de los efectos.
+local process = require("@lune/process")
+local Env = require("./env")
+local V3, CF = Env.roblox.Vector3, Env.roblox.CFrame
+local K = Env.roblox.Enum
+local FRAME = 1 / 60
+Env.rig = process.args[1] or "R15"
+local R6 = Env.rig == "R6"
+local me = Env.newPlayer("Yo", V3.new(0, 3, 0))
+local foe = Env.newPlayer("Rival", V3.new(0, 3, -5))
+Env.setLocal(me)
+Env.camera.CFrame = CF.new(0, 6, 14)
+Env.ping, Env.wire = 0.08, function() return 0.04 end
+Env.require(Env.server["Main"])
+Env.require(Env.client)
+local Weapons, Limits = Env.require(Env.shared.Weapons), Env.require(Env.client.Limits)
+local Motion, Gait, Carry, Moves = Env.require(Env.client.MotionController), Env.require(Env.client.Gait), Env.require(Env.client.Carry), Env.require(Env.client.Moves)
+local Joints, CameraFX = Env.require(Env.client.Joints), Env.require(Env.client.CameraFX)
+local mine, root = Env.data(me.Character).canon, me.Character.HumanoidRootPart
+local failed = 0
+local function check(name, ok, value)
+	print(`  {if ok then "ok   " else "FALLA"} {name}{if value ~= nil then `  ({value})` else ""}`)
+	if not ok then failed += 1 end
+end
+local function n(x) return math.round(x * 1000) / 1000 end
+local function key(name, down) Env.actions["CombatVFX_" .. name](nil, if down then K.UserInputState.Begin else K.UserInputState.End) end
+
+print("Combo")
+do -- el tronco se para en la pausa y la punta viaja en el golpe
+	local steps = Weapons.List.Espada.steps
+	for i, want in { { 2, 5 }, { 2, 5 }, { 3, 6 }, { 4, 10 } } do
+		check(`golpe {i}: pausa de {want[1]} cuadros y hitstop de {want[2]}`, math.abs(steps[i].hold - want[1] / 60) < 1e-6 and math.abs(steps[i].hitstop - want[2] / 60) < 1e-6)
+		local clip = Moves.swing("Espada", i)
+		local at = {}
+		for _, m in clip.marks do at[m.name] = at[m.name] or m.at end
+		local function speed(t) return math.abs(clip.at(t + 0.004).WS.Y - clip.at(t - 0.004).WS.Y) / 0.008 end
+		local still, fast = speed((at.Hold + steps[i].windup - 2.6 / 60) / 2 + FRAME), 0 -- el pecho va un cuadro detrás de la cadera
+		for k = 0, 10 do fast = math.max(fast, speed(steps[i].windup - 2.6 / 60 + k * 0.01)) end
+		check("la pausa se nota frente al tajo", still < fast * 0.25, `{math.round(still)} frente a {math.round(fast)} °/s`)
+		check("marcadores en orden", at.WindupStart < at.Hold and at.Hold < at.Smear and at.Smear < at.Impact and at.Impact < at.ImpactEnd)
+	end
+end
+
+-- Topes: brazos, tronco y cabeza dentro de lo que dobla una persona; las bisagras no se doblan al revés.
+local rigs = { Joints.find(mine), Joints.find(foe.Character) }
+local over, which = 0, ""
+local function joints()
+	for r, list in rigs do
+		for channel, joint in list do
+			local move = joint.turn * joint.object.Transform * joint.turn:Inverse()
+			local ball = Limits.Ball[channel]
+			if ball and not channel:find("^[RL][LF]$") then
+				local swing = Limits.split(move)
+				local _, angle = Limits.axis(swing)
+				if math.deg(angle) - ball.swing > over then over, which = math.deg(angle) - ball.swing, channel .. r end
+			elseif Limits.Hinge[channel] then
+				local _, angle = Limits.axis(move)
+				local axis = Limits.axis(move)
+				local bend = math.deg(angle) * math.sign(axis.X)
+				local out = math.max(Limits.Hinge[channel][1] - bend, bend - Limits.Hinge[channel][2])
+				if math.deg(angle) > 1 and out > over then over, which = out, channel .. r end
+			end
+		end
+	end
+end
+foe.Character:FindFirstChildOfClass("Humanoid").Health = 1000
+local drawn = false
+Env.run(4)
+local sent = #Env.log.damage
+key("Attack", true)
+local fovs = {}
+Env.run(2.3, FRAME, function()
+	joints()
+	drawn = drawn or Carry.armed(mine)
+	local landed = #Env.log.damage - sent
+	fovs[landed] = math.max(fovs[landed] or 0, 70 - Env.camera.FieldOfView)
+end)
+key("Attack", false)
+Env.run(1.5, FRAME, joints)
+check("ninguna articulación pasa de su tope", over < 5, `{n(over)}° {which}`) -- el freno del brazo puede ir unos grados por fuera entre dos poses buenas
+check("la espada se ve en la mano", drawn)
+local base, tip = Carry.edge(mine)
+local hand = mine:FindFirstChild(if R6 then "Right Arm" else "RightHand")
+check("y la estela sale de su punta", base ~= nil and math.abs((tip.WorldPosition - hand.CFrame.Position).Magnitude - 5.1) < 1.2, base and n((tip.WorldPosition - hand.CFrame.Position).Magnitude))
+check("los golpes ligeros no mueven el zoom", (fovs[1] or 0) < 0.1 and (fovs[2] or 0) < 0.1, `{n(fovs[1] or 0)} / {n(fovs[2] or 0)}`)
+check("el remate sí", (fovs[4] or 0) > 3, n(fovs[4] or 0))
+Env.run(6)
+check("y se guarda al enfriarse el combate", not Carry.armed(mine))
+check("todo suelto", Motion.count() == 0 and Gait.count() == 0)
+
+print("Carrera")
+local speed = 0
+local feet = if R6 then { "Left Leg", "Right Leg" } else { "LeftFoot", "RightFoot" }
+local size = mine[feet[1]].Size
+local function soles() -- punto de apoyo de cada pie y su altura
+	local out = {}
+	for i, name in feet do
+		local cf = mine[name].CFrame
+		local low, spot = math.huge, nil
+		for _, x in { -0.5, 0.5 } do for _, z in { -0.5, 0.5 } do
+			local p = cf * V3.new(x * size.X, -size.Y / 2, z * size.Z)
+			low = math.min(low, p.Y)
+		end end
+		spot = cf
+		out[i] = { low = low, spot = spot }
+	end
+	return out
+end
+local function touch(a, b) -- cuánto se ha movido la esquina que toca el suelo
+	local best, low = V3.zero, math.huge
+	for _, x in { -0.5, 0.5 } do for _, z in { -0.5, 0.5 } do
+		local corner = V3.new(x * size.X, -size.Y / 2, z * size.Z)
+		if (a * corner).Y < low then best, low = a * corner - b * corner, (a * corner).Y end
+	end end
+	return best
+end
+local function torso() return root.CFrame:ToObjectSpace(mine[if R6 then "Torso" else "UpperTorso"].CFrame) end
+local heard = {}
+local inner = Gait.heard
+Gait.heard = function(model, name, spot) heard[name] = (heard[name] or 0) + 1 inner(model, name, spot) end
+local function run(seconds, want, way, each)
+	Env.run(seconds, FRAME, function()
+		speed += math.clamp(want - speed, -200 / 60, 130 / 60)
+		root.AssemblyLinearVelocity = way * speed
+		if each then each() end
+		local at = root.CFrame.Position + way * speed / 60
+		root.CFrame = root.CFrame.Rotation + at
+		root.Position = at
+	end)
+end
+local F = V3.new(0, 0, -1)
+local low, leanStart, leanRun, k = 0, 0, 0, 0
+local function lean() return -math.deg(math.asin(math.clamp(torso().UpVector.Z, -1, 1))) end -- + adelante
+run(0.3, 16, F, function()
+	low = math.min(low, torso().Position.Y)
+	leanStart = math.max(leanStart, lean())
+end)
+local rest = if R6 then 0 else 0.2
+check("arranca agachándose", low < rest - (if R6 then 0.25 else 0.45), n(low))
+check("y se vence hacia delante para coger fuerza", leanStart > 10, `{n(leanStart)}°`)
+local prev, slid, planted, total, jump, last = nil, 0, { 0, 0 }, 0, 0, nil
+run(1.6, 16, F, function()
+	leanRun += lean() k += 1
+	local now = soles()
+	if prev then
+		for i = 1, 2 do
+			if now[i].low < 0.02 and prev[i].low < 0.02 then
+				local d = touch(now[i].spot, prev[i].spot)
+				slid = math.max(slid, V3.new(d.X, 0, d.Z).Magnitude)
+				planted[i] += 1
+			end
+		end
+	end
+	total += 1
+	prev = now
+	local t = torso()
+	if last then jump = math.max(jump, math.deg(math.acos(math.clamp(t.LookVector:Dot(last.LookVector), -1, 1)))) end
+	last = t
+end)
+leanRun /= k
+check("corre inclinado 8-12°", leanRun > 7 and leanRun < 13, `{n(leanRun)}°`)
+check("los dos pies pisan", planted[1] > 8 and planted[2] > 8, `{planted[1]} y {planted[2]} cuadros de {total}`)
+check("y el que pisa no patina", slid < (if R6 then 0.12 else 0.05), `{n(slid)} studs/cuadro`)
+check("el tronco va suave", jump < 9, `{n(jump)}°/cuadro`)
+local back = 0
+run(0.7, 0, F, function() back = math.min(back, lean()) end)
+check("frena echando el tronco atrás", back < -6 and (heard.Brake or 0) == 1, `{n(back)}°`)
+check("avisa de cada pisada", (heard.FootDown_R or 0) >= 3 and (heard.FootDown_L or 0) >= 3 and heard.RunStart == 1)
+Env.run(1)
+check("parado suelta el cuerpo", Gait.count() == 0 and Motion.count() == 0)
+local clean = true
+for _, joint in rigs[1] do clean = clean and joint.object.Transform.Position.Magnitude < 0.01 and joint.object.Transform.LookVector.Z < -0.999 end
+check("y vuelve a tu animación de reposo", clean)
+for name, way in { ["de lado"] = V3.new(1, 0, 0), ["de espaldas"] = V3.new(0, 0, 1), ["en diagonal"] = V3.new(-1, 0, -1).Unit } do
+	over, which, prev, slid = 0, "", nil, 0
+	run(0.9, 16, way, function()
+		joints()
+		local now = soles()
+		if prev then for i = 1, 2 do if now[i].low < 0.02 and prev[i].low < 0.02 then local d = touch(now[i].spot, prev[i].spot) slid = math.max(slid, V3.new(d.X, 0, d.Z).Magnitude) end end end
+		prev = now
+	end)
+	check(`{name}: sin romperse`, over < 3, `{n(over)}° {which}`)
+	run(0.8, 0, way)
+end
+me:SetAttribute("WeaponId", "Hacha")
+run(0.5, 16, F)
+check("las demás armas siguen con la carrera del juego", Gait.count() == 0)
+run(0.5, 0, F)
+me:SetAttribute("WeaponId", "Espada")
+
+print("Efectos")
+do -- tope de tamaño por fuerza, y nada grande hasta que pasa el hitstop
+	local skin = Env.require(Env.shared.Skins).get("Acero", "Espada")
+	local ShapeMath, steps = Env.require(Env.client.ShapeMath), Weapons.List.Espada.steps
+	local caps, bad = { 6, 6, 8, 14 }, nil
+	for _, layer in skin.phases.impact do
+		if layer.kind ~= "Emit" and layer.kind ~= "Mesh" and layer.kind ~= "Beam" then continue end
+		for i = 1, 4 do
+			if layer.steps and not table.find(layer.steps, i) then continue end
+			local wide = 0
+			if layer.kind == "Mesh" then for _, s in layer.scale do wide = math.max(wide, s * (if layer.shape == "Needle" then 2 elseif ShapeMath.isStyle(layer.shape) then steps[i].radius * 2 * math.sin(math.rad(75)) else 2)) end
+			elseif layer.kind == "Beam" then wide = (layer.inner + layer.length) * 1.5 else for _, p in layer.props.Size.Keypoints do wide = math.max(wide, p.Value) end end
+			if wide > caps[i] * 1.25 then bad = `golpe {i}: {layer.kind} de {wide}` end
+			if (layer.at or 0) < 0.04 and wide > 3.5 then bad = `golpe {i}: {layer.kind} de {wide} durante el hitstop` end
+		end
+	end
+	check("ninguno pasa de su tope ni tapa el hitstop", bad == nil, bad)
+end
+check("sin avisos", #Env.log.warnings == 0, Env.log.warnings[1])
+print(if failed == 0 then "\nTodo en verde" else `\n{failed} fallos`)
+process.exit(if failed == 0 then 0 else 1)

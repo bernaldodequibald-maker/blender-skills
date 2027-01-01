@@ -208,7 +208,7 @@ de `hits` y dos cuadros de impacto (negro y claro) donde se pidan. Para una ulti
 
 ## Animaciones en Blender
 
-`tools/blender` lleva las 77 animaciones a Blender (16 golpes, 4 combos con su víctima, reacciones, guardia, dash, 12 ultis, Ibis y FightKard) y de vuelta
+`tools/blender` lleva las 80 animaciones a Blender (16 golpes, 4 combos con su víctima, reacciones, guardia, dash, arranque, carrera y frenada de la Espada, 12 ultis, Ibis y FightKard) y de vuelta
 a Roblox, en R15 y en R6, a 60 fps y con los tiempos del juego como marcas. Necesita Blender 5 o `pip install bpy numpy`.
 
 ```
@@ -301,14 +301,29 @@ se deducen para que siga encadenando.
   ping (0,1 s como mucho). Los tres atributos `Stunned`, `Blocking` y `Downed` los escribe él, y también `WalkSpeed` y los saltos
   mientras duran: si tu juego cambia esa velocidad (sprint), hazlo cuando no esté en ninguno de ellos.
 - **Cliente** (`CombatInput`): dibuja el golpe y el impacto sin esperar al ping, con la misma caja que el servidor (`shared/Hitbox`).
-  Guarda una pulsación adelantada hasta 0,25 s. El hitstop retrasa el golpe siguiente.
+  Guarda una pulsación adelantada hasta 0,3 s. El hitstop retrasa el golpe siguiente.
 - **Bloqueo:** para los golpes 1 a 3 de frente; el remate rompe la guardia. **Derribado:** no recibe golpes normales hasta levantarse.
 
 Prueba con red simulada: `lune run tests/combo`. Vídeo de una partida: `lune run tests/film <carpeta> Acero Espada COMBO [CUERPO]`.
 
+## La Espada, completa
+
+Es la primera arma llevada al nivel nuevo en el juego normal; las otras siguen su ejemplo.
+
+- **Combo**: cada golpe carga, se para (`hold`: 2, 2, 3 y 4 cuadros) y revienta. Hitstop de 5, 5, 6 y 10 cuadros, igual en todas las armas.
+- **Reacciones**: el sentido del corte decide hacia dónde gira la víctima y si le abre el pecho o lo hunde; el 3.º la hace retroceder dos pasos y el remate la lanza, rebota y se levanta.
+- **Carrera** (`client/Gait`, con `gait = true` en `shared/Weapons`): arranca agachándose, el pie que pisa se queda clavado y frena echando el tronco atrás.
+  Sustituye a tu animación de correr solo con esa arma; quita `gait` para volver a la tuya. Parado manda siempre tu animación.
+- **Arma en la mano** (`client/Carry`, con `carry = true`): sale con el primer golpe y se guarda a los 5 s. Si el personaje lleva un `Tool` o una pieza con `TrailTip` se usa esa.
+- **Efectos** (`shared/EspadaAcero`): filo azul con sombra oscura. Durante el hitstop solo hay una chispa; lo grande sale al soltarse. Tope de 6, 8 y 14 studs.
+  Una skin cambia lo que quiera para un arma con `weapons = { Espada = {...} }`. Las demás skins conservan sus efectos con la Espada.
+- **Cámara**: el zoom solo se mueve en el remate y la sacudida se apaga en 0,15 s. **Sonido**: `SFX_Espada_Corte`, `SFX_Espada_Remate` y `SFX_Espada_Acero` en `Assets.Sounds`.
+
+Prueba: `lune run tests/espada [R6|R15]`.
+
 ## Marcadores en tus animaciones
 
-`tools/combo_markers.luau` (barra de comandos de Studio) pone SFX, WindupEnd, HitboxOn, HitboxOff, CancelOpen y End en el
+`tools/combo_markers.luau` (barra de comandos de Studio) pone WindupStart, Hold, SFX, WindupEnd, Smear, HitboxOn, HitboxOff, ImpactEnd, CancelOpen y End en el
 KeyframeSequence seleccionado, con los tiempos de `Weapons`, y avisa de fallos (sin hold, brazo antes que cadera, Linear...).
 Prueba: `lune run tests/markers`.
 

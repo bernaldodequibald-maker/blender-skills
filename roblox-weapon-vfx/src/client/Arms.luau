@@ -84,7 +84,7 @@ local MODELS: { [string]: Model } = {
 
 type Piece = { parts: { BasePart }, trail: Trail, a0: Attachment, a1: Attachment }
 type Arm = { piece: Piece, side: string, frame: CFrame?, up: Vector3, tip: Vector3? }
-export type Set = { name: string, model: Model, arms: { Arm }, owner: Instance, throws: { Types.Throw }, from: CFrame?, flying: Types.Throw?, at: number? }
+export type Set = { name: string, model: Model, arms: { Arm }, owner: Instance, throws: { Types.Throw }, quiet: boolean, from: CFrame?, flying: Types.Throw?, at: number? }
 
 local function build(model: Model): Piece
 	local parts = {}
@@ -117,8 +117,8 @@ local function armed(character: Instance): boolean
 	return character:FindFirstChildWhichIsA("Tool") ~= nil or character:FindFirstChild("TrailTip", true) ~= nil
 end
 
--- glow: color de los filos y de la estela.
-function Arms.take(character: Instance, name: string?, glow: Color3?, throws: { Types.Throw }?): Set?
+-- glow: color de los filos y de la estela. quiet: sin estela propia (la pone la skin).
+function Arms.take(character: Instance, name: string?, glow: Color3?, throws: { Types.Throw }?, quiet: boolean?): Set?
 	local model = if name then MODELS[name] else nil
 	if not name or not model or armed(character) then
 		return nil
@@ -140,7 +140,7 @@ function Arms.take(character: Instance, name: string?, glow: Color3?, throws: { 
 			table.insert(arms, { piece = piece, side = side, up = Vector3.yAxis })
 		end
 	end
-	return { name = name, model = model, arms = arms, owner = character, throws = throws or {}, from = nil, flying = nil, at = nil }
+	return { name = name, model = model, arms = arms, owner = character, throws = throws or {}, quiet = quiet == true, from = nil, flying = nil, at = nil }
 end
 
 local function palm(character: Instance, side: string): CFrame?
@@ -185,7 +185,7 @@ local function put(set: Set, arm: Arm, frame: CFrame, dt: number)
 	end
 	arm.piece.a0.WorldPosition = frame * V(0, 0, -set.model.tip * 0.45)
 	arm.piece.a1.WorldPosition = tip
-	arm.piece.trail.Enabled = speed > 45 and speed < 900
+	arm.piece.trail.Enabled = not set.quiet and speed > 45 and speed < 900
 end
 
 -- t: reloj de la escena. stage: marco de la escena (los lanzamientos se escriben en él).
@@ -260,6 +260,15 @@ end
 function Arms.frame(set: Set): CFrame?
 	local arm = set.arms[1]
 	return if arm and arm.frame then arm.frame * CFrame.new(0, 0, -set.model.tip * 0.6) else nil
+end
+
+-- Attachments de media hoja y punta.
+function Arms.edge(set: Set): (Attachment?, Attachment?)
+	local arm = set.arms[1]
+	if not arm then
+		return nil, nil
+	end
+	return arm.piece.a0, arm.piece.a1
 end
 
 function Arms.drop(set: Set)

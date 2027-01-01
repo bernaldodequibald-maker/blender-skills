@@ -9,7 +9,7 @@ local ARMA, GOLPE = "Espada", 1
 
 local Tool = {}
 local FPS = 60
-local NAMES = { "SFX", "WindupEnd", "HitboxOn", "HitboxOff", "CancelOpen", "End" }
+local NAMES = { "WindupStart", "Hold", "SFX", "WindupEnd", "Smear", "HitboxOn", "HitboxOff", "ImpactEnd", "CancelOpen", "End" }
 
 local function snap(t) return math.floor(t * FPS + 0.5) / FPS end
 
@@ -17,6 +17,10 @@ function Tool.times(step)
 	local on = step.windup
 	local off = on + step.active
 	return {
+		WindupStart = 0,
+		Hold = snap(math.max(on - 2.6 / FPS - (step.hold or on * 0.25), on * 0.48)), -- empieza la pausa de la carga
+		Smear = snap(math.max(on - 1 / FPS, 0)), -- el cuadro más rápido: aquí va el estirón del brazo
+		ImpactEnd = snap(off + 1 / FPS),
 		SFX = snap(math.max(on - 0.033, 0)), -- el silbido va 2 cuadros antes del filo
 		WindupEnd = snap(on * 0.8),
 		HitboxOn = snap(on), -- mismo instante que el tajo visual

@@ -20,8 +20,9 @@ if isUlt then -- el servidor los deja cara a cara
 	foe.Character.HumanoidRootPart.CFrame = CF.new(0, 3, -6, -1, 0, 0, 0, 1, 0, 0, 0, -1)
 end
 do -- a mano: el lookAt de Lune no coincide con el de Roblox
-	local eye = if bare then V3.new(8.5, 5, 3.5) else V3.new(9, 9.5, 19)
-	local back = (eye - (if bare then V3.new(0, 3.2, -2.2) else V3.new(0, 4.5, -4))).Unit
+	local near = process.args[4] == "COMBO" -- a la distancia a la que se juega
+	local eye = if bare then V3.new(8.5, 5, 3.5) elseif near then V3.new(7.5, 6.5, 9.5) else V3.new(9, 9.5, 19)
+	local back = (eye - (if bare then V3.new(0, 3.2, -2.2) elseif near then V3.new(1, 3.2, -4.5) else V3.new(0, 4.5, -4))).Unit
 	local right = V3.yAxis:Cross(back).Unit
 	Env.camera.CFrame = CF.fromMatrix(eye, right, back:Cross(right), back)
 end
@@ -164,7 +165,12 @@ if real then
 	-- El simulador no tiene física: aquí se mueve la raíz con los LinearVelocity del juego.
 	local K = Env.roblox.Enum
 	local fall = {}
+	local eye, back = Env.camera.CFrame, V3.zero
 	local function physics()
+		if not bare then -- la cámara acompaña al jugador, como en el juego
+			back = back:Lerp(me.Character.HumanoidRootPart.CFrame.Position - V3.new(0, 3, 0), if (back - me.Character.HumanoidRootPart.CFrame.Position).Magnitude > 8 then 1 else 0.08)
+			Env.camera.CFrame = eye + back
+		end
 		for _, player in { me, foe } do
 			local root = player.Character.HumanoidRootPart
 			local launch, dash = root:FindFirstChild("CombatLaunch"), root:FindFirstChild("CombatDash")
@@ -192,10 +198,26 @@ if real then
 	run(0.3, physics)
 	key("Attack", true) run(2.1, physics) key("Attack", false) run(1.6, physics) -- 4 golpes y remate
 	turn(me, V3.new(0, 3, 0), 0) turn(foe, V3.new(0, 3, -5), math.pi) run(0.6, physics)
-	key("Attack", true) run(0.62, physics) key("Attack", false) run(0.2, physics) -- dos golpes y dash
+	key("Attack", true) run(0.62, physics) key("Attack", false) run(0.27, physics) -- dos golpes y dash
 	me.Character:FindFirstChildOfClass("Humanoid").MoveDirection = V3.new(1, 0, 0)
 	run(0.1, physics) key("Dash", true) run(0.8, physics)
 	turn(me, V3.new(0, 3, 0), 0) turn(foe, V3.new(0, 3, -5), math.pi) run(1.2, physics)
+	do -- carrera: arranca, corre hacia el rival y frena delante
+		turn(me, V3.new(-5, 3, 14), 0) turn(foe, V3.new(6, 3, -14), math.pi) run(0.5, physics)
+		local root, speed = me.Character.HumanoidRootPart, 0
+		local function go(want)
+			return function()
+				speed += math.clamp(want - speed, -200 / 120, 120 / 120)
+				root.AssemblyLinearVelocity = V3.new(0, 0, -speed)
+				physics()
+				local at = root.CFrame.Position + V3.new(0, 0, -speed / 120)
+				root.CFrame = root.CFrame - root.CFrame.Position + at
+				root.Position = at
+			end
+		end
+		run(1.5, go(16)) run(1.1, go(0))
+		turn(me, V3.new(0, 3, 0), 0) turn(foe, V3.new(0, 3, -5), math.pi) run(0.3, physics)
+	end
 	Env.game:GetService("ReplicatedStorage").CombatVFXRemotes.BlockRequest.OnServerEvent:Fire(foe, true) -- el rival se cubre
 	run(0.3, physics)
 	key("Attack", true) run(2.1, physics) key("Attack", false) run(1.6, physics)
@@ -238,5 +260,5 @@ for i, m in Env.meshes do
 	for _, f in m.tris do for k = 1, 3 do table.insert(t, f[k] - 1) end end
 	meshes[i] = { v = v, t = t }
 end
-fs.writeFile(`{out}/{skinId}{if isUlt then "_ULTI" else ""}.json`, serde.encode("json", { rig = Env.rig, skin = skinId, weapon = weaponId, frames = frames, emitters = emitters, meshes = meshes }))
+fs.writeFile(`{out}/{skinId}{if isUlt then "_ULTI" else ""}.json`, serde.encode("json", { rig = Env.rig, skin = skinId, weapon = weaponId, armed = (function() for _, p in folder:GetChildren() do if p.Name == "VFX_Arm" then return true end end return false end)(), frames = frames, emitters = emitters, meshes = meshes }))
 print(#frames, "cuadros", #emitters, "ráfagas", #Env.log.warnings, "avisos", Env.log.warnings[1] or "")

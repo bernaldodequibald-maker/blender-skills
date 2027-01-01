@@ -317,6 +317,7 @@ function Env.character(name, position)
 	humanoid.Health = 100
 	humanoid.WalkSpeed, humanoid.JumpPower, humanoid.JumpHeight = 16, 50, 7.2
 	humanoid.MoveDirection = Vector3.zero
+	humanoid.FloorMaterial, humanoid.Sit = Enum.Material.Concrete, false
 	humanoid.RigType = Enum.HumanoidRigType[Env.rig]
 	humanoid.HipHeight = if Env.rig == "R15" then 2 else 0
 	humanoid.Parent = model

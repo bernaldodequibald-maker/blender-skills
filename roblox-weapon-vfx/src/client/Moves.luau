@@ -26,7 +26,10 @@ export type Pose = { [string]: Vector3 }
 type Key = { t: number, v: Vector3 }
 type Tracks = { [string]: { Key } }
 -- at(t): la postura en ese instante. planted: usa manos y pies como objetivos.
-export type Clip = { dur: number, planted: boolean, at: (number) -> Pose }
+-- marks: momentos con nombre (ver MotionController.heard). strike: cuándo puede dar el latigazo el brazo.
+-- whole: manda también en las piernas aunque el cuerpo se desplace.
+export type Mark = { at: number, name: string }
+export type Clip = { dur: number, planted: boolean, whole: boolean?, marks: { Mark }, strike: { number }?, at: (number) -> Pose }
 
 -- reach: cuánto estira el brazo en el tajo. grip: separación de las manos si usa dos.
 -- Las poses de cada golpe están en Strikes.
@@ -91,8 +94,14 @@ local function curve(keys: { Key }, t: number): Vector3
 	)
 end
 
+local marks: { Mark } = {} -- las del clip que se está montando
+local function note(at: number, name: string)
+	table.insert(marks, { at = at, name = name })
+end
+
 -- Todas las curvas salen de `from`: la postura en la que estaba el cuerpo.
 local function begin(from: Pose?): Tracks
+	marks = {}
 	local tracks: Tracks = {}
 	for channel, value in STAND do
 		tracks[channel] = { { t = 0, v = (from or STAND)[channel] or value } }
@@ -115,13 +124,18 @@ local function walk(tracks: Tracks, channel: string, from: number, to: number, t
 		table.insert(keys, { t = from, v = start })
 	end
 	if far > 0.06 then
+		note(from, if channel == "FR" then "FootUp_R" else "FootUp_L")
+		note(to, if channel == "FR" then "FootDown_R" else "FootDown_L")
 		table.insert(keys, { t = (from + to) / 2, v = start:Lerp(target, 0.5) + V(0, math.min(0.3 + far * 0.35, 0.65), 0) })
 	end
 	table.insert(keys, { t = to, v = target })
 end
 
 local function finish(tracks: Tracks, dur: number): Clip
-	return { dur = dur, planted = true, at = function(t: number): Pose
+	table.sort(marks, function(a: Mark, b: Mark)
+		return a.at < b.at
+	end)
+	return { dur = dur, planted = true, marks = marks, at = function(t: number): Pose
 		local pose: Pose = {}
 		for channel, keys in tracks do
 			pose[channel] = curve(keys, t)
@@ -179,18 +193,24 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 		add(tracks, t + LATE.head, { HD = gaze(rt, ws) })
 		add(tracks, t + LATE.free, { HL = s.free })
 	end
-	local ready = w * 0.45 -- ya está cargado; hasta `go` solo aprieta un poco más
-	local go = w - 3 * F
+	local go = w - 2.6 * F -- suelta; antes, `hold` de pausa en la que solo aprieta un poco más
+	local ready = math.max(go - step.hold, w * 0.48)
+	note(0, "WindupStart")
+	note(ready, "Hold")
+	note(w, "Smear")
+	note(w + a * 0.4, "Impact")
+	note(stop, "ImpactEnd")
 	local rest = math.max(step.cancel, stop + 7 * F)
 	body(ready, load)
-	body(go, shaped(load, hit, -0.07))
-	body(w + a * 0.62, hit)
+	body(go, shaped(load, hit, -0.04))
+	body(w + a * 0.74, hit)
 	body(stop + 2 * F, follow)
 	body(rest, shaped(follow, hit, 0.22)) -- rebota y se asienta
 	add(tracks, dur, { RT = STAND.RT, WS = STAND.WS, HD = STAND.HD, PS = STAND.PS, HL = STAND.HL })
 
 	-- Pies: el que entra pisa justo antes del impacto; el otro empuja y levanta el talón.
 	local plant = w + a * 0.4
+	local leave = math.max(w - 3.6 * F, ready) -- el pie sale antes que la cadera
 	for _, side in { "L", "R" } do
 		local channel, toes, n = "F" .. side, "T" .. side, if side == "L" then 1 else 2
 		local s: Vector3, e: Vector3, f: Vector3 = (load :: any)[side], (hit :: any)[side], (follow :: any)[side]
@@ -215,9 +235,14 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 		else
 			walk(tracks, channel, 0, ready, s)
 		end
-		add(tracks, go, { [channel] = s })
+		if leave > ready + 1e-3 then
+			add(tracks, leave, { [channel] = s })
+		end
+		if not near(s, e, 0.45) or (s.Y > 0.1 and e.Y == 0) then
+			note(plant, "FootDown_" .. side)
+		end
 		if not near(s, e, 0.45) then -- la zancada va por el aire
-			add(tracks, (go + plant) / 2, { [channel] = V((s.X + e.X) / 2, math.max(s.Y, e.Y) + 0.3, (s.Z + e.Z) / 2) })
+			add(tracks, (leave + plant) / 2, { [channel] = V((s.X + e.X) / 2, math.max(s.Y, e.Y) + 0.3, (s.Z + e.Z) / 2) })
 		end
 		add(tracks, plant, { [channel] = e })
 		add(tracks, stop + 1 * F, { [channel] = f })
@@ -280,13 +305,16 @@ function Moves.swing(weaponId: string, index: number, from: Pose?): Clip
 	end
 	hand(dur, STAND.HR, STAND.HB)
 	add(tracks, dur, { GL = STAND.GL })
-	return finish(tracks, dur)
+	local clip = finish(tracks, dur)
+	clip.strike = { go, stop + 2 * F }
+	return clip
 end
 
 -- REACCIONES ---------------------------------------------------------------------------
 
 -- Salir despedido no cabe en "pies plantados": aquí mandan los ángulos.
 local function thrown(tilt: (number) -> Vector3, side: number, stun: number): Clip
+	marks = {}
 	local tracks: Tracks = {}
 	local function key(t: number, pose: Pose)
 		for channel, value in pose do
@@ -300,31 +328,46 @@ local function thrown(tilt: (number) -> Vector3, side: number, stun: number): Cl
 		RL = V(-10, 0, 7), RK = V(-22, 0, 0), RF = V(16, 0, 0), LL = V(24, 0, -7), LK = V(-30, 0, 0), LF = V(6, 0, 0),
 	}
 	key(0, rest)
-	key(0.07, { -- el golpe le dobla; cabeza y brazos llegan tarde
-		GR = V(1, 0, 0), RT = tilt(12), WS = tilt(-14) + V(0, 14 * side, 0), HD = tilt(-16), RA = V(62, 0, 14), RE = V(30, 0, 0), LA = V(66, 0, -14), LE = V(30, 0, 0),
-		RL = V(28, 0, 8), RK = V(-20, 0, 0), LL = V(34, 0, -8), LK = V(-24, 0, 0),
+	key(0.06, { -- el golpe le dobla en dos; cabeza y brazos llegan tarde
+		GR = V(1, 0, 0), RT = tilt(14) + V(0, 10 * side, 0), WS = tilt(-22) + V(0, 20 * side, 0), HD = tilt(-22), RA = V(70, 0, 16), RE = V(26, 0, 0), LA = V(74, 0, -16), LE = V(26, 0, 0),
+		RL = V(34, 0, 8), RK = V(-24, 0, 0), LL = V(40, 0, -8), LK = V(-28, 0, 0),
 	})
-	key(0.3, { -- en el aire: el tronco se tumba y los miembros cuelgan detrás
-		GR = V(0, 0, 0), RT = tilt(56), WS = tilt(-20) + V(0, 10 * side, 0), HD = tilt(-22), RA = V(82, 0, 26), RE = V(22, 0, 0), LA = V(74, 0, -30), LE = V(26, 0, 0),
-		RL = V(40, 0, 10), RK = V(-34, 0, 0), LL = V(24, 0, -12), LK = V(-46, 0, 0),
+	key(0.24, { -- sale: la cadera tira de él y los miembros cuelgan detrás
+		GR = V(0, 0, 0), RT = tilt(48) + V(0, 26 * side, 0), WS = tilt(-30) + V(0, 12 * side, 0), HD = tilt(-34), RA = V(96, 0, 22), RE = V(16, 0, 0), LA = V(84, 0, -26), LE = V(20, 0, 0),
+		RL = V(58, 0, 10), RK = V(-20, 0, 0), LL = V(40, 0, -12), LK = V(-34, 0, 0),
 	})
-	key(stun * 0.72, { -- cae de espaldas
-		GR = V(1, 0, 0), RT = tilt(86), WS = tilt(-6), HD = tilt(-10), RA = V(20, 0, 58), RE = V(18, 0, 0), LA = V(14, 0, -62), LE = V(16, 0, 0),
-		RL = V(14, 0, 12), RK = V(-22, 0, 0), LL = V(30, 0, -12), LK = V(-52, 0, 0),
+	key(0.42, { -- arriba se estira del todo
+		GR = V(0, 0, 0), RT = tilt(72) + V(0, 20 * side, 0), WS = tilt(16), HD = tilt(26), RA = V(128, 0, 40), RE = V(24, 0, 0), LA = V(110, 0, -44), LE = V(30, 0, 0),
+		RL = V(8, 0, 12), RK = V(-46, 0, 0), LL = V(30, 0, -14), LK = V(-62, 0, 0),
 	})
-	key(stun, { RT = tilt(88), WS = tilt(0), HD = tilt(-4), LL = V(34, 0, -12), LK = V(-60, 0, 0) })
-	key(stun + 0.26, { -- se incorpora apoyándose
-		RT = tilt(30), WS = tilt(-34), HD = tilt(-8), RA = V(-6, 0, 30), RE = V(4, 0, 0), LA = V(50, 0, -12), LE = V(40, 0, 0),
-		RL = V(58, 0, 12), RK = V(-96, 0, 0), RF = V(10, 0, 0), LL = V(78, 0, -10), LK = V(-92, 0, 0), LF = V(6, 0, 0),
+	local land = math.max(stun * 0.62, 0.52)
+	key(land, { -- cae de espaldas
+		GR = V(1, 0, 0), RT = tilt(88) + V(0, 8 * side, 0), WS = tilt(-8), HD = tilt(-16), RA = V(34, 0, 62), RE = V(18, 0, 0), LA = V(26, 0, -66), LE = V(16, 0, 0),
+		RL = V(20, 0, 14), RK = V(-26, 0, 0), LL = V(36, 0, -14), LK = V(-56, 0, 0),
 	})
-	key(stun + 0.6, rest)
-	local clip = finish(tracks, stun + 0.6)
-	clip.planted = false
+	note(land, "Land")
+	key(land + 0.1, { -- rebota: piernas y brazos saltan un poco después que la espalda
+		PS = V(0, 0.45, 0), GR = V(0.5, 0, 0), RT = tilt(80), WS = tilt(-20), HD = tilt(-26), RA = V(52, 0, 44), LA = V(44, 0, -48), RL = V(46, 0, 12), RK = V(-44, 0, 0), LL = V(56, 0, -12), LK = V(-70, 0, 0),
+	})
+	key(land + 0.2, { PS = V(0, 0, 0), GR = V(1, 0, 0), RT = tilt(88), WS = tilt(-2), HD = tilt(-6), RA = V(16, 0, 60), LA = V(12, 0, -62), RL = V(12, 0, 12), RK = V(-20, 0, 0), LL = V(34, 0, -12), LK = V(-60, 0, 0) })
+	key(math.max(stun - 0.04, land + 0.24), { RT = tilt(88), WS = tilt(-4), HD = tilt(-14), RA = V(12, 0, 56), LA = V(10, 0, -58), RL = V(20, 0, 12), RK = V(-40, 0, 0), LL = V(40, 0, -12), LK = V(-70, 0, 0) })
+	key(stun + 0.14, { -- se dobla y mete una pierna debajo, con una mano en el suelo
+		RT = tilt(46) + V(0, 14 * side, 0), WS = tilt(-44), HD = tilt(-10), RA = V(-26, 0, 34), RE = V(6, 0, 0), LA = V(40, 0, -20), LE = V(30, 0, 0),
+		RL = V(70, 0, 14), RK = V(-112, 0, 0), RF = V(10, 0, 0), LL = V(76, 0, -12), LK = V(-70, 0, 0), LF = V(4, 0, 0),
+	})
+	key(stun + 0.32, { -- rodilla al suelo y peso delante
+		RT = tilt(-14) + V(0, 6 * side, 0), WS = tilt(-28), HD = tilt(14), RA = V(20, 0, 16), RE = V(30, 0, 0), LA = V(58, 0, -10), LE = V(64, 0, 0),
+		RL = V(-8, 0, 10), RK = V(-98, 0, 0), RF = V(-30, 0, 0), LL = V(88, 0, -8), LK = V(-92, 0, 0), LF = V(6, 0, 0),
+	})
+	key(stun + 0.56, rest)
+	local clip = finish(tracks, stun + 0.56)
+	clip.planted, clip.whole = false, true
 	return clip
 end
 
--- Reacción de la víctima. `away`: hacia dónde la empujan, en sus propios ejes. side: ±1.
-function Moves.react(away: Vector3, side: number, heavy: boolean, stun: number?, from: Pose?): Clip
+-- Reacción de la víctima. away: hacia dónde la empujan, en sus propios ejes. side: hacia dónde la gira
+-- el filo (+1 a su izquierda). rise: si el corte sube (+) o baja (-). size: 1 ligero, 2 medio.
+function Moves.react(away: Vector3, side: number, heavy: boolean, stun: number?, from: Pose?, rise: number?, size: number?): Clip
 	local a = V(away.X, 0, away.Z)
 	a = if a.Magnitude > 0.05 then a.Unit else V(0, 0, 1)
 	local function tilt(degrees: number): Vector3
@@ -333,21 +376,36 @@ function Moves.react(away: Vector3, side: number, heavy: boolean, stun: number?,
 	if heavy then
 		return thrown(tilt, side, math.max(stun or 1, 0.7))
 	end
+	local up = math.clamp(rise or 0, -1, 1)
+	local k = if (size or 1) >= 2 then 1.15 else 1
+	local lift, press = math.max(up, 0), math.max(-up, 0)
 	local held = math.clamp(stun or 0.5, 0.35, 1) -- encogida mientras dura el aturdimiento
 	local dur = held + 0.25
 	local tracks = begin(from)
+	local across = V(-side * 0.14, 0, 0)
 	-- El pecho recibe el golpe, la cabeza lo sigue, y un pie va atrás a sujetar el peso.
-	add(tracks, 0.075, { RT = tilt(12) + V(0, 20 * side, 5 * side), WS = tilt(22) + V(0, 32 * side, 8 * side), PS = a * 0.4 + V(0, -0.3, 0), HR = V(1.35, -0.2, -0.95), HL = V(-1.3, -0.1, -1) })
-	add(tracks, 0.105, { HD = tilt(30) + V(0, 38 * side, 10 * side) })
-	add(tracks, 0.2, { RT = tilt(-8) + V(0, 12 * side, 0), WS = tilt(-26) + V(0, 14 * side, 0), PS = a * 0.65 + V(0, -0.65, 0), HR = V(0.6, -0.6, -0.8), HL = V(-0.45, -0.55, -0.8) })
-	add(tracks, 0.23, { HD = tilt(-16) + V(0, -10 * side, 0) })
-	add(tracks, held * 0.8, { RT = tilt(-6) + V(0, 8 * side, 0), WS = tilt(-19) + V(0, 8 * side, 0), PS = a * 0.55 + V(0, -0.52, 0), HD = tilt(2), HR = V(0.6, -0.55, -0.85), HL = V(-0.45, -0.5, -0.85) })
-	local foot, base = if side > 0 then "FR" else "FL", if side > 0 then STAND.FR else STAND.FL
-	walk(tracks, foot, 0.03, 0.17, base + a * 1.15)
+	-- Si el corte sube, le abre el pecho y la barbilla; si baja, lo hunde.
+	add(tracks, 0.075, {
+		RT = tilt(12 * k - 10 * press) + V(0, 18 * side, 5 * side), WS = tilt(20 + 10 * lift - 26 * press) + V(0, 30 * side, 8 * side),
+		PS = (a * 0.4 + across) * k + V(0, -0.3 + 0.22 * lift - 0.2 * press, 0), HR = V(1.35, -0.2 + 0.5 * lift, -0.95), HL = V(-1.3, -0.1 + 0.6 * lift, -1),
+	})
+	add(tracks, 0.105, { HD = tilt(28 + 14 * lift - 34 * press) + V(0, 34 * side, 10 * side) })
+	add(tracks, 0.22, {
+		RT = tilt(-8 + 10 * lift) + V(0, 12 * side, 0), WS = tilt((-26 + 22 * lift) * k) + V(0, 14 * side, 0), PS = (a * 0.65 + across) * k + V(0, -0.65 + 0.2 * lift, 0),
+		HR = V(0.6 + 0.5 * lift, -0.6, -0.8), HL = V(-0.45 - 0.5 * lift, -0.55, -0.8),
+	})
+	add(tracks, 0.25, { HD = tilt(-16 + 20 * lift) + V(0, -10 * side, 0) })
+	add(tracks, held * 0.8, { RT = tilt(-6) + V(0, 8 * side, 0), WS = tilt(-19) + V(0, 8 * side, 0), PS = a * 0.55 * k + V(0, -0.52, 0), HD = tilt(2), HR = V(0.6, -0.55, -0.85), HL = V(-0.45, -0.5, -0.85) })
+	-- Retrocede el pie del lado que se va hacia atrás; en un golpe medio, también el otro.
+	local foot, other = if side > 0 then "FL" else "FR", if side > 0 then "FR" else "FL"
+	local base, beside: Vector3 = (STAND :: any)[foot], (STAND :: any)[other]
+	walk(tracks, foot, 0.03, 0.18, base + a * 1.15 * k)
 	walk(tracks, foot, held * 0.8, dur - 0.03, base)
+	walk(tracks, other, 0.16, 0.34, beside + (if k > 1 then a * 0.45 else Vector3.zero))
+	if k > 1 then
+		walk(tracks, other, held * 0.8 - 0.12, held * 0.8 + 0.04, beside)
+	end
 	add(tracks, dur, { RT = STAND.RT, WS = STAND.WS, HD = STAND.HD, PS = STAND.PS, HR = STAND.HR, HL = STAND.HL, HB = STAND.HB, GL = STAND.GL, TR = STAND.TR, TL = STAND.TL })
-	local other = if side > 0 then "FL" else "FR"
-	walk(tracks, other, 0.1, 0.28, if side > 0 then STAND.FL else STAND.FR)
 	return finish(tracks, dur)
 end
 
@@ -372,25 +430,142 @@ function Moves.guard(from: Pose?): Clip
 	return clip
 end
 
--- El tronco se tumba hacia donde va (`d` en sus propios ejes) y los brazos quedan atrás.
+-- El tronco se tumba hacia donde va (`d` en sus propios ejes) y los brazos quedan atrás: 3 cuadros
+-- para encogerse, 12 de vuelo y 8 de frenada.
 function Moves.dash(d: Vector3): Clip
-	local lean: Pose = {
-		PS = V(0, -0.3, 0), GR = V(1, 0, 0), RT = V(d.Z * 22, 0, -d.X * 18), WS = V(d.Z * 16, -d.X * 20, -d.X * 8), HD = V(-d.Z * 24, d.X * 16, d.X * 10),
-		RA = V(-38, 0, 20), RE = V(34, 0, 0), LA = V(-38, 0, -20), LE = V(34, 0, 0),
-		RL = V(50, 0, 8), RK = V(-66, 0, 0), RF = V(8, 0, 0), LL = V(-36, 0, -8), LK = V(-26, 0, 0), LF = V(-20, 0, 0),
-	}
-	local brake: Pose = { -- frena con el pie de delante
-		PS = V(0, -0.3, 0), GR = V(1, 0, 0), RT = V(d.Z * -6, 0, d.X * 6), WS = V(-6, 0, 0), HD = V(4, 0, 0),
-		RA = V(26, 0, 14), RE = V(50, 0, 0), LA = V(30, 0, -14), LE = V(56, 0, 0),
-		RL = V(-14, 0, 9), RK = V(-26, 0, 0), RF = V(18, 0, 0), LL = V(34, 0, -8), LK = V(-36, 0, 0), LF = V(4, 0, 0),
-	}
-	local tracks: Tracks = {}
-	for channel, value in lean do
-		tracks[channel] = { { t = 0, v = value }, { t = 0.18, v = value }, { t = 0.38, v = brake[channel] } }
+	marks = {}
+	note(0, "FootUp_R")
+	note(15 * F, "Brake")
+	local function posed(lean: number, bow: number, more: Pose): Pose
+		local pose: Pose = { GR = V(1, 0, 0), RT = V(d.Z * lean, 0, -d.X * lean * 0.8), WS = V(d.Z * bow, -d.X * 20, -d.X * bow * 0.5), HD = V(-d.Z * (lean + bow) * 0.65, d.X * 16, d.X * 10) }
+		for channel, value in more do
+			pose[channel] = value
+		end
+		return pose
 	end
-	local clip = finish(tracks, 0.42)
-	clip.planted = false
+	local coil = posed(14, 22, {
+		PS = V(0, -0.75, 0), RA = V(20, 0, 16), RE = V(70, 0, 0), LA = V(40, 0, -12), LE = V(70, 0, 0),
+		RL = V(40, 0, 8), RK = V(-84, 0, 0), RF = V(24, 0, 0), LL = V(56, 0, -8), LK = V(-80, 0, 0), LF = V(16, 0, 0),
+	})
+	local fly = posed(26, 14, {
+		PS = V(0, -0.35, 0), RA = V(-44, 0, 22), RE = V(24, 0, 0), LA = V(-50, 0, -22), LE = V(24, 0, 0),
+		RL = V(64, 0, 8), RK = V(-82, 0, 0), RF = V(8, 0, 0), LL = V(-38, 0, -8), LK = V(-18, 0, 0), LF = V(-28, 0, 0),
+	})
+	local brake = posed(-10, -2, { -- frena con el pie de delante
+		PS = V(0, -0.45, 0), RA = V(34, 0, 20), RE = V(46, 0, 0), LA = V(38, 0, -22), LE = V(50, 0, 0),
+		RL = V(-10, 0, 10), RK = V(-44, 0, 0), RF = V(26, 0, 0), LL = V(48, 0, -8), LK = V(-34, 0, 0), LF = V(6, 0, 0),
+	})
+	local still = posed(-2, 3, {
+		PS = V(0, -0.1, 0), RA = V(14, 0, 10), RE = V(30, 0, 0), LA = V(18, 0, -10), LE = V(34, 0, 0),
+		RL = V(-4, 0, 6), RK = V(-14, 0, 0), RF = V(10, 0, 0), LL = V(16, 0, -6), LK = V(-20, 0, 0), LF = V(4, 0, 0),
+	})
+	local tracks: Tracks = {}
+	for channel, value in coil do
+		tracks[channel] = { { t = 0, v = value }, { t = 3 * F, v = value:Lerp(fly[channel], 0.35) }, { t = 6 * F, v = fly[channel] }, { t = 14 * F, v = fly[channel] * 0.96 }, { t = 19 * F, v = brake[channel] }, { t = 25 * F, v = still[channel] } }
+	end
+	local clip = finish(tracks, 25 * F)
+	clip.planted, clip.whole = false, true
 	return clip
+end
+
+-- CARRERA (la lleva client/Gait) -----------------------------------------------------------
+
+-- Cuánto avanza en una vuelta (dos pasos) y qué parte de la vuelta está apoyado cada pie.
+-- rigid: R6. Sin rodillas no hay fase de vuelo: pasos más cortos y siempre un pie en el suelo.
+function Moves.stride(speed: number, rigid: boolean?): (number, number)
+	local v = math.clamp(speed, 2, 40)
+	if rigid then
+		return math.min(v * 0.34 * (16 / v) ^ 0.5, 5.6), 0.5
+	end
+	return math.min(v * 0.4 * (16 / v) ^ 0.42, 8), math.clamp(0.36 + (16 - v) * 0.022, 0.28, 0.6)
+end
+
+-- phase 0..1 (en 0 pisa el derecho). d: hacia dónde va, en sus ejes. age: segundos desde que arrancó.
+-- El pie apoyado retrocede justo lo que avanza el cuerpo: en el mundo no se mueve.
+function Moves.run(phase: number, speed: number, d: Vector3, age: number, armed: boolean, rigid: boolean?): Pose
+	local stride, duty = Moves.stride(speed, rigid)
+	local fast = math.clamp((speed - 4) / 12, 0, 1)
+	local crouch = math.max(1 - math.abs(age / F - 3) / 5, 0) -- se agacha 4 cuadros y empuja
+	local push = math.clamp(1 - math.abs(age / F - 8) / 9, 0, 1)
+	local grow = math.clamp(age / (6 * F), 0, 1)
+	local lean = (3 + 7 * fast) * grow + 6 * push
+	-- De lado giran las caderas hacia donde va y el pecho sigue al frente; de espaldas, al revés.
+	local toward = if d.Z < 0.2 then d else -d
+	local yaw = math.clamp(math.deg(math.atan2(-toward.X, -toward.Z)), -60, 60)
+	local perp = V(-d.Z, 0, d.X)
+	if perp.X < 0 then
+		perp = -perp
+	end
+	local wave = math.cos(2 * math.pi * phase) -- 1: pie derecho delante
+	local hipY = -0.34 - 0.08 * fast - 0.42 * crouch - 0.11 * fast * math.cos(4 * math.pi * (phase - duty / 2))
+	local twist = 12 * fast * grow
+	local pose: Pose = {
+		PS = V(0, hipY, 0) + d * 0.12 * fast, GR = V(1, 0, 0),
+		RT = V(d.Z * lean * 0.55, yaw * 0.75 + twist * wave, -d.X * lean * 0.5 + 3.5 * fast * math.sin(2 * math.pi * (phase - duty / 2 + 0.25))),
+		WS = V(d.Z * lean * 0.55 - 5 * crouch, -yaw * 0.6 - twist * 2 * wave, -d.X * lean * 0.3),
+		HD = V(-d.Z * lean * 0.8 + 4 * crouch, -yaw * 0.15 + twist * wave, d.X * lean * 0.5),
+		GL = V(0, 0, 0), HB = V(0.05, 0.1, -1),
+	}
+	local function swing(w: number, out: number): Vector3 -- codo doblado: delante sube a la altura del pecho, atrás abre
+		return V(out * (1.05 - 0.4 * math.max(w, 0)), -0.8 + (if w > 0 then 0.5 else 0.15) * math.abs(w) * fast, -0.35 - 0.8 * w * (0.35 + 0.65 * fast))
+	end
+	pose.HL = swing(wave, -1)
+	pose.HR = swing(-wave, 1)
+	if armed then -- la espada al hombro: codo doblado y la hoja detrás. De aquí sale solo el primer tajo
+		pose.HR = V(1.2, -0.28 + 0.07 * wave, -0.42 + 0.14 * wave)
+		pose.HB = V(0.24, 0.72 + 0.04 * wave, 0.64)
+	end
+	local raise = math.clamp(age / (10 * F), 0, 1)
+	raise = raise * raise * (3 - 2 * raise)
+	for _, channel in { "HR", "HL", "HB" } do -- los brazos suben desde donde cuelgan
+		pose[channel] = STAND[channel]:Lerp(pose[channel], raise) + (if channel == "HB" then V(0, 0.9 * raise * (1 - raise), 0) else Vector3.zero)
+	end
+	local span = stride * duty
+	local short = { R = 0, L = 0 } -- en R6, sin rodilla, la pierna que pasa se encoge para no arrastrar
+	for _, side in { "R", "L" } do
+		local p = (phase + (if side == "R" then 0 else 0.5)) % 1
+		local out = if side == "R" then 1 else -1
+		local along, high, toe
+		if p < duty then
+			local s = p / duty
+			along = span * (0.43 - s)
+			local late = math.clamp((s - 0.55) / 0.45, 0, 1)
+			toe = -48 * late * late * fast -- el talón sube girando sobre la punta, que sigue clavada
+			high = -0.5 * math.sin(toe * DEG)
+			along += 0.5 * (1 - math.cos(toe * DEG))
+		else
+			local s = (p - duty) / (1 - duty)
+			-- Justo antes de pisar ya retrocede con el suelo: llega sin frenazo ni resbalón.
+			local e = math.min(s / 0.9, 1)
+			local ahead = span * 0.43 + stride * (1 - duty) * 0.1
+			along = if s < 0.9 then -span * 0.57 + (span * 0.57 + ahead) * e * e * (3 - 2 * e) else span * 0.43 + stride * (1 - duty) * (1 - s)
+			high = math.sin(math.pi * s ^ 0.8) * (0.3 + 0.95 * fast) * (0.45 + 0.55 * grow) + 0.37 * fast * (1 - s) ^ 3
+			along += 0.165 * fast * (1 - s) ^ 3
+			toe = (-48 * (1 - s) + 12 * s * s) * fast
+			short[side] = 0.8 * math.sqrt(math.sin(math.pi * s))
+		end
+		pose["F" .. side] = d * along + perp * (0.3 * out) + V(0, high, 0)
+		pose["T" .. side] = V(toe, yaw, 0)
+	end
+	pose.SK = V(short.R, 0, short.L)
+	return pose
+end
+
+-- Frenada: clava un pie delante, el tronco se va atrás y luego recoge el otro. lead: el pie que pisa.
+function Moves.brake(from: Pose, d: Vector3, lead: string): Clip
+	local tracks = begin(from)
+	local other = if lead == "R" then "L" else "R"
+	note(4 * F, "Brake")
+	local own: Vector3, rear: Vector3 = (STAND :: any)["F" .. lead], (STAND :: any)["F" .. other]
+	add(tracks, 5 * F, { PS = d * -0.1 + V(0, -0.5, 0), RT = V(-d.Z * 7, 0, d.X * 7), WS = V(-d.Z * 4, 0, d.X * 4), HD = V(d.Z * 5, 0, 0), HL = V(-1.35, -0.45, -0.7), HR = V(1.45, -0.85, 0.2), HB = V(0.3, -0.1, -1), GL = V(0, 0, 0) })
+	walk(tracks, "F" .. lead, 0, 4 * F, own + d * 1.15)
+	walk(tracks, "F" .. other, 0, 7 * F, rear - d * 0.35)
+	add(tracks, 5 * F, { ["T" .. lead] = V(0, 0, 0), ["T" .. other] = V(0, 0, 0) })
+	add(tracks, 12 * F, { PS = V(0, -0.32, 0), RT = V(d.Z * 5, 0, 0), WS = V(d.Z * 4, 0, 0), HD = V(-d.Z * 5, 0, 0) }) -- el peso vuelve delante
+	walk(tracks, "F" .. lead, 12 * F, 20 * F, own)
+	walk(tracks, "F" .. other, 18 * F, 25 * F, rear)
+	add(tracks, 26 * F, { PS = STAND.PS, RT = STAND.RT, WS = STAND.WS, HD = STAND.HD, HL = STAND.HL, HR = STAND.HR, HB = STAND.HB, TR = STAND.TR, TL = STAND.TL })
+	return finish(tracks, 26 * F)
 end
 
 return Moves

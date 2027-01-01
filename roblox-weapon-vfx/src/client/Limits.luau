@@ -95,9 +95,11 @@ function Limits.hinge(channel: string, move: CFrame): CFrame
 	return CFrame.Angles(bend * DEG, 0, 0) * along(move)
 end
 
-function Limits.apply(moves: { [string]: CFrame }, memory: { [string]: number }?)
+local LEGS = { RL = true, LL = true, RF = true, LF = true }
+
+function Limits.apply(moves: { [string]: CFrame }, memory: { [string]: number }?, free: boolean?)
 	for channel in Limits.Ball do
-		if moves[channel] then
+		if moves[channel] and not (free and LEGS[channel]) then
 			moves[channel] = Limits.ball(channel, moves[channel], memory)
 		end
 	end

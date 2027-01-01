@@ -12,6 +12,7 @@ local Assets = require(Shared:WaitForChild("Assets"))
 local Types = require(Shared:WaitForChild("Types"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
 local Context = require(script.Parent.Context)
+local Carry = require(script.Parent.Parent.Carry)
 local Pool = require(script.Parent.Parent.Pool)
 local ShapeMath = require(script.Parent.Parent.ShapeMath)
 local World = require(script.Parent.Parent.World)
@@ -371,7 +372,7 @@ local function findBlade(character: Model): (Attachment?, Attachment?)
 		blades[character] = { base = base, tip = tip }
 		return base, tip
 	end
-	return nil, nil
+	return Carry.edge(character)
 end
 
 -- color (ColorSequence), life, brightness, emission, texture, widthScale, virtual (fuerza el filo virtual)

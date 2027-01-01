@@ -219,7 +219,7 @@ local function dashAt(t)
 	return moving, before
 end
 check("no corta el arranque ni el tajo", not dashAt(0.15))
-local moving = dashAt(0.36)
+local moving = dashAt(0.4) -- la cancelación abre en 0,28 s y el hitstop la retrasa 0,08
 check("corta la recuperación", moving)
 Env.run(0.4)
 check("y se detiene solo", mine.HumanoidRootPart:FindFirstChild("CombatDash") == nil)

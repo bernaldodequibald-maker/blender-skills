@@ -671,7 +671,9 @@ local function stand(rig: Rig, pose: Pose, moves: Moves): number
 			local out = Vector3.new(target.X - base.X, 0, target.Z - base.Z)
 			out = if out.Magnitude > long * 0.88 then out.Unit * long * 0.88 else out
 			target = base + out - Vector3.new(0, math.sqrt(long * long - out.Magnitude ^ 2), 0)
-			moves[side .. "L"] = reach(hips, hip, nil, tip, target, back, -1)
+			local leg = reach(hips, hip, nil, tip, target, back, -1)
+			local short = pose.SK or Vector3.zero
+			moves[side .. "L"] = leg * CFrame.new(0, (if side == "R" then short.X else short.Z) * scale, 0)
 		end
 	end
 	return sunk
@@ -1278,10 +1280,28 @@ function Poser.apply(rig: Rig, pose: Pose, weight: number?, legs: number?, smear
 		if phased then
 			bridle(rig, moves, now, pose.ST.Y)
 		end
+	elseif now and joints.RT then -- golpes, reacciones y carrera (SK: 0 tranquilo, 1 golpeando)
+		if now < rig.at or now - rig.at > 0.1 then
+			rig.twist, rig.limbs = {}, {}
+		end
+		rig.at = now
+		Limits.apply(moves, rig.twist, planted) -- con el pie clavado manda el suelo, no el tope de la cadera
+		clear(rig, moves, 0)
+		bridle(rig, moves, now, (pose.SK or Vector3.zero).Y)
+		for channel, move in moves do -- la animación siguiente sale de lo que se ha visto
+			if channel ~= "RT" then
+				rig.moves[channel] = move
+			end
+		end
 	end
 	for channel, joint in joints do
 		Joints.write(joint, moves[channel], (weight or 1) * (if LEGS[channel] then legs or 1 else 1))
 	end
+end
+
+-- Se acabó sin prisa: cada articulación se queda con lo que diga el Animator.
+function Poser.yield(rig: Rig)
+	Joints.yield(rig.joints)
 end
 
 function Poser.release(rig: Rig)

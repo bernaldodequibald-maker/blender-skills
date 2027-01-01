@@ -55,6 +55,16 @@ function Skins.validate(skin: any): { string }
 			bad(`falta camera.{name}`)
 		end
 	end
+	for weaponId, change in skin.weapons or {} do
+		local whole = table.clone(skin)
+		whole.weapons = nil
+		for key, value in change do
+			whole[key] = value
+		end
+		for _, problem in Skins.validate(whole) do
+			bad(`{weaponId}: {problem}`)
+		end
+	end
 	return problems
 end
 
@@ -70,8 +80,25 @@ for _, module in script:GetChildren() do
 	end
 end
 
-function Skins.get(id: any): Types.Skin
-	return (type(id) == "string" and Skins.List[id]) or Skins.List[Skins.Default]
+local mixed: { [string]: Types.Skin } = {}
+
+-- Con arma, la skin trae ya lo que cambie para ella (skin.weapons).
+function Skins.get(id: any, weaponId: string?): Types.Skin
+	local skin = (type(id) == "string" and Skins.List[id]) or Skins.List[Skins.Default]
+	local change = weaponId and skin.weapons and skin.weapons[weaponId]
+	if not change then
+		return skin
+	end
+	local key = `{skin.id}/{weaponId}`
+	local known = mixed[key]
+	if not known then
+		known = table.clone(skin)
+		for name, value in change do
+			(known :: any)[name] = value
+		end
+		mixed[key] = known
+	end
+	return known
 end
 
 return Skins

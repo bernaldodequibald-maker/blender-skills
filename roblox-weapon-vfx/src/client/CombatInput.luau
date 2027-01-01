@@ -24,7 +24,7 @@ local BlockRequest = Remotes:WaitForChild("BlockRequest") :: RemoteEvent
 
 local CombatInput = {}
 
-local BUFFER = 0.25 -- una pulsación hasta esto de adelantada sale en cuanto se pueda
+local BUFFER = 0.3 -- una pulsación hasta esto de adelantada sale en cuanto se pueda
 local DASH_TIME, DASH_COOLDOWN, DASH_SPEED = 0.25, 1.4, 68
 local BLOCK_RETRY = 0.4
 

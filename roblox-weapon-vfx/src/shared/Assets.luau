@@ -11,6 +11,7 @@ local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
 local SLASH = "rbxasset://sounds/swordslash.wav"
 local LUNGE = "rbxasset://sounds/swordlunge.wav"
+local UNSHEATH = "rbxasset://sounds/unsheath.wav"
 local THUD = "rbxasset://sounds/collide.wav"
 
 local Assets = {}
@@ -49,6 +50,9 @@ Assets.Textures = {
 Assets.Sounds = {
 	SFX_Swing = { id = "", fallback = SLASH },
 	SFX_Swing_Heavy = { id = "", fallback = LUNGE },
+	SFX_Espada_Corte = { id = "", fallback = SLASH }, -- silbido fino de la hoja
+	SFX_Espada_Remate = { id = "", fallback = LUNGE },
+	SFX_Espada_Acero = { id = "", fallback = UNSHEATH }, -- el metal que canta al morder
 	SFX_Hit = { id = "", fallback = THUD },
 	SFX_Hit_Heavy = { id = "", fallback = THUD },
 	SFX_Cristal_Form = { id = "" },

@@ -52,7 +52,9 @@ local function chain(parts, dur)
 		pose = table.clone(clipNow.at(t - began))
 		local alpha = math.clamp((t - began) / 0.1, 0, 1)
 		Env.now += 1 / FPS -- el límite de giro de la muñeca usa este reloj
-		Poser.apply(rig, pose, nil, nil, nil, from, alpha * alpha * (3 - 2 * alpha))
+		local strike = clipNow.strike
+		pose.SK = pose.SK or V3.new(0, if strike and t - began >= strike[1] and t - began <= strike[2] then 1 else 0, 0)
+		Poser.apply(rig, pose, nil, nil, nil, from, alpha * alpha * (3 - 2 * alpha), nil, t)
 		shot(frames)
 	end
 	return frames
@@ -74,7 +76,11 @@ for _, id in { "Espada", "Hacha", "Daga", "Lanza" } do
 		table.insert(swings, { at = at, make = function(from) return Moves.swing(id, i, from) end })
 		local when = at + step.windup + step.active * 0.4
 		mark(felt, `Recibe{i}`, when)
-		table.insert(reacts, { at = when, make = function(from) return Moves.react(AWAY, if (i + 1) % 2 == 0 then 1 else -1, step.finisher == true, step.stun, from) end })
+		table.insert(reacts, { at = when, make = function(from) 
+			local roll, line = math.rad(step.roll), Weapons.Profiles[step.profile].kind == "line"
+			local side = if line then (if (i + 1) % 2 == 0 then 1 else -1) else -math.sign(math.cos(roll)) -- cara a cara: el corte le llega del revés
+			return Moves.react(AWAY, side, step.finisher == true, step.stun, from, if line then 0 else -math.sin(roll), if i >= 3 then 2 else 1)
+		 end })
 		at += if i < #steps then step.cancel else 0
 	end
 	local ending = at + Moves.swing(id, 4, nil).dur
@@ -105,6 +111,15 @@ do
 	single("Guardia", Moves.guard(nil), 1.6, {}, {})
 	made = Moves.dash(V3.new(0, 0, -1))
 	single("Dash", made, made.dur, {}, {})
+	-- Carrera de la Espada, sobre el sitio: arranque, vuelta entera (en bucle) y frenada.
+	local rigid = Env.rig == "R6"
+	local stride = Moves.stride(16, rigid)
+	local ahead = V3.new(0, 0, -1)
+	local function run(t, age) return Moves.run((0.1 + t * 16 / stride) % 1, 16, ahead, age, true, rigid) end
+	single("Espada_Arranque", { dur = 0.4, planted = true, at = function(t) return run(t, t) end }, 0.4, {}, {})
+	single("Espada_Carrera", { dur = stride / 16, planted = true, at = function(t) return run(t, 9) end }, stride / 16, {}, {})
+	made = Moves.brake(run(0, 9), ahead, "L")
+	single("Espada_Frenada", made, made.dur, {}, {})
 end
 
 local scenes = {}

@@ -7,6 +7,7 @@ export type Layer = {
 	dur: number?, -- vida del layer
 	tier: number?, -- calidad mínima: 1 siempre, 2 media, 3 alta
 	only: string?, -- "light" (golpes 1-3) | "finisher" (golpe 4)
+	steps: { number }?, -- solo en estos golpes del combo
 	onWhiff: boolean?, -- solo en `linger`: suena también si el golpe falla
 	frame: string?, -- "swing" | "impact" | "ground" | "root"
 	[string]: any,
@@ -27,6 +28,7 @@ export type CameraSpec = {
 	shake: number, -- 0..1, trauma que se suma
 	roughness: number,
 	hitstopScale: number, -- multiplica step.hitstop
+	decay: number?, -- segundos que tarda en apagarse la sacudida
 	fov: number, -- grados; negativo = golpe hacia dentro
 	vignette: number?, -- 0..1
 	vignetteColor: Color3?,
@@ -46,6 +48,8 @@ export type Skin = {
 	},
 	climaxAt: number?,
 	camera: { light: CameraSpec, finisher: CameraSpec, climax: CameraSpec? },
+	glow: Color3?, -- filo del arma que dibuja client/Carry
+	weapons: { [string]: any }?, -- campos que cambian con un arma concreta: { Espada = { phases, camera, climaxAt, glow } }
 }
 
 export type Profile = {
@@ -62,6 +66,7 @@ export type Step = {
 	yaw: number?,
 	height: number?,
 	windup: number, -- anticipación: el tajo empieza aquí
+	hold: number, -- pausa al final de la carga, dentro de windup
 	active: number, -- duración del tajo y de la hitbox
 	recover: number,
 	damage: number,
@@ -79,6 +84,8 @@ export type Step = {
 export type Weapon = {
 	id: string,
 	comboReset: number,
+	carry: boolean?, -- client/Carry la dibuja en la mano durante el combate
+	gait: boolean?, -- usa la carrera de client/Gait
 	steps: { Step },
 }
 

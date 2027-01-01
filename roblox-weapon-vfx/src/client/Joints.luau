@@ -78,6 +78,13 @@ function Joints.release(joints: { [string]: Joint })
 	end
 end
 
+-- Como release, pero sin pasar por la pose de fábrica: devuelve lo último que puso el Animator.
+function Joints.yield(joints: { [string]: Joint })
+	for _, joint in joints do
+		joint.object.Transform = if joint.object.Transform == joint.last then joint.rest else joint.object.Transform
+	end
+end
+
 -- Roblox deja de evaluar a los personajes lejanos: la capa por código se salta esos cuadros.
 function Joints.throttled(model: Model): boolean
 	local animator = model:FindFirstChildWhichIsA("Animator", true)

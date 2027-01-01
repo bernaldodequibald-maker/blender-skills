@@ -11,12 +11,15 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
 local Assets = require(Shared:WaitForChild("Assets"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
+local Gait = require(script.Parent.Gait)
 local Moves = require(script.Parent.Moves)
 local Poser = require(script.Parent.Poser)
 
 local MotionController = {
 	-- Con false, solo las ultis mueven el cuerpo.
 	enabled = true,
+	-- Marcadores de la animación: (personaje, nombre). Ver Moves.Clip.marks.
+	heard = nil :: ((Model, string) -> ())?,
 }
 
 local RANGE = 160
@@ -36,15 +39,17 @@ type Play = {
 	left: number, -- hitstop pendiente
 	weight: number,
 	legs: number,
-	shake: number,
+	shake: Vector3, -- hacia dónde vibra en el hitstop, en studs
+	stop: number, -- lo que dura ese hitstop
+	now: number, -- reloj que no se para con el hitstop
+	mark: number,
 	guard: boolean, -- pose de bloqueo: dura hasta que se suelta
 }
 
 local playing: { [Model]: Play } = {}
-local rng = Random.new()
 
 -- `make` recibe la postura actual para que la animación nueva salga de ahí.
-local function start(model: Model, make: (Moves.Pose?) -> Moves.Clip, elapsed: number, shake: number, guard: boolean?)
+local function start(model: Model, make: (Moves.Pose?) -> Moves.Clip, elapsed: number, shake: Vector3, guard: boolean?)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if not MotionController.enabled then
 		return
@@ -73,6 +78,9 @@ local function start(model: Model, make: (Moves.Pose?) -> Moves.Clip, elapsed: n
 		weight = if old then old.weight else 0,
 		legs = if old then old.legs else 1,
 		shake = shake,
+		stop = 0,
+		now = if old then old.now else 0,
+		mark = 0,
 		guard = guard == true,
 	}
 end
@@ -81,7 +89,7 @@ function MotionController.swing(model: Model, weaponId: string, index: number, e
 	if not Assets.animation(weaponId, index) and Weapons.get(weaponId).steps[index] then
 		start(model, function(from)
 			return Moves.swing(weaponId, index, from)
-		end, elapsed, 0)
+		end, elapsed, Vector3.new(0.03, 0, 0))
 	end
 end
 
@@ -92,9 +100,20 @@ function MotionController.react(victim: Model, attacker: Model, weaponId: string
 		return
 	end
 	local away = mine.CFrame:VectorToObjectSpace(mine.Position - other.Position)
+	-- El filo viaja en el plano del golpe: eso decide hacia dónde gira, si le abre el pecho o lo hunde.
+	local side, rise = if (index + order) % 2 == 0 then 1 else -1, 0
+	if Weapons.Profiles[step.profile].kind == "arc" then
+		local roll = math.rad(step.roll)
+		local cut = mine.CFrame:VectorToObjectSpace(other.CFrame:VectorToWorldSpace(Vector3.new(-math.cos(roll), 0, 0)))
+		if math.abs(cut.X) > 0.2 then
+			side = if cut.X > 0 then -1 else 1
+		end
+		rise = -math.sin(roll)
+	end
+	local heavy = step.finisher == true
 	start(victim, function(from)
-		return Moves.react(away, if (index + order) % 2 == 0 then 1 else -1, step.finisher == true, step.stun, from)
-	end, 0, 0.07)
+		return Moves.react(away, side, heavy, step.stun, from, rise, if index >= 3 then 2 else 1)
+	end, 0, if heavy then Vector3.new(0, 0.3, 0) else Vector3.new(0.2, 0, 0))
 end
 
 function MotionController.dash(model: Model, direction: Vector3)
@@ -103,7 +122,7 @@ function MotionController.dash(model: Model, direction: Vector3)
 		local own = root.CFrame:VectorToObjectSpace(direction.Unit)
 		start(model, function()
 			return Moves.dash(own)
-		end, 0, 0)
+		end, 0, Vector3.zero)
 	end
 end
 
@@ -124,7 +143,7 @@ local function guards()
 		local wanted = predicted[model] or (player ~= Players.LocalPlayer and model:GetAttribute("Blocking") == true)
 		local play = playing[model]
 		if wanted and not (play and (play.guard or play.clock < play.dur)) then
-			start(model, Moves.guard, 0, 0.05, true)
+			start(model, Moves.guard, 0, Vector3.new(0.06, 0, 0.06), true)
 		elseif play and play.guard and not wanted then
 			play.dur = math.min(play.dur, play.clock)
 			play.guard = false
@@ -136,11 +155,15 @@ function MotionController.freeze(model: Model, seconds: number)
 	local play = playing[model]
 	if play then
 		play.left = math.max(play.left, seconds)
+		play.stop = math.max(play.left, 1 / 60)
 	end
 end
 
 -- now: suelta las articulaciones ya (una ulti toma el control); si no, se desvanece.
 function MotionController.stop(model: Model, now: boolean?)
+	if now then
+		Gait.stop(model)
+	end
 	local play = playing[model]
 	if not play then
 		return
@@ -161,7 +184,30 @@ function MotionController.count(): number
 	return n
 end
 
+-- La carrera va primero: lo que escriba es la base sobre la que se mezclan los golpes.
+local function gaits(dt: number)
+	local eye = Workspace.CurrentCamera.CFrame.Position
+	for _, player in Players:GetPlayers() do
+		local model = player.Character
+		local root = model and model:FindFirstChild("HumanoidRootPart")
+		if model and root and root:IsA("BasePart") then
+			local near = MotionController.enabled and (eye - root.Position).Magnitude < RANGE
+			Gait.step(model, root, tostring(player:GetAttribute("WeaponId") or Weapons.Default), near, dt)
+		end
+	end
+	Gait.sweep()
+end
+
+-- Vibración del hitstop: de lado en el suelo, de arriba abajo en el aire; un vaivén cada dos cuadros
+-- que se apaga antes de que vuelva a moverse.
+local function tremble(play: Play): Vector3
+	local left = math.clamp(play.left / play.stop, 0, 1)
+	local way = if math.floor((play.stop - play.left) * 30) % 2 == 0 then 1 else -1
+	return play.shake * (way * left * math.clamp(play.stop / 0.12, 0.5, 1))
+end
+
 RunService.PreSimulation:Connect(function(dt: number)
+	gaits(dt)
 	guards()
 	for model, play in table.clone(playing) do
 		local frozen = play.left > 0
@@ -170,26 +216,36 @@ RunService.PreSimulation:Connect(function(dt: number)
 		else
 			play.clock += dt
 		end
+		play.now += dt
+		while play.clip.marks[play.mark + 1] and play.clip.marks[play.mark + 1].at <= play.clock do
+			play.mark += 1
+			local heard = MotionController.heard
+			if heard then
+				heard(model, play.clip.marks[play.mark].name)
+			end
+		end
 		local fading = play.clock > play.dur
 		play.weight = math.clamp(play.weight + (if fading then -dt / FADE_OUT else dt / FADE_IN), 0, 1)
 		if not model.Parent or (fading and play.weight <= 0) then
 			playing[model] = nil
-			Poser.release(play.rig)
+			Poser.yield(play.rig)
 			continue
 		end
 		-- Caminando mandan las piernas de tu animación; quieto, la zancada completa.
 		-- (MoveDirection no se replica: la velocidad vale también para los demás jugadores.)
 		local v = play.root.AssemblyLinearVelocity
-		local moving = Vector3.new(v.X, 0, v.Z).Magnitude > 4
-		play.legs = math.clamp(play.legs + (if moving then -dt else dt) * 8, 0.15, 1)
+		local moving = not play.clip.whole and (Gait.active(model) or Vector3.new(v.X, 0, v.Z).Magnitude > 4)
+		play.legs = math.clamp(play.legs + (if moving then -dt else dt) * 8, if Gait.active(model) then 0 else 0.15, 1)
 		local pose = play.clip.at(play.clock)
 		play.pose = table.clone(pose)
 		if frozen then
-			pose.PS += rng:NextUnitVector() * play.shake
+			pose.PS += tremble(play)
 		end
 		pose.GR *= play.legs
+		local strike = play.clip.strike
+		pose.SK = Vector3.new(0, if strike and play.clock >= strike[1] and play.clock <= strike[2] then 1 else 0, 0)
 		local alpha = math.clamp((play.clock - play.since) / BLEND, 0, 1)
-		Poser.apply(play.rig, pose, play.weight, play.legs, nil, play.from, alpha * alpha * (3 - 2 * alpha))
+		Poser.apply(play.rig, pose, play.weight, play.legs, nil, play.from, alpha * alpha * (3 - 2 * alpha), nil, play.now)
 	end
 end)
 

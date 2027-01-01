@@ -21,6 +21,8 @@ local Types = require(Shared:WaitForChild("Types"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
 
 local CameraFX = require(script.Parent.CameraFX)
+local Carry = require(script.Parent.Carry)
+local Gait = require(script.Parent.Gait)
 local Hitstop = require(script.Parent.Hitstop)
 local Layers = require(script.Parent.Layers)
 local MotionController = require(script.Parent.MotionController)
@@ -97,6 +99,7 @@ function VFXController.swing(info: Types.SwingInfo)
 		fighter.state.suspended = {} -- lo viejo caduca solo
 	end
 	local late = math.clamp(info.elapsed or 0, 0, MAX_LATE)
+	Carry.draw(info.character, Weapons.get(info.weaponId).id, info.skinId)
 	MotionController.swing(info.character, info.weaponId, info.step, late)
 	local tl = Timeline.new(late)
 	fighter.tl = tl
@@ -104,7 +107,12 @@ function VFXController.swing(info: Types.SwingInfo)
 	if not ctx then
 		return
 	end
-	local step, phases = ctx.step, Skins.get(info.skinId).phases
+	if ctx.involved and ctx.step.finisher then -- el remate se toma aire: la cámara se acerca un poco en la pausa
+		tl:at(ctx.step.windup - ctx.step.hold, function()
+			CameraFX.punch(-2)
+		end)
+	end
+	local step, phases = ctx.step, Skins.get(info.skinId, Weapons.get(info.weaponId).id).phases
 	Layers.play(ctx, phases.anticipation, 0)
 	Layers.play(ctx, phases.slash, step.windup)
 
@@ -149,7 +157,7 @@ local function playCamera(info: Types.HitInfo, ctx: Layers.Context, spec: Types.
 	local mine = ctx.involved
 	local position = (ctx.impact :: CFrame).Position
 	local distance = (Workspace.CurrentCamera.CFrame.Position - position).Magnitude
-	CameraFX.shake(spec.shake * (if mine then 1 else 0.5 * math.clamp(1 - distance / 70, 0, 1)), spec.roughness)
+	CameraFX.shake(spec.shake * (if mine then 1 else 0.5 * math.clamp(1 - distance / 70, 0, 1)), spec.roughness, spec.decay or (if late == nil then 0.45 elseif ctx.step.finisher then 0.3 else 0.15))
 	if mine then
 		CameraFX.punch(spec.fov)
 		CameraFX.impactFrames(spec.frames, attacker, victim)
@@ -217,7 +225,7 @@ function VFXController.hit(info: Types.HitInfo)
 		end
 	end
 
-	local skin = Skins.get(info.skinId)
+	local skin = Skins.get(info.skinId, Weapons.get(info.weaponId).id)
 	local targets = math.min(#info.positions, MAX_VICTIMS[Quality.level()])
 	for i = 1, targets do
 		local ctx = newContext(info, tl, involved)
@@ -291,6 +299,36 @@ function VFXController.dash(character: Model, direction: Vector3)
 	end
 end
 
+-- Lo que avisa el cuerpo: polvo donde pisa y donde frena. Solo cerca y con calidad media o alta.
+local function puff(count: number, size: number, speed: number): Types.Layer
+	return { kind = "Emit", frame = "ground", offset = Vector3.new(0, 0.25, 0), texture = "TX_Dust_4x4", count = count, props = { Lifetime = NumberRange.new(0.25, 0.45), Speed = NumberRange.new(speed * 0.5, speed), Drag = 6, EmissionDirection = Enum.NormalId.Back, SpreadAngle = Vector2.new(35, 20), Rotation = NumberRange.new(-180, 180), Size = C.num(size * 0.4, size), Transparency = C.num(0.5, 0.7, 1), Color = C.col(DUST, DUST), LightInfluence = 1 } }
+end
+local STEP_DUST, PUSH_DUST, SKID_DUST = { puff(1, 1.2, 3) }, { puff(4, 2.2, 9) }, { puff(6, 2.6, 10) }
+
+local function kick(model: Model, layers: { Types.Layer }, spot: Vector3)
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") or Quality.tierFor(root.Position, isMine(model)) < 2 then
+		return
+	end
+	local ctx = newContext({ character = model, weaponId = "", step = 1 }, Timeline.new(0), isMine(model))
+	if ctx then
+		ctx.ground = World.ground(root.CFrame * spot)
+		Layers.play(ctx, layers, 0)
+	end
+end
+
+MotionController.heard = function(model: Model, name: string)
+	if name == "FootDown_L" or name == "FootDown_R" then
+		kick(model, STEP_DUST, Vector3.new(if name == "FootDown_R" then 0.6 else -0.6, 0, -1.2))
+	elseif name == "Land" then
+		kick(model, SKID_DUST, Vector3.zero)
+	end
+end
+Gait.armed = Carry.armed
+Gait.heard = function(model: Model, name: string, spot: Vector3)
+	kick(model, if name == "RunStart" then PUSH_DUST elseif name == "Brake" then SKID_DUST else STEP_DUST, spot)
+end
+
 function VFXController.cancel(character: Model)
 	MotionController.stop(character)
 	local fighter = fighters[character]
@@ -302,7 +340,7 @@ end
 
 -- Hornea las mallas de un equipamiento. Llámalo al equipar, no al golpear.
 function VFXController.prepare(weaponId: string, skinId: string)
-	local phases = Skins.get(skinId).phases
+	local phases = Skins.get(skinId, Weapons.get(weaponId).id).phases
 	Shapes.prepare("Spike", nil, 1)
 	Shapes.prepare("Spike", nil, 2)
 	for i = 1, 2 do

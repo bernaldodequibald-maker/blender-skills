@@ -21,17 +21,20 @@ local F = 1 / 60 -- un cuadro a 60 fps
 
 -- RITMO común de los cuatro golpes: todas las armas pegan a la vez y encadenan igual.
 -- Para que un arma vaya a su aire, pon en su golpe windup, active, recover y hitstop.
+-- hold: pausa al final de la carga (va dentro de windup). Es lo que deja leer el golpe.
 local RHYTHM: { { [string]: number } } = {
-	{ windup = 8 * F, active = 5 * F, recover = 14 * F, cancel = 17 * F, stun = 38 * F, hitstop = 3 * F },
-	{ windup = 8 * F, active = 5 * F, recover = 16 * F, cancel = 18 * F, stun = 41 * F, hitstop = 3 * F },
-	{ windup = 9 * F, active = 5 * F, recover = 16 * F, cancel = 19 * F, stun = 43 * F, hitstop = 4 * F },
-	{ windup = 10 * F, active = 6 * F, recover = 32 * F, cancel = 34 * F, stun = 60 * F, hitstop = 8 * F },
+	{ windup = 8 * F, hold = 2 * F, active = 5 * F, recover = 14 * F, cancel = 17 * F, stun = 38 * F, hitstop = 5 * F },
+	{ windup = 8 * F, hold = 2 * F, active = 5 * F, recover = 16 * F, cancel = 18 * F, stun = 41 * F, hitstop = 5 * F },
+	{ windup = 9 * F, hold = 3 * F, active = 5 * F, recover = 16 * F, cancel = 19 * F, stun = 43 * F, hitstop = 6 * F },
+	{ windup = 10 * F, hold = 4 * F, active = 6 * F, recover = 32 * F, cancel = 34 * F, stun = 60 * F, hitstop = 10 * F },
 }
 local COMBO_RESET = 1.1 -- sin pegar este tiempo, se vuelve al golpe 1
 
 Weapons.List = {
 	Espada = {
 		id = "Espada",
+		carry = true, -- se ve en la mano mientras dura el combate (si tu juego no pone la suya)
+		gait = true, -- carrera propia: arranque, zancada y frenada (ver client/Gait)
 		steps = {
 			{ profile = "SwordArc", radius = 8, roll = 24, damage = 5, hitboxSize = V(9, 6, 7), hitboxOffset = V(0, 0, -4) },
 			{ profile = "SwordArc", radius = 8, roll = 208, damage = 5, hitboxSize = V(9, 6, 7), hitboxOffset = V(0, 0, -4) },
@@ -84,6 +87,7 @@ for _, weapon in Weapons.List do
 		local strike = step.windup + step.active
 		step.cancel = step.cancel or strike + step.recover * (if step.finisher then 0.55 else 0.35)
 		step.stun = step.stun or if step.finisher then 1 else step.active + step.recover + following.windup + following.active + 0.1
+		step.hold = step.hold or step.windup * 0.25
 		step.push = step.push or if step.finisher then 42 else 0
 	end
 end
