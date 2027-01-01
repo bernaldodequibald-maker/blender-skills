@@ -106,13 +106,13 @@ hitstop y el temblor de la víctima ya dentro, así que se ven igual en otro jue
 
 | Animación | Nombre | Dura | Qué pasa |
 |---|---|---|---|
-| `UL_Espada` | Campana Muda | 6,7 s | tres tajos de lado a lado, el tercero lo levanta; salta detrás, otro tajo en el aire y uno de arriba abajo que lo estrella |
-| `UL_Hacha` | Patíbulo | 7,3 s | tajo, revés, lo levanta, cae de rodillas, pausa con el hacha en alto y ejecución |
-| `UL_Daga` | Sombra Partida | 6,8 s | puñalada, tajo, revés, lo rodea corriendo, apuñala por la espalda, lo levanta y cae con la daga desde arriba |
-| `UL_Lanza` | Estandarte | 6,3 s | tres estocadas, barrido, lo levanta con el asta y estocada final cuando cae |
-| `UL_Guantes` | Cuenta Atrás | 8,4 s | cuerpo, gancho, gancho, uppercut, mazazo en el aire y un directo cargadísimo |
-| `UL_Guadana` | Eclipse Encadenado | 11,7 s | **fase 1**, tres tajos; **fase 2**, las cadenas: latigazo, cruce, martillazo doble, lo atan, lo voltean por encima y va a la hoja |
-| `UL_Bate` | Luna Llena | 6,8 s | tres golpes, el tercero lo manda arriba, espera y batazo cuando baja |
+| `UL_Espada` | Campana Muda | 7,5 s | tres tajos de lado a lado, el tercero lo levanta; salta detrás, otro tajo en el aire y uno de arriba abajo que lo estrella |
+| `UL_Hacha` | Patíbulo | 7,9 s | tajo, revés, lo levanta, cae de rodillas, pausa con el hacha en alto y ejecución |
+| `UL_Daga` | Sombra Partida | 7,5 s | puñalada, tajo, revés, lo rodea corriendo, apuñala por la espalda, lo levanta y cae con la daga desde arriba |
+| `UL_Lanza` | Estandarte | 7,0 s | tres estocadas, barrido, lo levanta con el asta y estocada final cuando cae |
+| `UL_Guantes` | Cuenta Atrás | 9,1 s | cuerpo, gancho, gancho, uppercut, mazazo en el aire y un directo cargadísimo |
+| `UL_Guadana` | Eclipse Encadenado | 12,9 s | **fase 1**, tres tajos; **fase 2**, las cadenas: latigazo, cruce, martillazo doble, lo atan, lo voltean por encima y va a la hoja |
+| `UL_Bate` | Luna Llena | 7,4 s | tres golpes, el tercero lo manda arriba, espera y batazo cuando baja |
 
 `Ultis_R15.rbxm` y `Ultis_R6.rbxm` traen 14 `KeyframeSequence` (cada una con su `_Victima`) y el módulo `UltiAnim`:
 
