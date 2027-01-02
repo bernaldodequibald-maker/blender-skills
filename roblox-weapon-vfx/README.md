@@ -448,6 +448,25 @@ Mismos tiempos que las demás. Es el arma de distancia: todo va en línea recta 
 - **Efectos** (`shared/BateAcero`): cian. Barrido ancho, anillo, astillas de madera y una estrella donde se pierde el rival. Tope de 6, 8 y 15 studs.
 - **Sonido**: `SFX_Bate_Aire`, `SFX_Bate_Crac` y `SFX_Bate_Estrella` en `Assets.Sounds`.
 
+## KO con ragdoll y aviso de las ultis
+
+Este paquete no tiene rondas: las manejas tú, desde el **servidor**, con un atributo del personaje.
+
+```lua
+character:SetAttribute("KO", true)   -- pierde la ronda: cae flojo
+character:SetAttribute("KO", false)  -- empieza la siguiente: se recompone y se levanta
+```
+
+- **Muerte normal**: quien llega a 0 de vida también cae flojo (`BreakJointsOnDeath` se apaga al nacer), pero Roblox le da un personaje
+  nuevo, que no sale del suelo. Para verlo levantarse, déjale 1 de vida y usa el atributo.
+- **`server/Ragdoll`**: `Enable(character)` y `Disable(character)`. Con AnimationConstraint pone `IsKinematic = false`; con Motor6D lo apaga.
+  Hombros, caderas, cuello, muñecas y tobillos son bolas con cono; codos y rodillas, bisagras de 0 a 150 grados. `Root` y `Waist` no se tocan.
+  Mientras dura, la física es del servidor.
+- **NPC**: `require(ServerScriptService.CombatVFXServer.KO).watch(modelo)` para que respondan igual. Los muñecos de prueba ya lo hacen.
+- **Aviso rojo** (`client/Telegraph`): marcadores `TelegraphOn` y `TelegraphOff`, en la primera carga y en la de cada golpe grande.
+
+Prueba: `lune run tests/ragdoll` (montaje, topes, levantarse y aviso). **Sin física**: la caída hay que verla en Studio.
+
 ## Marcadores en tus animaciones
 
 `tools/combo_markers.luau` (barra de comandos de Studio) pone WindupStart, Hold, SFX, WindupEnd, Smear, HitboxOn, HitboxOff, ImpactEnd, CancelOpen y End en el

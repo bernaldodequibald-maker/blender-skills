@@ -4,6 +4,7 @@
 --   WindupStart  polvo bajo el pie de apoyo y ropa        Hold      destello en el arma y FOV -2
 --   Smear        silbido                                  Impact    chispa, sacudida y hitstop (en la escena)
 --   ImpactEnd    escombros, polvo y aro, tras el hitstop  FootDown  polvo y pisada; grieta en el remate
+--   TelegraphOn  aviso rojo en el suelo (client/Telegraph)  TelegraphOff  lo quita
 -- HitboxOn, HitboxOff, CancelOpen y End no pintan nada: son para el juego.
 
 local C = require(script.Parent.Curves)
@@ -13,7 +14,7 @@ local FRONT = Enum.NormalId.Front
 
 local Markers = {}
 
-Markers.Order = { "WindupStart", "Hold", "Smear", "HitboxOn", "Impact", "ImpactEnd", "HitboxOff", "CancelOpen", "End" }
+Markers.Order = { "WindupStart", "TelegraphOn", "Hold", "Smear", "HitboxOn", "TelegraphOff", "Impact", "ImpactEnd", "HitboxOff", "CancelOpen", "End" }
 
 local function puff(frame: string, tone: Color3, count: number, size: number, speed: number): any
 	return { kind = "Emit", frame = frame, offset = if frame == "ground" then V(0, 0.4, 0) else V(0, -2.6, 0.6), texture = "TX_Dust_4x4", count = count, props = { Lifetime = range(0.3, 0.6), Speed = range(speed * 0.4, speed), Drag = 5, EmissionDirection = FRONT, SpreadAngle = Vector2.new(180, 8), Rotation = range(-180, 180), Size = num(size * 0.4, size, size * 1.3), Transparency = num(0.2, 0.45, 1), Color = col(tone, tone), LightInfluence = 0.6 } }

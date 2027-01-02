@@ -119,6 +119,21 @@ function MotionController.react(victim: Model, attacker: Model, weaponId: string
 	end, 0, if heavy then Vector3.new(0, 0.3, 0) else Vector3.new(0.2, 0, 0))
 end
 
+-- Levantarse tras un KO: el final de la caída de siempre, sin la caída. front: estaba boca abajo.
+local LYING, SLOW = 0.66, 2 -- dónde está tumbado en ese clip, y cuánto más despacio se levanta
+function MotionController.rise(model: Model, front: boolean)
+	start(model, function()
+		local fall = Moves.react(Vector3.new(0, 0, if front then -1 else 1), 1, true, LYING + 0.04)
+		return { dur = (fall.dur - LYING) * SLOW, planted = false, whole = true, marks = {}, at = function(t: number): Moves.Pose
+			return fall.at(LYING + t / SLOW)
+		end }
+	end, 0, Vector3.zero)
+	local play = playing[model]
+	if play then
+		play.weight = 1 -- ya está en el suelo: sin fundido desde la pose de pie
+	end
+end
+
 function MotionController.dash(model: Model, direction: Vector3)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if root and root:IsA("BasePart") and direction.Magnitude > 0.1 then

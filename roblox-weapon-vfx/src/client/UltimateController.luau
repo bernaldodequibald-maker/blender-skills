@@ -26,6 +26,7 @@ local Quality = require(script.Parent.Quality)
 local ScreenFX = require(script.Parent.ScreenFX)
 local ShapeMath = require(script.Parent.ShapeMath)
 local Shapes = require(script.Parent.Shapes)
+local Telegraph = require(script.Parent.Telegraph)
 local Timeline = require(script.Parent.Timeline)
 local World = require(script.Parent.World)
 
@@ -353,6 +354,9 @@ function UltimateController.play(info: Types.UltInfo)
 		return not attacker.root:IsDescendantOf(Workspace) or not victim.root:IsDescendantOf(Workspace)
 	end, function()
 		finish(scene)
+	end)
+	Telegraph.play(tl, spec, function(): Vector3
+		return seen(victim)
 	end)
 	for _, beat in spec.beats do
 		tl:at(beat.at, function()

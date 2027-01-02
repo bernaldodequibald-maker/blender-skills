@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
 local Skins = require(Shared:WaitForChild("Skins"))
 local Ultimates = require(Shared:WaitForChild("Ultimates"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
+local KO = require(script.Parent.KO)
 local UltimateService = require(script.Parent.UltimateService)
 
 local equip = Instance.new("RemoteEvent")
@@ -52,6 +53,7 @@ local function spawnDummy(position: Vector3)
 	model.Parent = workspace
 	local humanoid = model:FindFirstChildWhichIsA("Humanoid") :: Humanoid
 	humanoid.MaxHealth, humanoid.Health = 1e6, 1e6
+	KO.watch(model) -- para probarlo: atributo KO del muñeco a true, y a false para que se levante
 end
 
 local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()

@@ -13,6 +13,7 @@ local Assets = require(Shared:WaitForChild("Assets"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
 local Ultimates = require(Shared:WaitForChild("Ultimates"))
 local CombatInput = require(script.CombatInput)
+local Knockout = require(script.Knockout)
 local UltimateController = require(script.UltimateController)
 local VFXController = require(script.VFXController)
 
@@ -31,6 +32,7 @@ local HitFXReliable = Remotes:WaitForChild("HitFXReliable") :: RemoteEvent
 local player = Players.LocalPlayer
 
 CombatInput.start()
+Knockout.start()
 
 -- G y H (o arriba y abajo en la cruceta). El servidor decide si hay carga y a quién alcanza.
 local function bindUltimate(name: string, slot: number, title: string, ...: Enum.KeyCode)

@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild("CombatVFX")
 local Skins = require(Shared:WaitForChild("Skins"))
 local Weapons = require(Shared:WaitForChild("Weapons"))
 local CombatService = require(script.Parent.CombatService)
+local KO = require(script.Parent.KO)
 local UltimateService = require(script.Parent.UltimateService)
 
 -- Sustituye esto por tu inventario: basta con que el SERVIDOR escriba los atributos.
@@ -26,3 +27,4 @@ end
 
 CombatService.start()
 UltimateService.start()
+KO.start()

@@ -72,7 +72,7 @@ Env.log = { emits = {}, sounds = 0, warnings = {}, damage = {}, sent = {}, playe
 Env.now, Env.actions = 100, {}
 local log = Env.log
 
-for _, s in { { "RunService", "PreRender" }, { "RunService", "PreSimulation" }, { "Players", "PlayerAdded" }, { "Players", "PlayerRemoving" }, { "Player", "CharacterAdded" }, { "RemoteEvent", "OnServerEvent" }, { "RemoteEvent", "OnClientEvent" }, { "UnreliableRemoteEvent", "OnClientEvent" }, { "GuiButton", "Activated" } } do
+for _, s in { { "RunService", "PreRender" }, { "RunService", "PreSimulation" }, { "Players", "PlayerAdded" }, { "Players", "PlayerRemoving" }, { "Player", "CharacterAdded" }, { "Humanoid", "Died" }, { "Workspace", "ChildAdded" }, { "RemoteEvent", "OnServerEvent" }, { "RemoteEvent", "OnClientEvent" }, { "UnreliableRemoteEvent", "OnClientEvent" }, { "GuiButton", "Activated" } } do
 	signalProperty(s[1], s[2])
 end
 method("Instance", "GetAttributeChangedSignal", function() return signal() end)

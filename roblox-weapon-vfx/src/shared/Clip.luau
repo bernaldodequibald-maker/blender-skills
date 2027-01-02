@@ -291,6 +291,11 @@ function Clip.time(source: any): any
 			mark(p.windup, "WindupStart", p.size)
 			mark(p.strike - 2 / FPS, "Hold", p.size)
 		end
+		-- Aviso en el suelo: en la primera carga y en la de cada golpe grande.
+		if i == 1 or (p.size == 3 and p.stop > 0 and not p.chained) then
+			mark(p.windup + 1 / FPS, "TelegraphOn", p.size)
+			mark(p.impact - 0.5 / FPS, "TelegraphOff", p.size)
+		end
 		mark(p.impact - 3 / FPS, "Smear", p.size)
 		if p.stop > 0 then
 			mark(p.impact - 1 / FPS, "HitboxOn", p.size)

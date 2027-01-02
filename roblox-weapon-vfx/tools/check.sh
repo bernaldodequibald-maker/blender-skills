@@ -26,6 +26,7 @@ for rig in R6 R15; do for t in tiempos pies rotacion; do lune run tests/$t "$rig
 lune run tests/combo >"$log/combo" 2>&1 & pids+=($!)
 lune run tests/articulaciones >"$log/articulaciones" 2>&1 & pids+=($!)
 lune run tests/battlegrounds15 >"$log/battlegrounds15" 2>&1 & pids+=($!)
+lune run tests/ragdoll >"$log/ragdoll" 2>&1 & pids+=($!)
 lune run tests/markers >"$log/markers" 2>&1 & pids+=($!)
 code=0
 lune run tests/run || code=1
