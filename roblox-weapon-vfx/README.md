@@ -460,6 +460,8 @@ character:SetAttribute("KO", false)  -- empieza la siguiente: se recompone y se 
 - **Golpe que gana**: el golpe o la ulti que lo mataría lo deja con 1 de vida y pone `KO` él solo. Escucha ese atributo para saber quién perdió.
   Al levantarse recupera toda la vida.
 - **Sin rondas** se levanta solo a los 5 s. Cuando conectes las tuyas, pon `KO.AutoRise = nil` y manda tu sistema.
+- **Muerte de la skin**: `KO.Fade = function(character) ... end` se llama tras 1,2 s de ragdoll (`KO.LimpTime`) para que deshagas y escondas el
+  cuerpo. Muéstralo otra vez antes de quitarle el `KO`: aparece de pie, sin la animación de levantarse.
 - **Otras muertes** (vacío, tu propio daño): cae flojo y Roblox le da un personaje nuevo, como siempre.
 - **`server/Ragdoll`**: `Enable(character)` y `Disable(character)`. Con AnimationConstraint pone `IsKinematic = false`; con Motor6D lo apaga.
   Hombros, caderas, cuello, muñecas y tobillos son bolas con cono; codos y rodillas, bisagras de 0 a 150 grados. `Root` y `Waist` no se tocan.

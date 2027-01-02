@@ -19,9 +19,14 @@ local KO = {}
 KO.RiseTime = 1.2 -- lo que dura MotionController.rise
 -- Si nadie lo levanta en estos segundos, se levanta solo. Con rondas, ponlo a nil y mandas tú.
 KO.AutoRise = 5 :: number?
+-- Muerte de la skin: si pones una función aquí, se llama cuando el cuerpo lleva LimpTime segundos flojo.
+-- Ella lo deshace y lo esconde, y tú lo vuelves a mostrar en la ronda siguiente, antes de quitarle el KO:
+-- ese personaje aparece de pie, sin levantarse del suelo.
+KO.Fade = nil :: ((character: Model) -> ())?
+KO.LimpTime = 1.2
 local FLIGHT = 0.3 -- margen para que el empujón del remate lo lance antes de sacarlo del combate
 
-local down: { [Model]: {} } = {} -- una marca distinta por KO, para que un temporizador viejo no toque el siguiente
+local down: { [Model]: { faded: boolean? } } = {} -- una marca distinta por KO, para que un temporizador viejo no toque el siguiente
 local watched: { [Model]: boolean } = {}
 
 -- De pie donde quedó la cadera, sobre el suelo y mirando hacia donde la animación lo deja tumbado igual.
@@ -62,6 +67,13 @@ local function drop(character: Model)
 				character:SetAttribute("InUltimate", true) -- ni pega ni recibe
 			end
 		end)
+		task.delay(KO.LimpTime, function()
+			local fade = KO.Fade
+			if fade and mine and down[character] == mine then
+				mine.faded = true
+				fade(character)
+			end
+		end)
 	end
 end
 
@@ -72,7 +84,7 @@ function KO.down(character: Model)
 				down[old] = nil
 			end
 		end
-		local mine = {}
+		local mine: { faded: boolean? } = {}
 		down[character] = mine
 		drop(character)
 		local wait = KO.AutoRise
@@ -94,6 +106,7 @@ function KO.rise(character: Model)
 		task.delay(0.05, KO.rise, character) -- aún no ha caído: la escena no ha terminado
 		return
 	end
+	local faded = (down[character] :: any).faded
 	down[character] = nil
 	character:SetAttribute("KO", nil)
 	local root = character:FindFirstChild("HumanoidRootPart")
@@ -111,6 +124,9 @@ function KO.rise(character: Model)
 	Ragdoll.Disable(character)
 	humanoid.Health = humanoid.MaxHealth
 	character:SetAttribute("InUltimate", nil)
+	if faded then
+		return -- nadie lo vio en el suelo: ya está de pie
+	end
 	Status.stun(character, KO.RiseTime, true) -- quieto y a salvo mientras se levanta
 	character:SetAttribute("Rising", if front then "Front" else "Back")
 	task.delay(KO.RiseTime, function()

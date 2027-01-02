@@ -161,6 +161,25 @@ life.Health = 0
 KO.hurt(loser, life, 5)
 check("a un muerto no lo resucita", life.Health == 0)
 
+-- Con muerte de skin: flojo, se deshace a su hora y en la ronda siguiente aparece de pie.
+loser, life = fresh("KO_Skin")
+KO.watch(loser)
+local fades = 0
+KO.Fade = function(model) if model == loser then fades += 1 end end
+KO.hurt(loser, life, 50)
+Env.run(1)
+local early = fades
+Env.run(0.5)
+check("la skin lo deshace tras verse el ragdoll, una sola vez", early == 0 and fades == 1 and Ragdoll.active(loser))
+KO.rise(loser)
+check("en la ronda siguiente ya está de pie, sin animación de levantarse", not Ragdoll.active(loser) and loser:GetAttribute("Rising") == nil and loser:GetAttribute("InUltimate") == nil and life.Health == 100)
+KO.hurt(loser, life, 500)
+Env.run(0.5)
+KO.rise(loser)
+Env.run(2)
+check("si la ronda empieza antes, no se deshace", fades == 1 and not Ragdoll.active(loser))
+KO.Fade = nil
+
 -- Aviso rojo: todas las ultis avisan antes de su primer golpe y no dejan nada en el mapa.
 local Ultimates = Env.require(Env.shared.Ultimates)
 local folder, ids = Env.workspace:FindFirstChild("CombatVFX_Runtime"), {}
