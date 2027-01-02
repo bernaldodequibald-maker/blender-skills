@@ -272,6 +272,31 @@ Los golpes ya se mueven así en el juego, sin subir nada; pega ID en `Assets.Ani
 Para revisar poses de cerca y sin efectos: `lune run tests/film <carpeta> Acero Hacha CUERPO`
 (o `<Skin> ULTI CUERPO`) y luego `tools/preview/film.js` (`DAY=1` para verlo de día).
 
+## Battlegrounds15: 15 s en bucle, por código
+
+`animaciones/Battlegrounds15_R15.rbxm` y `_R6.rbxm`: una `KeyframeSequence` de 901 cuadros (0 a 900, 60 fps, `Loop`) con guardia, directo, gancho, barrido, esquiva, finta,
+carga, remate, recuperación y caminata. Movimientos originales, a puño limpio. No pasa por `Poser`: nada suaviza un SNAP ni un hold.
+
+```
+lune run tools/anim/battlegrounds15 R15          # genera (R6 igual); los números están arriba del archivo
+lune run tests/battlegrounds15 [archivo.rbxm]    # valida el archivo generado; sale con 1 si algo falla
+BAKE=bg.json lune run tools/anim/battlegrounds15 R15 && python3 tools/anim/blender.py bg.json Battlegrounds15_R15.blend
+```
+
+| Golpe | Arranca | HitboxOn | Contacto | Clavado | HitboxOff |
+|---|---|---|---|---|---|
+| 1 directo | 90 | 92 | 93 | 3 f | 97 |
+| 2 gancho | 126 | 128 | 129 | 4 f | 134 |
+| 3 barrido | 246 | 248 | 250 | 3 f | 254 |
+| 4 remate | 552 | 555 | 556 | 18 f | 562 |
+
+- **Marcas** (`KeyframeMarker`, se leen con `track:GetMarkerReachedSignal("HitboxOn")`): `HitboxOn`/`HitboxOff` llevan el nombre del golpe; `SFX`, qué suena; `CameraShake`, la fuerza de 0 a 1.
+- **Articulaciones**: las que encuentra `client/Joints` en el rig. En R6, sin cintura, codos ni rodillas, el tronco lleva el giro entero y cada miembro apunta a su mano o pie.
+- **Signos**: yaw + a su izquierda, pitch + hacia delante, roll + a su izquierda. «Root Z −1.8» es 1,8 hacia atrás (en Roblox, +Z). Se mueve el cuerpo; el `HumanoidRootPart` se queda en su sitio.
+- **Solapamiento**: en cada golpe el torso sale 2 cuadros antes que brazos y cabeza; en las claves sueltas, hasta 4 (la cadera, 2 antes que el torso).
+- **Validador**: cuadro 0 contra 900 (posición y velocidad), NaN, giros puros, jerarquía y nombres contra el rig, topes de `client/Limits`, giros por cuadro, holds quietos, suelo, pies que patinan,
+  los valores del guion en su cuadro y las marcas de cada golpe.
+
 ## Las 5 capas
 
 | Capa | Cuándo | Dónde se define |
