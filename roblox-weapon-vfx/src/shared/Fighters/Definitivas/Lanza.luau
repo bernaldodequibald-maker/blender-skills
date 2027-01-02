@@ -25,7 +25,7 @@ blow(me, LIFT, M.RISE_LONG, V(0, 0, -3.9), V(0, 0, -5), { ready = 2.44 })
 -- Lo ve arriba, recoge el asta y se hunde.
 Kit.act(me, 3.16, V(0, 0, -4.5), Kit.mix(M.RISE_LONG.follow, M.STAB_LONG.load, 0.6), "InOut")
 Stage.hold(me, 3.44, 3.62, V(0, 0, -4.1), M.STAB_LONG.load, F.COIL)
-blow(me, FALL, M.STAB_LONG, V(0, 0, -4.6), V(0, 0, -7.2), { ready = 3.82, rest = FALL + 0.6 })
+blow(me, FALL, { load = M.STAB_LONG.load, hit = M.STAB_LONG.hit, follow = M.STAB_LONG.follow }, V(0, 0, -4.6), V(0, 0, -7.2), { ready = 3.82, rest = FALL + 0.6 })
 Kit.act(me, FALL + 1.1, V(0, 0, -7.5), Kit.mix(M.STAB_LONG.follow, Moves.Rest.POLE_LOW, 0.2), "InOut")
 Kit.act(me, FALL + 1.6, V(0, 0, -7.3), Moves.Rest.POLE_LOW, "InOut")
 

@@ -142,6 +142,16 @@ local PINNED = Kit.mix(Kit.SPREAD, F.LIMP, 0.35)
 Kit.act(foe, WALL + 0.24, V(4, 8.8, -49.6), PINNED, "Out")
 table.insert(hits, { at = WALL, damage = 12, against = { x = GIANT.X, z = GIANT.Z, w = 13 } })
 
+-- En el aire se encadenan muy deprisa: la muñeca va más suelta para no pasar de su tope entre una y otra.
+local function loose(move: any): any
+	local out = {}
+	for phase, pose in move do
+		out[phase] = Kit.with(pose, { RW = pose.RW * 0.78 })
+	end
+	return out
+end
+local RISE, BACK, CHOP = loose(A.RISE_LONG), loose(A.BACK_LONG), loose(A.CHOP_LONG)
+local CUTS = { RISE, BACK, RISE, CHOP, BACK, RISE, BACK, RISE }
 -- 4 · CARRERA ------------------------------------------------------------------------------------
 local function run(legs: any): any
 	return Kit.over(Kit.with(M.RISE_LONG.load, { RA = M.RISE_LONG.load.RA + V(-16, 14, 0) }), legs)
@@ -157,7 +167,7 @@ Kit.act(me, RIP - 0.25, V(3.4, 0, -42.4), M.RISE_LONG.load, "Out")
 Kit.act(me, RIP - 0.13, V(3.4, 0.6, -42.8), A.RISE_LONG.load, "Linear")
 Kit.act(me, RIP + 0.015, V(4, 7.4, -45.6), A.RISE_LONG.hit, "In")
 Kit.act(me, RIP + 0.14, V(4, 11.4, -45.8), A.RISE_LONG.follow, "Out")
-Kit.act(me, SKY - 0.05, V(4, 13, -45.8), Kit.mix(A.RISE_LONG.follow, A.RISE_LONG.hit, 0.2), "Out")
+Kit.act(me, SKY - 0.05, V(4, 13, -45.8), Kit.with(Kit.mix(A.RISE_LONG.follow, A.RISE_LONG.hit, 0.2), { WS = CUTS[1].load.WS }), "Out")
 Kit.act(foe, RIP - 0.1, V(4, 8.4, -49.6), Kit.mix(PINNED, F.LIMP, 0.4), "InOut")
 Kit.reel(foe, RIP, F.SNAP, V(4, 10.6, -49.8), { spin = V(10, 0, 0) })
 Kit.act(foe, SKY - 0.05, V(4, 62, -50), F.LIMP, "Linear", { spin = V(200, 0, 30) })
@@ -169,12 +179,11 @@ local function rim(angle: number, r: number): Vector3
 	local a = math.rad(angle)
 	return CORE + V(math.cos(a) * r, math.sin(a) * r * 0.8, 2.3)
 end
-Kit.act(me, SKY - 0.03, rim(205, 15), A.RISE_LONG.load, "Linear", { face = CORE })
+Kit.act(me, SKY - 0.03, rim(205, 15), CUTS[1].load, "Linear", { face = CORE })
 Kit.act(foe, SKY - 0.03, CORE + V(0, -16, 0), F.LIMP, "Linear", { face = CORE + V(0, 0, 30), spin = V(-20, 0, 0) })
 Kit.act(foe, SKY + 0.3, CORE, F.LIMP, "Out", { spin = V(0, 0, 0) })
-Kit.act(me, SKY + 0.28, rim(200, 13.5), A.RISE_LONG.load, "Linear")
+Kit.act(me, SKY + 0.28, rim(200, 13.5), CUTS[1].load, "Linear")
 local ANGLES = { 28, 232, 62, 265, 105, 292, 125, 306 }
-local CUTS = { A.RISE_LONG, A.BACK_LONG, A.RISE_LONG, A.CHOP_LONG, A.BACK_LONG, A.RISE_LONG, A.BACK_LONG, A.SLASH_LONG }
 local hops = {}
 for i, angle in ANGLES do
 	table.insert(hops, { SKY + 0.3 + 0.25 * i, rim(angle, 12.5) + V(0, 0, if i == 2 then 1.15 elseif i == 4 then 0.9 elseif i == 8 then 0.8 else 0), CUTS[i] })
@@ -217,7 +226,7 @@ Kit.act(me, SIEGE - 0.06, PERCH + V(0.9, 0.9, 0), Kit.mix(A.SLASH_LONG.load, A.S
 -- 7 · SIEGA --------------------------------------------------------------------------------------
 -- Aparece al otro lado, de espaldas, con la hoja ya pasada.
 local BEYOND = HUNG + V(-7, -2.5, 13)
-Kit.act(me, SIEGE - 0.04, BEYOND + V(1.8, 0.7, -2.4), Kit.mix(A.SLASH_LONG.hit, A.SLASH_LONG.follow, 0.6), "Linear", { face = BEYOND + V(-7, 0, 10) })
+Kit.act(me, SIEGE - 0.04, BEYOND + V(1.8, 0.7, -2.4), Kit.with(Kit.mix(A.SLASH_LONG.hit, A.SLASH_LONG.follow, 0.6), { WS = A.SLASH_LONG.load.WS:Lerp(A.SLASH_LONG.follow.WS, 0.5) }), "Linear", { face = BEYOND + V(-7, 0, 10) })
 Kit.act(me, SIEGE + 0.16, BEYOND, A.SLASH_LONG.follow, "Out")
 Kit.act(me, SIEGE + 0.5, BEYOND - V(0, 0.15, 0), A.SLASH_LONG.follow, "Linear")
 Kit.act(me, SNAPS - 0.08, BEYOND - V(0, 0.3, 0), Kit.mix(A.SLASH_LONG.follow, Kit.with(Rest.POLE, { HD = V(-22, 0, 0) }), 0.9), "InOut")
@@ -434,7 +443,7 @@ end
 return Stage.finish({
 	id = "UL_Guadana", displayName = "Eclipse: Última Siega", weapon = "Guadaña",
 	dur = DUR, attacker = me.keys, victim = foe.keys, chains = { L = L, R = R },
-	hits = hits, beats = beats,
+	hits = hits, beats = beats, swings = { { at = STOMP, damage = 7 } },
 	shots = {
 		-- 1
 		{ at = 0, from = V(-1.9, 1.2, -5.4), to = V(-1, 1.5, -3.9), look = V(0.1, 1.5, 0), fov = 52, fovTo = 42, sway = 0.03 },

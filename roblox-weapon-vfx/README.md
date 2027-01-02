@@ -111,7 +111,7 @@ hitstop y el temblor de la víctima ya dentro, así que se ven igual en otro jue
 | `UL_Daga` | Sombra Partida | 7,5 s | puñalada, tajo, revés, lo rodea corriendo, apuñala por la espalda, lo levanta y cae con la daga desde arriba |
 | `UL_Lanza` | Estandarte | 7,0 s | tres estocadas, barrido, lo levanta con el asta y estocada final cuando cae |
 | `UL_Guantes` | Cuenta Atrás | 9,1 s | cuerpo, gancho, gancho, uppercut, mazazo en el aire y un directo cargadísimo |
-| `UL_Guadana` | Eclipse: Última Siega | 22,5 s | **de cine, ocho escenas**: llamada, caza, molino, carrera, cielo, sentencia, siega y caída (abajo) |
+| `UL_Guadana` | Eclipse: Última Siega | 22,6 s | **de cine, ocho escenas**: llamada, caza, molino, carrera, cielo, sentencia, siega y caída (abajo) |
 | `UL_Bate` | Luna Llena | 7,4 s | tres golpes, el tercero lo manda arriba, espera y batazo cuando baja |
 
 `Ultis_R15.rbxm` y `Ultis_R6.rbxm` traen 14 `KeyframeSequence` (cada una con su `_Victima`) y el módulo `UltiAnim`:
