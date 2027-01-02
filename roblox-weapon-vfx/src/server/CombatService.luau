@@ -12,6 +12,7 @@ local Types = require(ReplicatedStorage:WaitForChild("CombatVFX"):WaitForChild("
 local Weapons = require(ReplicatedStorage:WaitForChild("CombatVFX"):WaitForChild("Weapons"))
 local Broadcaster = require(script.Parent.VFXBroadcaster)
 local ComboGate = require(script.Parent.ComboGate)
+local KO = require(script.Parent.KO)
 local Status = require(script.Parent.Status)
 
 local CombatService = {}
@@ -47,7 +48,7 @@ end
 
 local function land(player: Player, attacker: BasePart, step: Types.Step, target: Hitbox.Target)
 	local victim = target.model
-	target.humanoid:TakeDamage(step.damage)
+	KO.hurt(victim, target.humanoid, step.damage) -- el golpe que gana lo deja con 1 de vida
 	Status.stun(victim, step.stun + step.hitstop, step.finisher)
 	if step.push > 0 then -- sale cuando acaba el hitstop: primero pesa, luego vuela
 		Status.launch(victim, target.root.Position - attacker.Position, step.push, step.hitstop)

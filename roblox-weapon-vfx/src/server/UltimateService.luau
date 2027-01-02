@@ -11,6 +11,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local Ultimates = require(Shared:WaitForChild("Ultimates"))
 local Broadcaster = require(script.Parent.VFXBroadcaster)
 local CombatService = require(script.Parent.CombatService)
+local KO = require(script.Parent.KO)
 local Status = require(script.Parent.Status)
 
 local UltimateService = {}
@@ -153,7 +154,7 @@ local function begin(player: Player, ult: Types.Ultimate): boolean
 				-- Nadie muere a media escena: solo el último golpe puede rematar.
 				local amount = if nextHit > #ult.hits then hit.damage else math.min(hit.damage, foe.humanoid.Health - 1)
 				if amount > 0 then
-					foe.humanoid:TakeDamage(amount)
+					KO.hurt(foe.model, foe.humanoid, amount)
 				end
 			end
 			task.wait()

@@ -127,6 +127,40 @@ held:SetAttribute("InUltimate", nil)
 Env.run(0.2)
 check("si pierde dentro de una ulti, cae cuando acaba la escena", waits and Ragdoll.active(held))
 
+-- El golpe que gana: 1 de vida, KO y, sin rondas que lo levanten, se levanta solo con la vida llena.
+Env.models = {}
+local function fresh(name)
+	local model, human = build(name, "Motor6D")
+	model.HumanoidRootPart.CFrame = CF.new(0, 3, 0)
+	human.Health, human.MaxHealth = 20, 100
+	return model, human
+end
+local loser, life = fresh("KO_Golpe")
+KO.hurt(loser, life, 50)
+check("un personaje que KO no vigila muere como siempre", life.Health < 1 and not Ragdoll.active(loser))
+loser, life = fresh("KO_Golpe2")
+KO.watch(loser)
+KO.hurt(loser, life, 5)
+check("un golpe normal solo quita vida", life.Health == 15 and not Ragdoll.active(loser))
+KO.hurt(loser, life, 15)
+check("el golpe que gana lo deja con 1 de vida y flojo", life.Health == 1 and loser:GetAttribute("KO") == true and Ragdoll.active(loser))
+Env.run(2)
+KO.rise(loser)
+check("al levantarlo recupera la vida", life.Health == 100 and not Ragdoll.active(loser) and loser:GetAttribute("KO") == nil)
+Env.run(1.5)
+KO.hurt(loser, life, 500)
+Env.run(2.5)
+check("el temporizador del KO anterior no lo levanta", Ragdoll.active(loser))
+Env.run(3)
+check("nadie lo levanta: se levanta solo a los 5 s", not Ragdoll.active(loser) and life.Health == 100)
+KO.AutoRise = nil
+KO.hurt(loser, life, 500)
+Env.run(8)
+check("con AutoRise a nil se queda hasta que tú digas", Ragdoll.active(loser))
+life.Health = 0
+KO.hurt(loser, life, 5)
+check("a un muerto no lo resucita", life.Health == 0)
+
 -- Aviso rojo: todas las ultis avisan antes de su primer golpe y no dejan nada en el mapa.
 local Ultimates = Env.require(Env.shared.Ultimates)
 local folder, ids = Env.workspace:FindFirstChild("CombatVFX_Runtime"), {}

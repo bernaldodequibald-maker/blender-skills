@@ -5,8 +5,8 @@
 --   character:SetAttribute("KO", true)    -- pierde la ronda
 --   character:SetAttribute("KO", false)   -- empieza la siguiente
 --
--- Si el personaje muere de verdad (vida 0) cae flojo igual, pero Roblox trae uno nuevo y ese no se
--- levanta del suelo. Para verlo levantarse, no lo dejes morir: déjale 1 de vida y pon KO.
+-- El golpe de este combate que lo mataría lo deja con 1 de vida y pone KO él solo: escucha ese atributo
+-- para saber quién perdió. Otras muertes (caídas al vacío, tu propio daño) siguen siendo muertes.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -17,9 +17,12 @@ local Status = require(script.Parent.Status)
 local KO = {}
 
 KO.RiseTime = 1.2 -- lo que dura MotionController.rise
+-- Si nadie lo levanta en estos segundos, se levanta solo. Con rondas, ponlo a nil y mandas tú.
+KO.AutoRise = 5 :: number?
 local FLIGHT = 0.3 -- margen para que el empujón del remate lo lance antes de sacarlo del combate
 
-local down: { [Model]: boolean } = {}
+local down: { [Model]: {} } = {} -- una marca distinta por KO, para que un temporizador viejo no toque el siguiente
+local watched: { [Model]: boolean } = {}
 
 -- De pie donde quedó la cadera, sobre el suelo y mirando hacia donde la animación lo deja tumbado igual.
 local function standing(character: Model, root: BasePart, humanoid: Humanoid): (CFrame, boolean)
@@ -53,8 +56,9 @@ local function drop(character: Model)
 	end
 	if Ragdoll.Enable(character) then
 		Status.block(character, false)
+		local mine = down[character]
 		task.delay(FLIGHT, function()
-			if down[character] then
+			if down[character] == mine then
 				character:SetAttribute("InUltimate", true) -- ni pega ni recibe
 			end
 		end)
@@ -68,8 +72,17 @@ function KO.down(character: Model)
 				down[old] = nil
 			end
 		end
-		down[character] = true
+		local mine = {}
+		down[character] = mine
 		drop(character)
+		local wait = KO.AutoRise
+		if wait then
+			task.delay(wait, function()
+				if KO.AutoRise and down[character] == mine then
+					KO.rise(character)
+				end
+			end)
+		end
 	end
 end
 
@@ -77,7 +90,12 @@ function KO.rise(character: Model)
 	if not down[character] then
 		return
 	end
+	if character:GetAttribute("InUltimate") and not Ragdoll.active(character) then
+		task.delay(0.05, KO.rise, character) -- aún no ha caído: la escena no ha terminado
+		return
+	end
 	down[character] = nil
+	character:SetAttribute("KO", nil)
 	local root = character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character:FindFirstChildWhichIsA("Humanoid")
 	if not Ragdoll.active(character) or not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
@@ -91,6 +109,7 @@ function KO.rise(character: Model)
 		end
 	end
 	Ragdoll.Disable(character)
+	humanoid.Health = humanoid.MaxHealth
 	character:SetAttribute("InUltimate", nil)
 	Status.stun(character, KO.RiseTime, true) -- quieto y a salvo mientras se levanta
 	character:SetAttribute("Rising", if front then "Front" else "Back")
@@ -99,11 +118,31 @@ function KO.rise(character: Model)
 	end)
 end
 
+-- Daño de los golpes. El que lo mataría lo deja con 1 de vida y en KO.
+function KO.hurt(character: Model, humanoid: Humanoid, damage: number)
+	if not watched[character] or humanoid.Health - damage >= 1 then
+		humanoid:TakeDamage(damage)
+		return
+	end
+	if humanoid.Health <= 0 then
+		return
+	end
+	humanoid.Health = 1
+	character:SetAttribute("KO", true)
+	KO.down(character)
+end
+
 function KO.watch(character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if not humanoid or not humanoid:IsA("Humanoid") then
 		return
 	end
+	for old in watched do
+		if not old.Parent then
+			watched[old] = nil
+		end
+	end
+	watched[character] = true
 	Ragdoll.prepare(character)
 	humanoid.Died:Connect(function()
 		KO.down(character)
